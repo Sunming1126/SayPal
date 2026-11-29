@@ -22,37 +22,30 @@ class RoleplayCatalogPage extends ConsumerWidget {
     if (!hasNativeOralPractice) {
       ref.listen(videoRoleplayLessonsProvider, (_, _) {});
     }
-    final AsyncValue<RoleplayCatalog> value =
-        ref.watch(roleplayCollectionProvider);
+    final AsyncValue<RoleplayCatalog> value = ref.watch(
+      roleplayCollectionProvider,
+    );
     final Set<String> favorites =
         ref.watch(roleplayFavoritesProvider).valueOrNull ?? const <String>{};
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FC),
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: <Widget>[
-            _CatalogHeader(
-              onHistory: () => _showHistory(context, ref, value.valueOrNull),
-              onFavorites: () => _showFavorites(
-                context,
-                value.valueOrNull?.scenarios ?? const <RoleplayScenario>[],
-                favorites,
-              ),
+        child: value.when(
+          loading: () => const LoadingView(),
+          error: (_, _) => ErrorStateView(
+            title: '暂时无法加载场景',
+            message: '请稍后再试一次。',
+            onRetry: () => ref.invalidate(roleplayCollectionProvider),
+          ),
+          data: (RoleplayCatalog catalog) => _CatalogBody(
+            catalog: catalog,
+            actions: _CatalogActions(
+              onHistory: () => _showHistory(context, ref, catalog),
+              onFavorites: () =>
+                  _showFavorites(context, catalog.scenarios, favorites),
             ),
-            Expanded(
-              child: value.when(
-                loading: () => const LoadingView(),
-                error: (_, __) => ErrorStateView(
-                  title: '暂时无法加载场景',
-                  message: '请稍后再试一次。',
-                  onRetry: () => ref.invalidate(roleplayCollectionProvider),
-                ),
-                data: (RoleplayCatalog catalog) =>
-                    _CatalogBody(catalog: catalog),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -144,271 +137,223 @@ class RoleplayCatalogPage extends ConsumerWidget {
   }
 }
 
-class _CatalogHeader extends StatelessWidget {
-  const _CatalogHeader({required this.onHistory, required this.onFavorites});
+class _CatalogActions extends StatelessWidget {
+  const _CatalogActions({required this.onHistory, required this.onFavorites});
 
   final VoidCallback onHistory;
   final VoidCallback onFavorites;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 18, 10),
-        child: Row(
-          children: <Widget>[
-            const Expanded(
-              child: Text(
-                '角色扮演合集',
-                style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900),
-              ),
-            ),
-            GlassIconButton(
-              key: const ValueKey<String>('roleplay-history-button'),
-              size: 44,
-              iconSize: 22,
-              useOwnLayer: true,
-              onPressed: onHistory,
-              icon: const Icon(Icons.history_rounded),
-            ),
-            const SizedBox(width: 8),
-            GlassIconButton(
-              key: const ValueKey<String>('roleplay-favorites-button'),
-              size: 44,
-              iconSize: 21,
-              useOwnLayer: true,
-              onPressed: onFavorites,
-              icon: const Icon(Icons.bookmark_border_rounded),
-            ),
-          ],
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Tooltip(
+        message: '练习历史',
+        child: GlassIconButton(
+          key: const ValueKey<String>('roleplay-history-button'),
+          size: 44,
+          iconSize: 22,
+          useOwnLayer: true,
+          onPressed: onHistory,
+          icon: const Icon(Icons.history_rounded),
         ),
-      );
+      ),
+      const SizedBox(width: 8),
+      Tooltip(
+        message: '我的收藏',
+        child: GlassIconButton(
+          key: const ValueKey<String>('roleplay-favorites-button'),
+          size: 44,
+          iconSize: 21,
+          useOwnLayer: true,
+          onPressed: onFavorites,
+          icon: const Icon(Icons.bookmark_border_rounded),
+        ),
+      ),
+    ],
+  );
 }
 
 class _CatalogBody extends StatelessWidget {
-  const _CatalogBody({required this.catalog});
+  const _CatalogBody({required this.catalog, required this.actions});
 
   final RoleplayCatalog catalog;
+  final Widget actions;
 
   @override
-  Widget build(BuildContext context) {
-    final List<RoleplayScenario> featured = catalog.scenarios
-        .where((RoleplayScenario item) => item.featuredOrder != null)
-        .toList()
-      ..sort((RoleplayScenario a, RoleplayScenario b) =>
-          a.featuredOrder!.compareTo(b.featuredOrder!));
-    return ListView(
-      key: const PageStorageKey<String>('roleplay-catalog-list'),
-      padding: const EdgeInsets.only(bottom: 132),
-      children: <Widget>[
-        Padding(
+  Widget build(BuildContext context) => ListView(
+    key: const PageStorageKey<String>('roleplay-catalog-list'),
+    padding: const EdgeInsets.only(bottom: 132),
+    children: [
+      _SectionHeader(title: '分类主题', trailing: actions),
+      SizedBox(
+        height: 178,
+        child: ListView.separated(
+          key: const ValueKey<String>('roleplay-category-list'),
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Card(
-            margin: EdgeInsets.zero,
-            child: ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-              leading: const Icon(Icons.ondemand_video_rounded),
-              title: Text(hasNativeOralPractice ? '视频电话陪练' : '视频情景陪练'),
-              subtitle: Text(hasNativeOralPractice
-                  ? '选课看视频，然后和 AI 语音通话'
-                  : '看完教学视频，和 AI 练习同一个场景'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => context.push('/scenario/video-practice'),
-            ),
-          ),
-        ),
-        _SectionHeader(
-          title: '为你推荐',
-          action: '查看全部',
-          onAction: () => context.push('/scenario/roleplay/recommended'),
-        ),
-        SizedBox(
-          height: 292,
-          child: ListView.separated(
-            key: const ValueKey<String>('roleplay-featured-list'),
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            scrollDirection: Axis.horizontal,
-            itemCount: featured.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 14),
-            itemBuilder: (BuildContext context, int index) =>
-                _FeaturedCard(item: featured[index]),
-          ),
-        ),
-        const SizedBox(height: 28),
-        const _SectionHeader(title: '分类主题'),
-        SizedBox(
-          height: 178,
-          child: ListView.separated(
-            key: const ValueKey<String>('roleplay-category-list'),
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            scrollDirection: Axis.horizontal,
-            itemCount: catalog.categories.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 14),
-            itemBuilder: (BuildContext context, int index) => _CategoryCard(
-              category: catalog.categories[index],
-              onTap: () => context.push(
-                '/scenario/roleplay/category/${catalog.categories[index].id}',
+          scrollDirection: Axis.horizontal,
+          itemCount: catalog.categories.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 14),
+          itemBuilder: (context, index) {
+            final category = catalog.categories[index];
+            final color = roleplayHexColor(category.startColor);
+            return _ThemeCard(
+              key: ValueKey<String>('roleplay-category-${category.id}'),
+              title: category.title,
+              subtitle: category.subtitle,
+              color: color,
+              artwork: RoleplayArtwork(
+                asset: category.imageAsset,
+                fallback: color,
+                alignment: Alignment.centerRight,
               ),
-            ),
-          ),
+              onTap: () =>
+                  context.push('/scenario/roleplay/category/${category.id}'),
+            );
+          },
         ),
-        const SizedBox(height: 30),
-        const _SectionHeader(title: '自定义场景'),
-        Padding(
+      ),
+      const SizedBox(height: 16),
+      const _SectionHeader(title: '家教课'),
+      SizedBox(
+        height: 178,
+        child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _CustomSceneEntry(
-            onTap: () => context.push('/scenario/roleplay/custom'),
-          ),
+          scrollDirection: Axis.horizontal,
+          children: [
+            _ThemeCard(
+              key: const ValueKey<String>('oral-practice-entry'),
+              title: hasNativeOralPractice ? '视频电话陪练' : '视频情景陪练',
+              subtitle: hasNativeOralPractice
+                  ? '看教学视频，和 AI 老师通话'
+                  : '看教学视频，和 AI 练习对话',
+              color: const Color(0xFF246DEB),
+              foreground: Colors.white,
+              artwork: const Stack(
+                fit: StackFit.expand,
+                children: [
+                  RoleplayArtwork(
+                    asset: 'assets/images/adventure/tutor-house.png',
+                    fallback: Color(0xFF246DEB),
+                    alignment: Alignment.centerRight,
+                  ),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [Color(0xD9204BAA), Color(0x00204BAA)],
+                        stops: [0.25, 0.68],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              onTap: () => openOralPractice(context),
+            ),
+          ],
         ),
-      ],
-    );
-  }
+      ),
+      const SizedBox(height: 16),
+      const _SectionHeader(title: '自定义场景'),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: _CustomSceneEntry(
+          onTap: () => context.push('/scenario/roleplay/custom'),
+        ),
+      ),
+    ],
+  );
 }
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, this.action, this.onAction});
+  const _SectionHeader({required this.title, this.trailing});
 
   final String title;
-  final String? action;
-  final VoidCallback? onAction;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ),
-            if (action != null)
-              TextButton(
-                key: const ValueKey<String>('roleplay-view-all'),
-                onPressed: onAction,
-                child: Text(action!),
-              ),
-          ],
-        ),
-      );
-}
-
-class _FeaturedCard extends StatelessWidget {
-  const _FeaturedCard({required this.item});
-
-  final RoleplayScenario item;
-
-  @override
-  Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        elevation: 1,
-        shadowColor: const Color(0x1A15213A),
-        borderRadius: BorderRadius.circular(26),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: ValueKey<String>('featured-${item.id}'),
-          onTap: () => context.push('/scenario/roleplay/${item.id}'),
-          child: SizedBox(
-            width: 228,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                SizedBox(
-                  width: double.infinity,
-                  height: 194,
-                  child: RoleplayArtwork(
-                    asset: item.imageAsset,
-                    fallback: const Color(0xFFE8EEFA),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
-                  child: Text(
-                    item.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    item.difficulty,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+    padding: const EdgeInsets.fromLTRB(20, 14, 18, 14),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
           ),
         ),
-      );
+        ?trailing,
+      ],
+    ),
+  );
 }
 
-class _CategoryCard extends StatelessWidget {
-  const _CategoryCard({required this.category, required this.onTap});
+class _ThemeCard extends StatelessWidget {
+  const _ThemeCard({
+    required this.title,
+    required this.subtitle,
+    required this.color,
+    required this.artwork,
+    required this.onTap,
+    this.foreground,
+    super.key,
+  });
 
-  final RoleplayCategory category;
+  final String title;
+  final String subtitle;
+  final Color color;
+  final Color? foreground;
+  final Widget artwork;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: roleplayHexColor(category.startColor),
-        borderRadius: BorderRadius.circular(25),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: ValueKey<String>('roleplay-category-${category.id}'),
-          onTap: onTap,
-          child: SizedBox(
-            width: 318,
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                RoleplayArtwork(
-                  asset: category.imageAsset,
-                  fallback: roleplayHexColor(category.startColor),
-                  alignment: Alignment.centerRight,
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 22, 178, 18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        category.title,
-                        style: const TextStyle(
-                          fontSize: 23,
-                          height: 1.1,
-                          fontWeight: FontWeight.w900,
-                        ),
+  Widget build(BuildContext context) {
+    final width = (MediaQuery.sizeOf(context).width - 40).clamp(0.0, 318.0);
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(25),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: width,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              artwork,
+              Padding(
+                padding: EdgeInsets.fromLTRB(22, 22, width * 0.48, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: foreground,
+                        fontSize: 22,
+                        height: 1.1,
+                        fontWeight: FontWeight.w900,
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        category.subtitle,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFF42516A),
-                          fontSize: 12,
-                          height: 1.35,
-                        ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      subtitle,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: foreground ?? const Color(0xFF42516A),
+                        fontSize: 12,
+                        height: 1.35,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 class _CustomSceneEntry extends StatelessWidget {

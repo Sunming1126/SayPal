@@ -25,9 +25,11 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Scanner;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.Call;
@@ -71,6 +73,9 @@ public class TrainingSelectActivity extends AppCompatActivity {
     private Integer selectedDifficultyFilter = null;
 
     private static final int DEFAULT_TOPIC_LIMIT = 200;
+    private static final String CHAPTER_CACHE = "oral_practice_chapters_cn";
+    private int chapterLoadGeneration;
+    private int topicLoadGeneration;
 
     private final List<HashMap<String, Object>> currentItems = new ArrayList<>();
 
@@ -305,81 +310,6 @@ public class TrainingSelectActivity extends AppCompatActivity {
         }
     }
 
-    private void updateChapterLabelAt(int index) {
-        try {
-            if (index < 0 || index >= currentItems.size()) return;
-            if (index >= listLabels.size()) return;
-            HashMap<String, Object> map = currentItems.get(index);
-            String name = String.valueOf(map.get("name"));
-            int unitCount = 0;
-            try {
-                Object uc = map.get("unit_count");
-                if (uc != null) unitCount = Integer.parseInt(String.valueOf(uc));
-            } catch (Exception ignored) {
-            }
-            boolean hasVideo = false;
-            try {
-                Object hv = map.get("has_video");
-                if (hv instanceof Boolean) hasVideo = (Boolean) hv;
-                else if (hv != null) hasVideo = "1".equals(String.valueOf(hv)) || "true".equalsIgnoreCase(String.valueOf(hv));
-            } catch (Exception ignored) {
-            }
-            listLabels.set(index, name + " (" + unitCount + ")");
-            if (listAdapter != null) listAdapter.notifyDataSetChanged();
-        } catch (Exception ignored) {
-        }
-    }
-
-    private void probeChapterHasVideo(String chapterId, int index) {
-        if (chapterId == null || chapterId.trim().isEmpty()) return;
-        String url = AIConfigHelper.AGENT_API_BASE_URL + "/training/chapters/" + chapterId + "/topics?limit=" + DEFAULT_TOPIC_LIMIT;
-        Request req = new Request.Builder().url(url).get().build();
-        httpClient.newCall(req).enqueue(new Callback() {
-            @Override
-            public void onFailure(@NonNull Call call, @NonNull IOException e) {
-            }
-
-            @Override
-            public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                String resStr = response.body() != null ? response.body().string() : "";
-                if (!response.isSuccessful()) {
-                    return;
-                }
-                boolean hasVideo = false;
-                try {
-                    JSONObject obj = new JSONObject(resStr);
-                    JSONArray topics = obj.optJSONArray("items");
-                    if (topics != null) {
-                        for (int i = 0; i < topics.length(); i++) {
-                            JSONObject t = topics.optJSONObject(i);
-                            if (t == null) continue;
-                            JSONObject v = t.optJSONObject("video");
-                            if (v != null) {
-                                String vu = v.optString("url", "");
-                                if (vu != null && !vu.trim().isEmpty()) {
-                                    hasVideo = true;
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                } catch (Exception ignored) {
-                }
-
-                final boolean hvFinal = hasVideo;
-                mainHandler.post(() -> {
-                    try {
-                        if (index >= 0 && index < currentItems.size()) {
-                            currentItems.get(index).put("has_video", hvFinal);
-                            updateChapterLabelAt(index);
-                        }
-                    } catch (Exception ignored) {
-                    }
-                });
-            }
-        });
-    }
-
     private void goBackOneLevel() {
         if (stage == Stage.TOPIC) {
             if (skipChapterFlow) {
@@ -451,69 +381,106 @@ public class TrainingSelectActivity extends AppCompatActivity {
         }
     }
 
+    private JSONArray bundledChapters() {
+        try (Scanner scanner = new Scanner(
+                getResources().openRawResource(R.raw.oral_practice_chapters),
+                StandardCharsets.UTF_8.name())) {
+            return new JSONObject(scanner.useDelimiter("\\A").next()).getJSONArray("items");
+        } catch (Exception ignored) {
+            return new JSONArray();
+        }
+    }
+
+    private void renderChapters(JSONArray items, JSONArray bundled) {
+        HashMap<String, Boolean> videoBadges = new HashMap<>();
+        for (int i = 0; i < bundled.length(); i++) {
+            JSONObject item = bundled.optJSONObject(i);
+            if (item != null) {
+                videoBadges.put(item.optString("chapter_id"), item.optBoolean("has_video"));
+            }
+        }
+        currentItems.clear();
+        List<String> labels = new ArrayList<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            String id = item.optString("chapter_id");
+            if (id.isEmpty()) continue;
+            String name = item.optString("name");
+            int unitCount = item.optInt("unit_count", 0);
+            HashMap<String, Object> map = new HashMap<>();
+            map.put("chapter_id", id);
+            map.put("name", name);
+            map.put("unit_count", unitCount);
+            map.put("has_video", item.optBoolean("has_video", Boolean.TRUE.equals(videoBadges.get(id))));
+            currentItems.add(map);
+            labels.add(name + " (" + unitCount + ")");
+        }
+        if (skipChapterFlow && !currentItems.isEmpty()) {
+            HashMap<String, Object> first = currentItems.get(0);
+            selectedChapterId = String.valueOf(first.get("chapter_id"));
+            selectedChapterName = String.valueOf(first.get("name"));
+            loadTopicsByChapter(selectedChapterId, selectedDifficultyFilter, DEFAULT_TOPIC_LIMIT);
+        } else {
+            setListStrings(labels);
+            if (skipChapterFlow) {
+                Toast.makeText(this, "没有可用课程", Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
     private void loadChapters() {
         stage = Stage.CHAPTER;
         refreshBreadcrumb();
-        String url = AIConfigHelper.AGENT_API_BASE_URL + "/training/chapters";
-        Request req = new Request.Builder().url(url).get().build();
-        httpClient.newCall(req).enqueue(new Callback() {
+        final int generation = ++chapterLoadGeneration;
+        final JSONArray bundled = bundledChapters();
+        if (!skipChapterFlow) {
+            JSONArray snapshot = bundled;
+            try {
+                String cached = getPreferences(MODE_PRIVATE).getString(CHAPTER_CACHE, null);
+                if (cached != null) {
+                    JSONArray restored = new JSONArray(cached);
+                    if (restored.length() > 0) snapshot = restored;
+                }
+            } catch (Exception ignored) {}
+            renderChapters(snapshot, bundled);
+        }
+
+        Request request = new Request.Builder()
+                .url(AIConfigHelper.AGENT_API_BASE_URL + "/training/chapters")
+                .build();
+        httpClient.newCall(request).enqueue(new Callback() {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                mainHandler.post(() -> Toast.makeText(TrainingSelectActivity.this, "获取章节失败：网络异常", Toast.LENGTH_SHORT).show());
+                showChapterError(generation);
             }
 
             @Override
-            public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                String resStr = response.body() != null ? response.body().string() : "";
-                if (!response.isSuccessful()) {
-                    mainHandler.post(() -> Toast.makeText(TrainingSelectActivity.this, "获取章节失败：" + response.code(), Toast.LENGTH_SHORT).show());
-                    return;
-                }
-                try {
-                    JSONObject obj = new JSONObject(resStr);
-                    JSONArray items = obj.optJSONArray("items");
-                    currentItems.clear();
-                    List<String> labels = new ArrayList<>();
-                    if (items != null) {
-                        for (int i = 0; i < items.length(); i++) {
-                            JSONObject it = items.optJSONObject(i);
-                            if (it == null) continue;
-                            HashMap<String, Object> map = new HashMap<>();
-                            map.put("chapter_id", it.optString("chapter_id"));
-                            map.put("name", it.optString("name"));
-                            map.put("unit_count", it.optInt("unit_count", 0));
-                            map.put("has_video", false);
-                            currentItems.add(map);
-                            String label = it.optString("name") + " (" + it.optInt("unit_count", 0) + ")";
-                            labels.add(label);
-                        }
+            public void onResponse(@NonNull Call call, @NonNull Response response) {
+                try (Response result = response) {
+                    if (!result.isSuccessful() || result.body() == null) {
+                        showChapterError(generation);
+                        return;
                     }
+                    JSONArray items = new JSONObject(result.body().string()).getJSONArray("items");
                     mainHandler.post(() -> {
-                        if (skipChapterFlow) {
-                            if (!currentItems.isEmpty()) {
-                                HashMap<String, Object> first = currentItems.get(0);
-                                selectedChapterId = String.valueOf(first.get("chapter_id"));
-                                selectedChapterName = String.valueOf(first.get("name"));
-                                loadTopicsByChapter(selectedChapterId, selectedDifficultyFilter, DEFAULT_TOPIC_LIMIT);
-                            } else {
-                                Toast.makeText(TrainingSelectActivity.this, "没有可用课程", Toast.LENGTH_SHORT).show();
-                                setListStrings(new ArrayList<>());
-                            }
-                        } else {
-                            setListStrings(labels);
-
-                            // Probe each chapter for whether any topic has video.
-                            for (int i = 0; i < currentItems.size(); i++) {
-                                Object cid = currentItems.get(i).get("chapter_id");
-                                if (cid != null) {
-                                    probeChapterHasVideo(String.valueOf(cid), i);
-                                }
-                            }
-                        }
+                        if (isFinishing() || isDestroyed() || generation != chapterLoadGeneration) return;
+                        getPreferences(MODE_PRIVATE).edit()
+                                .putString(CHAPTER_CACHE, items.toString()).apply();
+                        if (stage == Stage.CHAPTER) renderChapters(items, bundled);
                     });
-                } catch (Exception e) {
-                    mainHandler.post(() -> Toast.makeText(TrainingSelectActivity.this, "解析章节失败", Toast.LENGTH_SHORT).show());
+                } catch (Exception ignored) {
+                    showChapterError(generation);
                 }
+            }
+        });
+    }
+
+    private void showChapterError(int generation) {
+        mainHandler.post(() -> {
+            if (!isFinishing() && !isDestroyed() && generation == chapterLoadGeneration
+                    && stage == Stage.CHAPTER && (skipChapterFlow || currentItems.isEmpty())) {
+                Toast.makeText(this, "课程加载失败，请重试", Toast.LENGTH_SHORT).show();
             }
         });
     }
@@ -522,6 +489,9 @@ public class TrainingSelectActivity extends AppCompatActivity {
         if (chapterId == null || chapterId.trim().isEmpty()) return;
         stage = Stage.TOPIC;
         refreshBreadcrumb();
+        final int generation = ++topicLoadGeneration;
+        currentItems.clear();
+        setListStrings(new ArrayList<>());
         String url = AIConfigHelper.AGENT_API_BASE_URL + "/training/chapters/" + chapterId + "/topics";
         StringBuilder sb = new StringBuilder(url);
         boolean hasQ = false;
@@ -539,20 +509,20 @@ public class TrainingSelectActivity extends AppCompatActivity {
         httpClient.newCall(req).enqueue(new Callback() {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                mainHandler.post(() -> Toast.makeText(TrainingSelectActivity.this, "获取 Topic 失败：网络异常", Toast.LENGTH_SHORT).show());
+                showTopicError(generation, "获取 Topic 失败：网络异常");
             }
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
                 String resStr = response.body() != null ? response.body().string() : "";
                 if (!response.isSuccessful()) {
-                    mainHandler.post(() -> Toast.makeText(TrainingSelectActivity.this, "获取 Topic 失败：" + response.code(), Toast.LENGTH_SHORT).show());
+                    showTopicError(generation, "获取 Topic 失败：" + response.code());
                     return;
                 }
                 try {
                     JSONObject obj = new JSONObject(resStr);
                     JSONArray topics = obj.optJSONArray("items");
-                    currentItems.clear();
+                    List<HashMap<String, Object>> topicItems = new ArrayList<>();
                     List<String> labels = new ArrayList<>();
                     if (topics != null) {
                         for (int i = 0; i < topics.length(); i++) {
@@ -582,15 +552,33 @@ public class TrainingSelectActivity extends AppCompatActivity {
                             map.put("difficulty", diff);
                             map.put("video_url", videoUrl);
                             map.put("video_streams", videoStreams);
-                            currentItems.add(map);
+                            topicItems.add(map);
                             String base = (name == null || name.isEmpty()) ? tid : name;
                             labels.add(base);
                         }
                     }
-                    mainHandler.post(() -> setListStrings(labels));
+                    mainHandler.post(() -> {
+                        if (!isCurrentTopicLoad(generation)) return;
+                        currentItems.clear();
+                        currentItems.addAll(topicItems);
+                        setListStrings(labels);
+                    });
                 } catch (Exception e) {
-                    mainHandler.post(() -> Toast.makeText(TrainingSelectActivity.this, "解析 Topic 失败", Toast.LENGTH_SHORT).show());
+                    showTopicError(generation, "解析 Topic 失败");
                 }
+            }
+        });
+    }
+
+    private boolean isCurrentTopicLoad(int generation) {
+        return !isFinishing() && !isDestroyed() && stage == Stage.TOPIC
+                && generation == topicLoadGeneration;
+    }
+
+    private void showTopicError(int generation, String message) {
+        mainHandler.post(() -> {
+            if (isCurrentTopicLoad(generation)) {
+                Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
             }
         });
     }

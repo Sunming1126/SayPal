@@ -1,0 +1,7 @@
+{
+  "items": [
+    {"chapter_id": "chapter_01", "name": "Chapter 01", "unit_count": 1, "has_video": true},
+    {"chapter_id": "chapter_02", "name": "Chapter 02", "unit_count": 1, "has_video": true},
+    {"chapter_id": "chapter_03", "name": "Chapter 03", "unit_count": 1, "has_video": true}
+  ]
+}

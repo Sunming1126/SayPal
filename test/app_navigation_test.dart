@@ -7,7 +7,9 @@ import 'package:saypal/app/voice_chat_providers.dart';
 import 'package:saypal/features/chat/pages/chat_page.dart';
 import 'package:saypal/features/chat/pages/voice_chat_page.dart';
 import 'package:saypal/features/profile/pages/profile_page.dart';
+import 'package:saypal/features/scenario/data/practice_catalog_repository.dart';
 import 'package:saypal/features/scenario/pages/roleplay_catalog_page.dart';
+import 'package:saypal/features/scenario/providers/practice_providers.dart';
 import 'package:saypal/features/vocabulary/pages/vocabulary_page.dart';
 
 void main() {
@@ -20,8 +22,17 @@ void main() {
     MainShell.disableGlass = true;
 
     final chatPage = websocketChatEnabled ? VoiceChatPage : ChatPage;
+    final catalog = (await tester.runAsync(
+      PracticeCatalogRepository().catalog,
+    ))!;
     await tester.pumpWidget(
-      ProviderScope(overrides: voiceFeatureOverrides, child: const SayPalApp()),
+      ProviderScope(
+        overrides: [
+          ...voiceFeatureOverrides,
+          roleplayCollectionProvider.overrideWith((ref) => catalog),
+        ],
+        child: const SayPalApp(),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.byType(chatPage), findsOneWidget);
@@ -56,6 +67,25 @@ void main() {
       await tester.tap(tab);
       await tester.pumpAndSettle();
       expect(find.byType(page), findsOneWidget);
+      if (page == RoleplayCatalogPage) {
+        final themes = find.text('分类主题');
+        final tutoring = find.text('家教课');
+        final custom = find.text('自定义场景');
+        expect(
+          tester.getTopLeft(themes).dy,
+          lessThan(tester.getTopLeft(tutoring).dy),
+        );
+        expect(
+          tester.getTopLeft(tutoring).dy,
+          lessThan(tester.getTopLeft(custom).dy),
+        );
+        expect(
+          find.byKey(const ValueKey('oral-practice-entry')),
+          findsOneWidget,
+        );
+        expect(find.text('角色扮演合集'), findsNothing);
+        expect(find.text('为你推荐'), findsNothing);
+      }
       expect(tester.takeException(), isNull);
     }
   });

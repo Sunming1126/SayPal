@@ -8,6 +8,22 @@ import 'package:go_router/go_router.dart';
 bool get hasNativeOralPractice =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+const _oralPracticeChannel = MethodChannel('saypal/oral_practice');
+
+Future<void> openOralPractice(BuildContext context) async {
+  if (hasNativeOralPractice) {
+    try {
+      await _oralPracticeChannel.invokeMethod<void>('open');
+      return;
+    } on PlatformException {
+      // The entry route exposes a retry if opening the native activity fails.
+    } on MissingPluginException {
+      // Keep the route usable when the platform channel is unavailable.
+    }
+  }
+  if (context.mounted) context.push('/scenario/video-practice');
+}
+
 class OralPracticeEntryPage extends StatefulWidget {
   const OralPracticeEntryPage({super.key});
 
@@ -16,7 +32,6 @@ class OralPracticeEntryPage extends StatefulWidget {
 }
 
 class _OralPracticeEntryPageState extends State<OralPracticeEntryPage> {
-  static const _channel = MethodChannel('saypal/oral_practice');
   bool _failed = false;
 
   @override
@@ -30,7 +45,7 @@ class _OralPracticeEntryPageState extends State<OralPracticeEntryPage> {
   Future<void> _open() async {
     setState(() => _failed = false);
     try {
-      await _channel.invokeMethod<void>('open');
+      await _oralPracticeChannel.invokeMethod<void>('open');
       if (!mounted) return;
       if (context.canPop()) {
         context.pop();
