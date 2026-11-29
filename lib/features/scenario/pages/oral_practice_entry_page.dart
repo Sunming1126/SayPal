@@ -5,24 +5,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../data/tutoring_catalog.dart';
+
 bool get hasNativeOralPractice =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
 const _oralPracticeChannel = MethodChannel('saypal/oral_practice');
 
-Future<void> openOralPractice(BuildContext context) async {
-  if (hasNativeOralPractice) {
-    try {
-      await _oralPracticeChannel.invokeMethod<void>('open');
-      return;
-    } on PlatformException {
-      // The entry route exposes a retry if opening the native activity fails.
-    } on MissingPluginException {
-      // Keep the route usable when the platform channel is unavailable.
-    }
-  }
-  if (context.mounted) context.push('/scenario/video-practice');
-}
+Future<void> openTutoringLesson(TutoringLesson lesson) =>
+    _oralPracticeChannel.invokeMethod<void>('openLesson', {
+      'title': lesson.title,
+      'chapterId': lesson.chapterId,
+      'unitId': lesson.unitId,
+      'topicId': lesson.topicId,
+      'difficulty': lesson.difficulty,
+    });
 
 class OralPracticeEntryPage extends StatefulWidget {
   const OralPracticeEntryPage({super.key});

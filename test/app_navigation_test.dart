@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:saypal/app/main_shell.dart';
@@ -14,9 +15,22 @@ import 'package:saypal/features/vocabulary/pages/vocabulary_page.dart';
 
 void main() {
   testWidgets('app opens each main tab', (tester) async {
+    const oralPracticeChannel = MethodChannel('saypal/oral_practice');
+    MethodCall? openedLesson;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      oralPracticeChannel,
+      (call) async {
+        openedLesson = call;
+        return null;
+      },
+    );
     await tester.binding.setSurfaceSize(const Size(393, 852));
     addTearDown(() async {
       MainShell.disableGlass = false;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        oralPracticeChannel,
+        null,
+      );
       await tester.binding.setSurfaceSize(null);
     });
     MainShell.disableGlass = true;
@@ -68,7 +82,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(page), findsOneWidget);
       if (page == RoleplayCatalogPage) {
-        final themes = find.text('分类主题');
+        final themes = find.text('角色扮演');
         final tutoring = find.text('家教课');
         final custom = find.text('自定义场景');
         expect(
@@ -79,12 +93,35 @@ void main() {
           tester.getTopLeft(tutoring).dy,
           lessThan(tester.getTopLeft(custom).dy),
         );
-        expect(
-          find.byKey(const ValueKey('oral-practice-entry')),
-          findsOneWidget,
-        );
+        final campus = find.byKey(const ValueKey('tutoring-theme-campus'));
+        expect(campus, findsOneWidget);
         expect(find.text('角色扮演合集'), findsNothing);
         expect(find.text('为你推荐'), findsNothing);
+
+        await tester.tap(campus);
+        await tester.pump();
+        final lessons = find.byKey(const ValueKey('tutoring-lesson-list'));
+        expect(lessons, findsOneWidget);
+        final school = find.byKey(const ValueKey('tutoring-lesson-my-school'));
+        final office = find.byKey(
+          const ValueKey('tutoring-lesson-teachers-office'),
+        );
+        expect(
+          tester.getTopLeft(school).dy,
+          lessThan(tester.getTopLeft(office).dy),
+        );
+        await tester.tap(office);
+        await tester.pump();
+        expect(openedLesson?.method, 'openLesson');
+        expect(openedLesson?.arguments, {
+          'title': '寻找教师办公室',
+          'chapterId': 'chapter_03',
+          'unitId': 'unit_03',
+          'topicId': 'teachers office dialogue',
+          'difficulty': 3,
+        });
+        await tester.pageBack();
+        await tester.pumpAndSettle();
       }
       expect(tester.takeException(), isNull);
     }

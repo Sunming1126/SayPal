@@ -4388,7 +4388,13 @@ public class MainActivity extends AppCompatActivity {
         if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) return;
         selectedCoursePending = false;
-        onCallToggleClicked();
+        if (getIntent().getBooleanExtra(VideoPlayerActivity.EXTRA_START_AFTER_VIDEO, false)) {
+            loadStructuredCourseFlow(() -> {
+                if (!isFinishing() && !isDestroyed()) startAiConversationFlow();
+            });
+        } else {
+            onCallToggleClicked();
+        }
     }
 
     private void updateCallToggleUi() {

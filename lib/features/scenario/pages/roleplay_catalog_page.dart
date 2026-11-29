@@ -8,9 +8,11 @@ import '../../../core/widgets/common_widgets.dart';
 import '../../statistics/models/learning_stats.dart';
 import '../../statistics/providers/statistics_providers.dart';
 import '../data/video_roleplay_lessons.dart';
+import '../data/tutoring_catalog.dart';
 import '../models/practice_catalog.dart';
 import '../providers/practice_providers.dart';
 import '../widgets/roleplay_artwork.dart';
+import '../widgets/roleplay_theme_card.dart';
 import 'oral_practice_entry_page.dart';
 
 class RoleplayCatalogPage extends ConsumerWidget {
@@ -185,7 +187,7 @@ class _CatalogBody extends StatelessWidget {
     key: const PageStorageKey<String>('roleplay-catalog-list'),
     padding: const EdgeInsets.only(bottom: 132),
     children: [
-      _SectionHeader(title: '分类主题', trailing: actions),
+      _SectionHeader(title: '角色扮演', trailing: actions),
       SizedBox(
         height: 178,
         child: ListView.separated(
@@ -197,7 +199,7 @@ class _CatalogBody extends StatelessWidget {
           itemBuilder: (context, index) {
             final category = catalog.categories[index];
             final color = roleplayHexColor(category.startColor);
-            return _ThemeCard(
+            return RoleplayThemeCard(
               key: ValueKey<String>('roleplay-category-${category.id}'),
               title: category.title,
               subtitle: category.subtitle,
@@ -217,28 +219,50 @@ class _CatalogBody extends StatelessWidget {
       const _SectionHeader(title: '家教课'),
       SizedBox(
         height: 178,
-        child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          scrollDirection: Axis.horizontal,
-          children: [
-            _ThemeCard(
-              key: const ValueKey<String>('oral-practice-entry'),
-              title: hasNativeOralPractice ? '视频电话陪练' : '视频情景陪练',
-              subtitle: hasNativeOralPractice
-                  ? '看教学视频，和 AI 老师通话'
-                  : '看教学视频，和 AI 练习对话',
-              color: const Color(0xFF246DEB),
-              foreground: Colors.white,
-              textBackdrop: const Color(0xFF204BAA),
-              artwork: const RoleplayArtwork(
-                asset: 'assets/images/adventure/tutor-house.png',
-                fallback: Color(0xFF246DEB),
-                alignment: Alignment.centerRight,
+        child: hasNativeOralPractice
+            ? ListView.separated(
+                key: const ValueKey<String>('tutoring-theme-list'),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                scrollDirection: Axis.horizontal,
+                itemCount: tutoringThemes.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 14),
+                itemBuilder: (context, index) {
+                  final theme = tutoringThemes[index];
+                  final color = Color(theme.color);
+                  return RoleplayThemeCard(
+                    key: ValueKey<String>('tutoring-theme-${theme.id}'),
+                    title: theme.title,
+                    subtitle: theme.subtitle,
+                    color: color,
+                    artwork: RoleplayArtwork(
+                      asset: theme.artwork,
+                      fallback: color,
+                      alignment: Alignment.centerRight,
+                    ),
+                    onTap: () => context.push(theme.route),
+                  );
+                },
+              )
+            : ListView(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                scrollDirection: Axis.horizontal,
+                children: [
+                  RoleplayThemeCard(
+                    key: const ValueKey<String>('oral-practice-entry'),
+                    title: '视频情景陪练',
+                    subtitle: '看教学视频，和 AI 练习对话',
+                    color: const Color(0xFF246DEB),
+                    foreground: Colors.white,
+                    textBackdrop: const Color(0xFF204BAA),
+                    artwork: const RoleplayArtwork(
+                      asset: 'assets/images/adventure/tutor-house.png',
+                      fallback: Color(0xFF246DEB),
+                      alignment: Alignment.centerRight,
+                    ),
+                    onTap: () => context.push('/scenario/video-practice'),
+                  ),
+                ],
               ),
-              onTap: () => openOralPractice(context),
-            ),
-          ],
-        ),
       ),
       const SizedBox(height: 16),
       const _SectionHeader(title: '自定义场景'),
@@ -273,89 +297,6 @@ class _SectionHeader extends StatelessWidget {
       ],
     ),
   );
-}
-
-class _ThemeCard extends StatelessWidget {
-  const _ThemeCard({
-    required this.title,
-    required this.subtitle,
-    required this.color,
-    required this.artwork,
-    required this.onTap,
-    this.foreground,
-    this.textBackdrop,
-    super.key,
-  });
-
-  final String title;
-  final String subtitle;
-  final Color color;
-  final Color? foreground;
-  final Color? textBackdrop;
-  final Widget artwork;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final width = (MediaQuery.sizeOf(context).width - 40).clamp(0.0, 318.0);
-    final backdrop = textBackdrop ?? color;
-    return Material(
-      color: color,
-      borderRadius: BorderRadius.circular(25),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: width,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              artwork,
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      backdrop.withValues(alpha: 0.95),
-                      backdrop.withValues(alpha: 0),
-                    ],
-                    stops: const [0.33, 0.74],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(22, 22, width * 0.48, 18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: foreground,
-                        fontSize: 22,
-                        height: 1.1,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      subtitle,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: foreground ?? const Color(0xFF42516A),
-                        fontSize: 12,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _CustomSceneEntry extends StatelessWidget {

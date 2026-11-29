@@ -14,6 +14,7 @@ import '../../features/learning/pages/theme_course_page.dart';
 import '../../features/membership/pages/membership_page.dart';
 import '../../features/profile/pages/profile_page.dart';
 import '../../features/scenario/data/seed_scenarios.dart';
+import '../../features/scenario/data/tutoring_catalog.dart';
 import '../../features/scenario/models/scenario_models.dart';
 import '../../features/scenario/pages/scenario_intro_page.dart';
 import '../../features/scenario/pages/scenario_session_page.dart';
@@ -22,6 +23,7 @@ import '../../features/scenario/pages/oral_practice_entry_page.dart';
 import '../../features/scenario/pages/roleplay_catalog_page.dart';
 import '../../features/scenario/pages/roleplay_collection_page.dart';
 import '../../features/scenario/pages/roleplay_session_page.dart';
+import '../../features/scenario/pages/tutoring_theme_page.dart';
 import '../../features/scenario/pages/video_roleplay_page.dart';
 import '../../features/statistics/pages/statistics_page.dart';
 import '../../features/vocabulary/pages/vocabulary_page.dart';
@@ -87,6 +89,25 @@ GoRouter buildAppRouter(Ref ref) {
         parentNavigatorKey: rootNavigatorKey,
         builder: (BuildContext context, GoRouterState state) =>
             const LearningMapPage(),
+      ),
+      GoRoute(
+        path: '/scenario/tutoring/:themeId',
+        parentNavigatorKey: rootNavigatorKey,
+        redirect: (context, state) {
+          final id = state.pathParameters['themeId'];
+          return hasNativeOralPractice &&
+                  tutoringThemes.any((theme) => theme.id == id)
+              ? null
+              : '/scenario';
+        },
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: TutoringThemePage(
+            theme: tutoringThemes.firstWhere(
+              (theme) => theme.id == state.pathParameters['themeId'],
+            ),
+          ),
+        ),
       ),
       GoRoute(
         path: '/scenario/video-practice',
