@@ -3,22 +3,22 @@
 
     <item
         android:id="@+id/action_history"
-        android:title="履歴"
+        android:title="历史记录"
         android:icon="@drawable/ic_history_outline" />
 
     <item
         android:id="@+id/action_settings"
-        android:title="設定"
+        android:title="设置"
         android:icon="@drawable/ic_settings_outline" />
 
     <item
         android:id="@+id/action_profile"
-        android:title="ユーザー"
+        android:title="用户"
         android:icon="@drawable/ic_profile_outline" />
 
     <item
         android:id="@+id/action_stats"
-        android:title="学習統計"
+        android:title="学习统计"
         android:icon="@drawable/ic_history_outline" />
 
 </menu>

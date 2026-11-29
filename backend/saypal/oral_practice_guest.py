@@ -15,6 +15,9 @@ from .rtc_gateway import issue_rtc_token
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 _app_id = os.environ["ORAL_PRACTICE_VOLC_APP_ID"]
 _app_key = os.environ["ORAL_PRACTICE_VOLC_RTC_APP_KEY"]
+_guest_namespace = os.getenv(
+    "ORAL_PRACTICE_GUEST_NAMESPACE", "saypal:oral-practice:guest:"
+).encode()
 
 
 class GuestBootstrapRequest(BaseModel):
@@ -25,7 +28,7 @@ class GuestBootstrapRequest(BaseModel):
 def bootstrap(request: GuestBootstrapRequest) -> dict[str, str | int]:
     guest = hmac.new(
         _app_key.encode(),
-        b"saypal:oral-practice:guest:" + request.client_id.bytes,
+        _guest_namespace + request.client_id.bytes,
         hashlib.sha256,
     ).hexdigest()[:24]
     user_id = f"saypal_guest_{guest}"

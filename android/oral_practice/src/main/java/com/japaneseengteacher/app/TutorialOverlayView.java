@@ -104,14 +104,12 @@ public class TutorialOverlayView extends FrameLayout {
         rowLp.topMargin = (int) dp(10);
 
         skipButton = new MaterialButton(getContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        skipButton.setText("チュートリアルをスキップ");
-        skipButton.setLayerType(LAYER_TYPE_NONE, null);
+        skipButton.setText("跳过教程");
         LinearLayout.LayoutParams skipLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         buttonRow.addView(skipButton, skipLp);
 
         nextButton = new MaterialButton(getContext());
-        nextButton.setText("次へ");
-        nextButton.setLayerType(LAYER_TYPE_NONE, null);
+        nextButton.setText("下一步");
         LinearLayout.LayoutParams nextLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         nextLp.leftMargin = (int) dp(8);
         buttonRow.addView(nextButton, nextLp);

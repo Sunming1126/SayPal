@@ -473,7 +473,7 @@ public class MainActivity extends AppCompatActivity {
         if (rows == null || rows.isEmpty()) {
             TableRow emptyRow = new TableRow(this);
             TextView tv = new TextView(this);
-            tv.setText("履歴はまだありません");
+            tv.setText("暂无历史记录");
             tv.setTextColor(Color.parseColor("#64748B"));
             tv.setTextSize(12f);
             tv.setPadding(
@@ -582,7 +582,7 @@ public class MainActivity extends AppCompatActivity {
             TextView tv1a = new TextView(this);
             tv1a.setTextColor(Color.parseColor("#334155"));
             tv1a.setTextSize(12f);
-            tv1a.setText("今日の学習時間");
+            tv1a.setText("今日时长");
             TextView tv1b = new TextView(this);
             tv1b.setTextColor(Color.parseColor("#0F172A"));
             tv1b.setTextSize(20f);
@@ -598,7 +598,7 @@ public class MainActivity extends AppCompatActivity {
             TextView tv2a = new TextView(this);
             tv2a.setTextColor(Color.parseColor("#334155"));
             tv2a.setTextSize(12f);
-            tv2a.setText("今日の会話");
+            tv2a.setText("今日会话");
             TextView tv2b = new TextView(this);
             tv2b.setTextColor(Color.parseColor("#0F172A"));
             tv2b.setTextSize(20f);
@@ -614,7 +614,7 @@ public class MainActivity extends AppCompatActivity {
             TextView tv3a = new TextView(this);
             tv3a.setTextColor(Color.parseColor("#334155"));
             tv3a.setTextSize(12f);
-            tv3a.setText("今日の単語検索");
+            tv3a.setText("今日查词");
             TextView tv3b = new TextView(this);
             tv3b.setTextColor(Color.parseColor("#0F172A"));
             tv3b.setTextSize(20f);
@@ -641,7 +641,7 @@ public class MainActivity extends AppCompatActivity {
             }
 
             TextView tableHint = new TextView(this);
-            tableHint.setText("履歴統計（スワイプで切り替え）");
+            tableHint.setText("历史统计（分页滑动）");
             tableHint.setTextColor(Color.parseColor("#334155"));
             tableHint.setTextSize(13f);
             LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(
@@ -726,7 +726,7 @@ public class MainActivity extends AppCompatActivity {
             chartTitle.setTextColor(Color.parseColor("#111827"));
             chartTitle.setTextSize(15f);
             chartTitle.setTypeface(Typeface.DEFAULT_BOLD);
-            chartTitle.setText("過去7日間のトレンド（分＋会話）");
+            chartTitle.setText("近 7 天趋势（分钟 + 会话）");
             chartBox.addView(chartTitle);
 
             LineChart chart = new LineChart(this);
@@ -855,8 +855,8 @@ public class MainActivity extends AppCompatActivity {
             chartCard.addView(chartBox);
 
             MaterialCardView allCard = _buildStatsTableCard(
-                    "総合履歴（学習時間＋会話＋単語検索）",
-                    new String[]{"日付", "時間", "分", "会話", "単語検索"},
+                    "综合历史（时长 + 会话 + 查词）",
+                    new String[]{"日期", "时长", "分钟", "会话", "查词"},
                     allRows,
                     pad
             );
@@ -865,8 +865,8 @@ public class MainActivity extends AppCompatActivity {
             allCard.setLayoutParams(lpAll);
 
             MaterialCardView durationCard = _buildStatsTableCard(
-                    "時間历史",
-                    new String[]{"日付", "時間", "分"},
+                    "时长历史",
+                    new String[]{"日期", "时长", "分钟"},
                     durationRows,
                     pad
             );
@@ -875,8 +875,8 @@ public class MainActivity extends AppCompatActivity {
             durationCard.setLayoutParams(lpDuration);
 
             MaterialCardView sessionCard = _buildStatsTableCard(
-                    "会話历史",
-                    new String[]{"日付", "会話次数"},
+                    "会话历史",
+                    new String[]{"日期", "会话次数"},
                     sessionRows,
                     pad
             );
@@ -885,8 +885,8 @@ public class MainActivity extends AppCompatActivity {
             sessionCard.setLayoutParams(lpSession);
 
             MaterialCardView defineCard = _buildStatsTableCard(
-                    "単語検索历史",
-                    new String[]{"日付", "単語検索次数"},
+                    "查词历史",
+                    new String[]{"日期", "查词次数"},
                     defineRows,
                     pad
             );
@@ -943,9 +943,9 @@ public class MainActivity extends AppCompatActivity {
             tablesScroll.post(updatePagerUi);
 
             AlertDialog dlg = new MaterialAlertDialogBuilder(this)
-                    .setTitle("学習統計")
+                    .setTitle("学习统计")
                     .setView(root)
-                    .setPositiveButton("了解しました", (d, w) -> d.dismiss())
+                    .setPositiveButton("知道了", (d, w) -> d.dismiss())
                     .create();
             dlg.show();
 
@@ -1005,7 +1005,7 @@ public class MainActivity extends AppCompatActivity {
                 if (continueAfterVideo) {
                     startAiConversationFlow();
                 } else {
-                    Toast.makeText(MainActivity.this, "このトピックには動画がありません", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "当前 Topic 没有视频", Toast.LENGTH_SHORT).show();
                 }
                 return;
             }
@@ -1031,7 +1031,7 @@ public class MainActivity extends AppCompatActivity {
             if (continueAfterVideo) {
                 startAiConversationFlow();
             } else {
-                Toast.makeText(MainActivity.this, "動画を開けませんでした", Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, "打开视频失败", Toast.LENGTH_SHORT).show();
             }
         }
     }
@@ -1039,14 +1039,14 @@ public class MainActivity extends AppCompatActivity {
     private void startSelectedCourseFromStage(int stage) {
         try {
             if (stopAnalyzePending || isJoiningOrJoined || isInRoom) {
-                Toast.makeText(this, "まず会話を終了してからフローを切り替えてください", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "请先结束对话后再切换流程", Toast.LENGTH_SHORT).show();
                 return;
             }
             selectedLessonStartStage = Math.max(1, Math.min(3, stage));
             boolean hasTopic = selectedUnitId != null && !selectedUnitId.trim().isEmpty()
                     && selectedTopicId != null && !selectedTopicId.trim().isEmpty();
             if (!hasTopic) {
-                Toast.makeText(this, "まずコースを選択してください", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "请先选择课程", Toast.LENGTH_SHORT).show();
                 return;
             }
             loadStructuredCourseFlow(this::maybeStartStructuredCourseOrConversation);
@@ -1056,19 +1056,19 @@ public class MainActivity extends AppCompatActivity {
 
     private void showModeSelectionDialog() {
         if (stopAnalyzePending || isJoiningOrJoined || isInRoom) {
-            Toast.makeText(this, "まず現在のの会話を終了してください", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "请先结束当前对话", Toast.LENGTH_SHORT).show();
             return;
         }
         boolean hasTopic = selectedUnitId != null && !selectedUnitId.trim().isEmpty()
                 && selectedTopicId != null && !selectedTopicId.trim().isEmpty();
         if (!hasTopic) {
-            Toast.makeText(this, "まずコースを選択してください", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "请先选择课程", Toast.LENGTH_SHORT).show();
             return;
         }
 
         new AlertDialog.Builder(this)
-                .setTitle("モードを選択")
-                .setItems(new String[]{"中国語質問", "英語質問", "自由質問"}, (dialog, which) -> {
+                .setTitle("选择模式")
+                .setItems(new String[]{"中文问答", "英文问答", "自由问答"}, (dialog, which) -> {
                     if (which == 0) {
                         startMode(ModeType.CHINESE_QA);
                     } else if (which == 1) {
@@ -1077,7 +1077,7 @@ public class MainActivity extends AppCompatActivity {
                         startMode(ModeType.FREE_QA);
                     }
                 })
-                .setNegativeButton("キャンセル", null)
+                .setNegativeButton("取消", null)
                 .show();
     }
 
@@ -1101,7 +1101,7 @@ public class MainActivity extends AppCompatActivity {
         String uid = selectedUnitId != null ? selectedUnitId.trim() : "";
         String tid = selectedTopicId != null ? selectedTopicId.trim() : "";
         if (uid.isEmpty() || tid.isEmpty()) {
-            Toast.makeText(this, "まずコースを選択してください", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "请先选择课程", Toast.LENGTH_SHORT).show();
             freeChatModeActive = false;
             return;
         }
@@ -1115,7 +1115,7 @@ public class MainActivity extends AppCompatActivity {
             public void onFailure(@NonNull Call call, @NonNull IOException e) {
                 runOnUiThread(() -> {
                     if (!freeChatModeActive) return;
-                    Toast.makeText(MainActivity.this, "コース内容の読み込みに失敗しました", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "加载课程内容失败", Toast.LENGTH_SHORT).show();
                     freeChatModeActive = false;
                 });
             }
@@ -1153,16 +1153,16 @@ public class MainActivity extends AppCompatActivity {
         int stageColor;
         switch (currentMode) {
             case CHINESE_QA:
-                stageText = "中国語質問";
+                stageText = "中文问答";
                 stageColor = Color.parseColor("#7C3AED");
                 break;
             case ENGLISH_QA:
-                stageText = "英語質問";
+                stageText = "英文问答";
                 stageColor = Color.parseColor("#2563EB");
                 break;
             case FREE_QA:
             default:
-                stageText = "自由質問";
+                stageText = "自由问答";
                 stageColor = Color.parseColor("#059669");
                 break;
         }
@@ -1178,7 +1178,7 @@ public class MainActivity extends AppCompatActivity {
     private void showFreeChatOverlayAndStartConversation() {
         if (!freeChatModeActive) return;
         if (courseStageTextView != null) {
-            courseStageTextView.setText("自由会話");
+            courseStageTextView.setText("自由对话");
             courseStageTextView.setBackgroundColor(Color.parseColor("#059669"));
         }
         autoSummonAfterJoin = true;
@@ -1298,11 +1298,11 @@ public class MainActivity extends AppCompatActivity {
             View v = findViewById(R.id.btn_quick_course);
             if (v == null) return;
             tutorialOverlay.setSkipVisible(true);
-            tutorialOverlay.setNextText("次へ");
+            tutorialOverlay.setNextText("下一步");
             tutorialOverlay.setStep(
                     v,
-                    "まずコースを選択",
-                    "ここをタップしてレッスンを選択してください。",
+                    "先选择课程",
+                    "点这里选择一节课程。",
                     () -> {
                         _setTutorialStep(2);
                         mainHandler.post(this::_showTutorialStepIfNeeded);
@@ -1316,11 +1316,11 @@ public class MainActivity extends AppCompatActivity {
             View v = findViewById(R.id.btn_play_video);
             if (v == null) return;
             tutorialOverlay.setSkipVisible(true);
-            tutorialOverlay.setNextText("次へ");
+            tutorialOverlay.setNextText("下一步");
             tutorialOverlay.setStep(
                     v,
-                    "デモ動画を見る",
-                    "まずデモを見ると、よりスムーズに進められます。",
+                    "播放示范视频",
+                    "先看一遍示范会更顺。",
                     () -> {
                         _setTutorialStep(3);
                         mainHandler.post(this::_showTutorialStepIfNeeded);
@@ -1334,11 +1334,11 @@ public class MainActivity extends AppCompatActivity {
             View v = findViewById(R.id.btn_quick_difficulty);
             if (v == null) return;
             tutorialOverlay.setSkipVisible(true);
-            tutorialOverlay.setNextText("次へ");
+            tutorialOverlay.setNextText("下一步");
             tutorialOverlay.setStep(
                     v,
-                    "練習モードを選択（1/2）",
-                    "点这里切换到“シャドウイング+試験”模式。",
+                    "选择练习模式（1/2）",
+                    "点这里切换到“跟读+考试”模式。",
                     () -> {
                         _setTutorialStep(4);
                         mainHandler.post(this::_showTutorialStepIfNeeded);
@@ -1352,11 +1352,11 @@ public class MainActivity extends AppCompatActivity {
             View v = findViewById(R.id.btn_quick_plus);
             if (v == null) return;
             tutorialOverlay.setSkipVisible(true);
-            tutorialOverlay.setNextText("次へ");
+            tutorialOverlay.setNextText("下一步");
             tutorialOverlay.setStep(
                     v,
-                    "練習モードを選択（2/2）",
-                    "点这里进入自由会話模式.",
+                    "选择练习模式（2/2）",
+                    "点这里进入自由对话模式.",
                     () -> {
                         _setTutorialStep(5);
                         mainHandler.post(this::_showTutorialStepIfNeeded);
@@ -1370,11 +1370,11 @@ public class MainActivity extends AppCompatActivity {
             View v = findViewById(R.id.btn_call_toggle);
             if (v == null) return;
             tutorialOverlay.setSkipVisible(true);
-            tutorialOverlay.setNextText("次へ");
+            tutorialOverlay.setNextText("下一步");
             tutorialOverlay.setStep(
                     v,
-                    "会話を始める",
-                    "点这里会話を始める练习。",
+                    "开始对话",
+                    "点这里开始对话练习。",
                     () -> {
                         _setTutorialStep(6);
                         mainHandler.post(this::_showTutorialStepIfNeeded);
@@ -1388,11 +1388,11 @@ public class MainActivity extends AppCompatActivity {
             View v = findViewById(R.id.btn_call_toggle);
             if (v == null) return;
             tutorialOverlay.setSkipVisible(false);
-            tutorialOverlay.setNextText("チュートリアルを完了");
+            tutorialOverlay.setNextText("完成教程");
             tutorialOverlay.setStep(
                     v,
-                    "会話を終了",
-                    "終了時にここをタップすると、今回のまとめが生成されます。",
+                    "结束对话",
+                    "结束时点这里，会生成本次小结。",
                     this::_finishTutorial,
                     this::_finishTutorial
             );
@@ -1762,7 +1762,7 @@ public class MainActivity extends AppCompatActivity {
                         word = word.trim();
                         if (word.isEmpty()) continue;
 
-                        double acc = w.optDouble("発音精度", 0);
+                        double acc = w.optDouble("准确度", 0);
                         int color = _colorForAccuracy(acc);
 
                         Pattern p;
@@ -1792,14 +1792,14 @@ public class MainActivity extends AppCompatActivity {
                 TextView tvSentence = view.findViewById(R.id.tv_sentence);
                 RadarChart chart = view.findViewById(R.id.radar_chart);
 
-                double acc = score != null ? score.optDouble("発音精度", 0) : 0;
-                double flu = score != null ? score.optDouble("流暢度", 0) : 0;
+                double acc = score != null ? score.optDouble("发音准确度", 0) : 0;
+                double flu = score != null ? score.optDouble("流利度", 0) : 0;
                 double comp = score != null ? score.optDouble("完整度", 0) : 0;
 
                 if (tvScores != null) {
                     tvScores.setText(
-                            "発音精度: " + String.format(Locale.US, "%.1f", acc)
-                                    + "    流暢度: " + String.format(Locale.US, "%.1f", flu)
+                            "发音准确度: " + String.format(Locale.US, "%.1f", acc)
+                                    + "    流利度: " + String.format(Locale.US, "%.1f", flu)
                                     + "    完整度: " + String.format(Locale.US, "%.1f", comp)
                     );
                 }
@@ -1811,9 +1811,9 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 new AlertDialog.Builder(MainActivity.this)
-                        .setTitle("この文の発音フィードバック")
+                        .setTitle("本句发音反馈")
                         .setView(view)
-                        .setPositiveButton("了解しました", (d, which) -> d.dismiss())
+                        .setPositiveButton("知道了", (d, which) -> d.dismiss())
                         .show();
             } catch (Exception e) {
                 Log.e(TAG, "showPronunciationDialog failed: " + e.getMessage());
@@ -1847,7 +1847,7 @@ public class MainActivity extends AppCompatActivity {
                         word = word.trim();
                         if (word.isEmpty()) continue;
 
-                        double acc = w.optDouble("発音精度", 0);
+                        double acc = w.optDouble("准确度", 0);
                         int color = _colorForAccuracyForConversation(acc);
 
                         Pattern p;
@@ -1902,8 +1902,8 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public String getAxisLabel(float value, AxisBase axis) {
                 int i = ((int) value) % 3;
-                if (i == 0) return "発音精度";
-                if (i == 1) return "流暢度";
+                if (i == 0) return "准确度";
+                if (i == 1) return "流利度";
                 return "完整度";
             }
         });
@@ -1954,15 +1954,15 @@ public class MainActivity extends AppCompatActivity {
 
     private void summonAiViaBackend() {
         if (!isInRoom) {
-            Toast.makeText(this, "まずルームに参加し、入室成功をお待ちください", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "请先加入房间并等待进房成功", Toast.LENGTH_SHORT).show();
             return;
         }
         if (currentSessionId == null || currentSessionId.trim().isEmpty()) {
-            Toast.makeText(this, "会話尚未准备好，请稍候", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "会话尚未准备好，请稍候", Toast.LENGTH_SHORT).show();
             return;
         }
         if (hasSummonedAi) {
-            Toast.makeText(this, "AIはもう呼び出されています", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "已召唤过 AI", Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -2061,7 +2061,7 @@ public class MainActivity extends AppCompatActivity {
                 public void onFailure(@NonNull Call call, @NonNull IOException e) {
                     Log.e(TAG, "summon via backend failed: " + e.getMessage());
                     runOnUiThread(() -> {
-                        Toast.makeText(MainActivity.this, "召喚失敗：ネットワークエラー", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, "召唤失败：网络异常", Toast.LENGTH_SHORT).show();
                         updateCallToggleUi();
                     });
                 }
@@ -2079,13 +2079,13 @@ public class MainActivity extends AppCompatActivity {
                     }
                     runOnUiThread(() -> {
                         if (response.isSuccessful()) {
-                            Toast.makeText(MainActivity.this, "AIを呼び出しました", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(MainActivity.this, "已召唤 AI", Toast.LENGTH_SHORT).show();
                             hasSummonedAi = true;
                             // Sentence list is only shown for FREE_QA mode.
                             // ENGLISH_QA should not show sentence list (it's a quiz mode).
                             if (freeChatModeActive && currentMode == ModeType.FREE_QA && !freeChatSentences.isEmpty()) {
                                 StringBuilder sb = new StringBuilder();
-                                sb.append("【この課の文】\n");
+                                sb.append("【本课句子】\n");
                                 for (int i = 0; i < freeChatSentences.size(); i++) {
                                     sb.append(i + 1).append(". ").append(freeChatSentences.get(i));
                                     if (i < freeChatSentences.size() - 1) sb.append("\n");
@@ -2139,7 +2139,7 @@ public class MainActivity extends AppCompatActivity {
                             updateCallToggleUi();
                         } else {
                             hasSummonedAi = false;
-                            Toast.makeText(MainActivity.this, "召喚に失敗しました。ログをご確認ください", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(MainActivity.this, "召唤失败，请查看日志", Toast.LENGTH_SHORT).show();
                             updateCallToggleUi();
                         }
                     });
@@ -2152,7 +2152,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void analyzeViaBackend() {
         if ((!isJoiningOrJoined) && (!isInRoom)) {
-            Toast.makeText(this, "まずルームに参加してください", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "请先加入房间", Toast.LENGTH_SHORT).show();
             return;
         }
         if (analyzePending) {
@@ -2160,7 +2160,7 @@ public class MainActivity extends AppCompatActivity {
         }
         if (currentSessionId == null || currentSessionId.trim().isEmpty()) {
             analyzePending = true;
-            Toast.makeText(this, "会話尚未准备好，正在初始化...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "会话尚未准备好，正在初始化...", Toast.LENGTH_SHORT).show();
             startBackendSession(() -> {
                 analyzePending = false;
                 analyzeViaBackend();
@@ -2183,7 +2183,7 @@ public class MainActivity extends AppCompatActivity {
                 public void onFailure(@NonNull Call call, @NonNull IOException e) {
                     Log.e(TAG, "analyze failed: " + e.getMessage());
                     analyzePending = false;
-                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析失敗：ネットワークエラー", Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析失败：网络异常", Toast.LENGTH_SHORT).show());
                 }
 
                 @Override
@@ -2192,7 +2192,7 @@ public class MainActivity extends AppCompatActivity {
                     Log.d(TAG, "analyze resp=" + response.code() + " body=" + resStr);
                     if (!response.isSuccessful()) {
                         analyzePending = false;
-                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析に失敗しました。ログをご確認ください", Toast.LENGTH_SHORT).show());
+                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析失败，请查看日志", Toast.LENGTH_SHORT).show());
                         return;
                     }
 
@@ -2220,7 +2220,7 @@ public class MainActivity extends AppCompatActivity {
         Log.e(TAG, "STOP_FLOW_V2_USED");
         if (!ignoreRoomCheck) {
             if ((!isJoiningOrJoined) && (!isInRoom)) {
-                Toast.makeText(this, "まずルームに参加してください", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "请先加入房间", Toast.LENGTH_SHORT).show();
                 return;
             }
         }
@@ -2229,7 +2229,7 @@ public class MainActivity extends AppCompatActivity {
         }
         if (currentSessionId == null || currentSessionId.trim().isEmpty()) {
             stopAnalyzePending = true;
-            Toast.makeText(this, "会話尚未准备好，正在初始化...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "会话尚未准备好，正在初始化...", Toast.LENGTH_SHORT).show();
             updateCallToggleUi();
             startBackendSession(() -> {
                 stopAnalyzePending = false;
@@ -2278,16 +2278,16 @@ public class MainActivity extends AppCompatActivity {
                     if (e instanceof SocketTimeoutException) {
                         String lc = detail.toLowerCase(Locale.ROOT);
                         if (lc.contains("connect")) {
-                            kind = "接続タイムアウト";
+                            kind = "连接超时";
                         } else if (lc.contains("read")) {
-                            kind = "読み取りタイムアウト";
+                            kind = "读取超时";
                         } else {
-                            kind = "リクエストタイムアウト";
+                            kind = "请求超时";
                         }
                     } else {
-                        kind = "ネットワークエラー";
+                        kind = "网络错误";
                     }
-                    String msg = "タスク終了失敗：" + kind + "（" + e.getClass().getSimpleName() + (detail.isEmpty() ? "" : (":" + detail)) + "）";
+                    String msg = "结束任务失败：" + kind + "（" + e.getClass().getSimpleName() + (detail.isEmpty() ? "" : (":" + detail)) + "）";
                     runOnUiThread(() -> {
                         Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();
                         updateCallToggleUi();
@@ -2302,7 +2302,7 @@ public class MainActivity extends AppCompatActivity {
                         stopAnalyzePending = false;
                         String brief = resStr;
                         if (brief != null && brief.length() > 200) brief = brief.substring(0, 200);
-                        String msg = "タスク終了失敗：http=" + response.code() + (brief != null && !brief.isEmpty() ? (" " + brief) : "");
+                        String msg = "结束任务失败：http=" + response.code() + (brief != null && !brief.isEmpty() ? (" " + brief) : "");
                         runOnUiThread(() -> {
                             Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();
                             updateCallToggleUi();
@@ -2312,7 +2312,7 @@ public class MainActivity extends AppCompatActivity {
 
                     stopAnalyzePending = false;
                     runOnUiThread(() -> {
-                        Toast.makeText(MainActivity.this, "タスクは終了しました", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, "任务已结束", Toast.LENGTH_SHORT).show();
                         updateCallToggleUi();
                     });
                 }
@@ -2328,7 +2328,7 @@ public class MainActivity extends AppCompatActivity {
         final int maxAttempts = 180;
         final long intervalMs = 1000;
         if (attempt > maxAttempts) {
-            runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析タイムアウト：結果を取得できませんでした", Toast.LENGTH_SHORT).show());
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析超时：未拿到结果", Toast.LENGTH_SHORT).show());
             return;
         }
 
@@ -2357,7 +2357,7 @@ public class MainActivity extends AppCompatActivity {
                         JSONObject result = obj.optJSONObject("result");
                         JSONObject analysis = result != null ? result.optJSONObject("analysis") : null;
                         if (analysis == null) {
-                            runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析は完了しましたが、result.analysisが空です", Toast.LENGTH_SHORT).show());
+                            runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析完成，但 result.analysis 为空", Toast.LENGTH_SHORT).show());
                             return;
                         }
 
@@ -2377,7 +2377,7 @@ public class MainActivity extends AppCompatActivity {
                         if (showDialog) {
                             showCompactAnalysisDialog(analysis);
                         } else {
-                            runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析完了、歴史記録に同期しました", Toast.LENGTH_SHORT).show());
+                            runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析完成，已同步到历史记录", Toast.LENGTH_SHORT).show());
                         }
                         return;
                     }
@@ -2387,7 +2387,7 @@ public class MainActivity extends AppCompatActivity {
                             JSONObject result = obj.optJSONObject("result");
                             err = result != null ? result.optString("error", "analysis_failed") : "analysis_failed";
                         }
-                        String msg = "分析失敗：" + err;
+                        String msg = "分析失败：" + err;
                         runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show());
                         return;
                     }
@@ -2403,7 +2403,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void showHistoryTasksDialog() {
         if (currentUserId == null || currentUserId.trim().isEmpty()) {
-            Toast.makeText(this, "ユーザーはまだ準備ができていません", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "用户尚未准备好", Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -2413,7 +2413,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException e) {
                 Log.e(TAG, "history tasks failed", e);
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, "履歴の取得に失敗：ネットワークエラー", Toast.LENGTH_LONG).show());
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "拉取历史失败：网络异常", Toast.LENGTH_LONG).show());
             }
 
             @Override
@@ -2421,7 +2421,7 @@ public class MainActivity extends AppCompatActivity {
                 String resStr = response.body() != null ? response.body().string() : "";
                 if (!response.isSuccessful()) {
                     Log.e(TAG, "history tasks http=" + response.code() + " body=" + resStr);
-                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "履歴の取得に失敗：http=" + response.code(), Toast.LENGTH_LONG).show());
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "拉取历史失败：http=" + response.code(), Toast.LENGTH_LONG).show());
                     return;
                 }
 
@@ -2429,7 +2429,7 @@ public class MainActivity extends AppCompatActivity {
                     JSONObject obj = new JSONObject(resStr);
                     JSONArray items = obj.optJSONArray("items");
                     if (items == null || items.length() == 0) {
-                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "履歴はまだありません", Toast.LENGTH_SHORT).show());
+                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "暂无历史记录", Toast.LENGTH_SHORT).show());
                         return;
                     }
 
@@ -2473,20 +2473,20 @@ public class MainActivity extends AppCompatActivity {
                     }
 
                     runOnUiThread(() -> new AlertDialog.Builder(MainActivity.this)
-                            .setTitle("訓練履歴（タップして詳細を見る）")
+                            .setTitle("历史训练记录(点一条查看)")
                             .setItems(labels, (d, which) -> {
                                 String jid = jobIds[which];
                                 if (jid == null || jid.trim().isEmpty()) {
-                                    Toast.makeText(MainActivity.this, "job_idが空です", Toast.LENGTH_SHORT).show();
+                                    Toast.makeText(MainActivity.this, "job_id 为空", Toast.LENGTH_SHORT).show();
                                     return;
                                 }
                                 pollAnalysisJobUntilReady(jid, 0);
                             })
-                            .setNegativeButton("閉じる", null)
+                            .setNegativeButton("关闭", null)
                             .show());
                 } catch (Exception e) {
                     Log.e(TAG, "parse history tasks json failed: " + e.getMessage());
-                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "履歴の解析に失敗しました", Toast.LENGTH_LONG).show());
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "历史解析失败", Toast.LENGTH_LONG).show());
                 }
             }
         });
@@ -2504,7 +2504,7 @@ public class MainActivity extends AppCompatActivity {
                 @Override
                 public void onFailure(@NonNull Call call, @NonNull IOException e) {
                     Log.e(TAG, "stop->analyze failed: " + e.getMessage());
-                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析失敗：ネットワークエラー", Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析失败：网络异常", Toast.LENGTH_SHORT).show());
                 }
 
                 @Override
@@ -2512,7 +2512,7 @@ public class MainActivity extends AppCompatActivity {
                     String resStr = response.body() != null ? response.body().string() : "";
                     Log.d(TAG, "stop->analyze resp=" + response.code() + " body=" + resStr);
                     if (!response.isSuccessful()) {
-                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析失敗：http=" + response.code(), Toast.LENGTH_SHORT).show());
+                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析失败：http=" + response.code(), Toast.LENGTH_SHORT).show());
                         return;
                     }
                     try {
@@ -2520,7 +2520,7 @@ public class MainActivity extends AppCompatActivity {
                         showCompactAnalysisDialog(obj);
                     } catch (Exception e) {
                         Log.e(TAG, "parse stop->analyze json failed: " + e.getMessage());
-                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析の解析に失敗しました", Toast.LENGTH_LONG).show());
+                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析解析失败", Toast.LENGTH_LONG).show());
                     }
                 }
             });
@@ -2531,7 +2531,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void pollReportUntilReady(String sessionId, int attempt) {
         if (attempt > 60) {
-            runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析タイムアウト：レポートを取得できませんでした", Toast.LENGTH_SHORT).show());
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, "分析超时：未拿到报告", Toast.LENGTH_SHORT).show());
             return;
         }
 
@@ -2561,7 +2561,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 if (!response.isSuccessful()) {
                     Log.e(TAG, "poll report http=" + response.code() + " body=" + resStr);
-                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "レポートの取得に失敗：http=" + response.code(), Toast.LENGTH_LONG).show());
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "拉取报告失败：http=" + response.code(), Toast.LENGTH_LONG).show());
                     return;
                 }
                 try {
@@ -2569,7 +2569,7 @@ public class MainActivity extends AppCompatActivity {
                     showReportDialog(report);
                 } catch (Exception e) {
                     Log.e(TAG, "parse report json failed: " + e.getMessage());
-                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "レポートの解析に失敗しました", Toast.LENGTH_LONG).show());
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "报告解析失败", Toast.LENGTH_LONG).show());
                 }
             }
         });
@@ -2585,19 +2585,19 @@ public class MainActivity extends AppCompatActivity {
 
                 StringBuilder sb = new StringBuilder();
                 if (scores != null) {
-                    sb.append("総合点: ").append(_fmtScoreField(scores, "overall_score")).append("\n");
-                    sb.append("難易度: ").append(_fmtScoreField(scores, "difficulty_level")).append("\n\n");
+                    sb.append("总分: ").append(_fmtScoreField(scores, "overall_score")).append("\n");
+                    sb.append("难度等级: ").append(_fmtScoreField(scores, "difficulty_level")).append("\n\n");
                 }
                 if (dim != null) {
-                    sb.append("文法: ").append(_fmtScoreField(dim, "grammar_score")).append("\n");
-                    sb.append("語彙: ").append(_fmtScoreField(dim, "vocabulary_score")).append("\n");
-                    sb.append("流暢度: ").append(_fmtScoreField(dim, "fluency_score")).append("\n");
+                    sb.append("语法: ").append(_fmtScoreField(dim, "grammar_score")).append("\n");
+                    sb.append("词汇: ").append(_fmtScoreField(dim, "vocabulary_score")).append("\n");
+                    sb.append("流利度: ").append(_fmtScoreField(dim, "fluency_score")).append("\n");
                     sb.append("理解: ").append(_fmtScoreField(dim, "comprehension_score")).append("\n");
-                    sb.append("タスク完了: ").append(_fmtScoreField(dim, "task_completion_score")).append("\n\n");
+                    sb.append("任务完成: ").append(_fmtScoreField(dim, "task_completion_score")).append("\n\n");
                 }
 
                 if (evidence != null && evidence.length() > 0) {
-                    sb.append("証拠(原文):\n");
+                    sb.append("证据(原句):\n");
                     for (int i = 0; i < Math.min(5, evidence.length()); i++) {
                         JSONObject it = evidence.optJSONObject(i);
                         if (it == null) continue;
@@ -2620,29 +2620,29 @@ public class MainActivity extends AppCompatActivity {
     private void showReportDialog(JSONObject report) {
         runOnUiThread(() -> {
             try {
-                JSONObject analysis = report != null ? report.optJSONObject("文法と表現の分析") : null;
-                JSONObject pron = report != null ? report.optJSONObject("Tencent スピークィング評価") : null;
+                JSONObject analysis = report != null ? report.optJSONObject("语法与表达分析") : null;
+                JSONObject pron = report != null ? report.optJSONObject("腾讯口语评分") : null;
 
                 StringBuilder sb = new StringBuilder();
 
                 if (report != null) {
-                    String sid = report.optString("会話ID", "");
+                    String sid = report.optString("会话ID", "");
                     if (sid != null && !sid.isEmpty()) {
-                        sb.append("会話ID: ").append(sid).append("\n\n");
+                        sb.append("会话ID: ").append(sid).append("\n\n");
                     }
                 }
 
                 if (analysis != null) {
                     JSONObject sc = analysis.optJSONObject("评分");
                     if (sc != null) {
-                        sb.append("文法と表現の分析\n");
-                        sb.append("総合点: ").append(sc.optInt("总分", -1)).append("\n");
-                        sb.append("難易度: ").append(sc.optInt("難易度等级", -1)).append("\n");
+                        sb.append("语法与表达分析\n");
+                        sb.append("总分: ").append(sc.optInt("总分", -1)).append("\n");
+                        sb.append("难度等级: ").append(sc.optInt("难度等级", -1)).append("\n");
                         JSONObject dims = sc.optJSONObject("维度得分");
                         if (dims != null) {
-                            sb.append("文法: ").append(dims.optInt("语法", -1)).append("\n");
-                            sb.append("語彙: ").append(dims.optInt("词汇", -1)).append("\n");
-                            sb.append("流暢度: ").append(dims.optInt("流暢度", -1)).append("\n");
+                            sb.append("语法: ").append(dims.optInt("语法", -1)).append("\n");
+                            sb.append("词汇: ").append(dims.optInt("词汇", -1)).append("\n");
+                            sb.append("流利度: ").append(dims.optInt("流利度", -1)).append("\n");
                             sb.append("理解: ").append(dims.optInt("理解", -1)).append("\n");
                         }
                         sb.append("\n");
@@ -2669,7 +2669,7 @@ public class MainActivity extends AppCompatActivity {
                             sb.append("\n");
                         }
                         if (evidence != null && evidence.length() > 0) {
-                            sb.append("証拠(原文):\n");
+                            sb.append("证据(原句):\n");
                             for (int i = 0; i < Math.min(5, evidence.length()); i++) {
                                 JSONObject it = evidence.optJSONObject(i);
                                 if (it == null) continue;
@@ -2685,32 +2685,32 @@ public class MainActivity extends AppCompatActivity {
                     if (!sb.toString().isEmpty()) {
                         sb.append("\n");
                     }
-                    sb.append("Tencent スピークィング評価\n");
-                    sb.append("状態: ").append(pron.optString("状态", "")).append("\n");
+                    sb.append("腾讯口语评分\n");
+                    sb.append("状态: ").append(pron.optString("状态", "")).append("\n");
                     JSONObject sc = pron.optJSONObject("评分");
                     if (sc != null) {
-                        sb.append("推奨得点: ").append(sc.optDouble("建议得分", -1)).append("\n");
-                        sb.append("発音精度: ").append(sc.optDouble("発音精度", -1)).append("\n");
-                        sb.append("流暢度: ").append(sc.optDouble("流暢度", -1)).append("\n");
+                        sb.append("建议得分: ").append(sc.optDouble("建议得分", -1)).append("\n");
+                        sb.append("发音准确度: ").append(sc.optDouble("发音准确度", -1)).append("\n");
+                        sb.append("流利度: ").append(sc.optDouble("流利度", -1)).append("\n");
                         sb.append("完整度: ").append(sc.optDouble("完整度", -1)).append("\n");
                     }
 
                     JSONArray bad = pron.optJSONArray("问题词");
                     if (bad != null && bad.length() > 0) {
-                        sb.append("\n問題語(Top):\n");
+                        sb.append("\n问题词(Top):\n");
                         for (int i = 0; i < Math.min(12, bad.length()); i++) {
                             JSONObject it = bad.optJSONObject(i);
                             if (it == null) continue;
                             sb.append("- ").append(it.optString("词", ""));
-                            double acc = it.optDouble("発音精度", -1);
+                            double acc = it.optDouble("准确度", -1);
                             if (acc >= 0) sb.append(" (").append(String.format(java.util.Locale.US, "%.1f", acc)).append(")");
                             sb.append("\n");
                         }
                     }
 
-                    JSONArray perUt = pron.optJSONArray("文ごとのフィードバック");
+                    JSONArray perUt = pron.optJSONArray("逐句反馈");
                     if (perUt != null && perUt.length() > 0) {
-                        sb.append("\n逐句問題語(Top):\n");
+                        sb.append("\n逐句问题词(Top):\n");
                         for (int i = 0; i < Math.min(6, perUt.length()); i++) {
                             JSONObject ut = perUt.optJSONObject(i);
                             if (ut == null) continue;
@@ -2724,7 +2724,7 @@ public class MainActivity extends AppCompatActivity {
                                     JSONObject w = bw.optJSONObject(j);
                                     if (w == null) continue;
                                     sb.append("    ").append(w.optString("词", ""));
-                                    double acc = w.optDouble("発音精度", -1);
+                                    double acc = w.optDouble("准确度", -1);
                                     if (acc >= 0) sb.append(" (").append(String.format(java.util.Locale.US, "%.1f", acc)).append(")");
                                     sb.append("\n");
                                 }
@@ -2734,11 +2734,11 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 if (sb.toString().trim().isEmpty()) {
-                    sb.append("表示できるレポートフィールド(report)がありません");
+                    sb.append("未拿到可展示的报告字段(report)");
                 }
 
                 new AlertDialog.Builder(MainActivity.this)
-                        .setTitle("今回の練習レポート")
+                        .setTitle("本次练习报告")
                         .setMessage(sb.toString())
                         .setPositiveButton("OK", null)
                         .show();
@@ -2759,7 +2759,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            runOnUiThread(() -> Toast.makeText(MainActivity.this, "マイクの権限が許可されていません。録音とアップロードができません", Toast.LENGTH_SHORT).show());
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, "未授权麦克风权限，无法录音上传", Toast.LENGTH_SHORT).show());
             return;
         }
 
@@ -2781,7 +2781,7 @@ public class MainActivity extends AppCompatActivity {
                 );
             } catch (SecurityException se) {
                 Log.e(TAG, "AudioRecord permission denied: " + se.getMessage());
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, "録音失敗：マイクの権限が拒否されました", Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "录音失败：麦克风权限被拒绝", Toast.LENGTH_SHORT).show());
                 audioRecord = null;
                 return;
             }
@@ -2789,7 +2789,7 @@ public class MainActivity extends AppCompatActivity {
             if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
                 audioRecord.release();
                 audioRecord = null;
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, "録音の初期化に失敗しました（マイクが使用中の可能性があります）", Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "录音初始化失败（麦克风可能被占用）", Toast.LENGTH_SHORT).show());
                 return;
             }
 
@@ -2806,7 +2806,7 @@ public class MainActivity extends AppCompatActivity {
                 audioRecord.startRecording();
             } catch (SecurityException se) {
                 Log.e(TAG, "startRecording permission denied: " + se.getMessage());
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, "録音開始失敗：権限が拒否されました", Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "录音启动失败：权限被拒绝", Toast.LENGTH_SHORT).show());
                 stopPcmRecordingInternal();
                 return;
             }
@@ -2871,7 +2871,7 @@ public class MainActivity extends AppCompatActivity {
             }, "pcm-uploader");
             audioThread.start();
 
-            runOnUiThread(() -> Toast.makeText(MainActivity.this, "録音とアップロードを開始しました(16k mono)", Toast.LENGTH_SHORT).show());
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, "已开始录音上传(16k mono)", Toast.LENGTH_SHORT).show());
         } catch (Exception e) {
             Log.e(TAG, "startPcmRecordingIfNeeded failed: " + e.getMessage());
         }
@@ -3155,7 +3155,7 @@ public class MainActivity extends AppCompatActivity {
                 try {
                     openSelectedTopicVideo(false);
                 } catch (Exception e) {
-                    Toast.makeText(MainActivity.this, "動画を開けませんでした", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "打开视频失败", Toast.LENGTH_SHORT).show();
                 }
             });
         }
@@ -3165,12 +3165,12 @@ public class MainActivity extends AppCompatActivity {
         if (btnQuickPlus != null) {
             btnQuickPlus.setOnClickListener(v -> {
                 if (stopAnalyzePending || isJoiningOrJoined || isInRoom) {
-                    Toast.makeText(MainActivity.this, "まず現在のの会話を終了してください", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "请先结束当前对话", Toast.LENGTH_SHORT).show();
                     return;
                 }
                 if (selectedUnitId == null || selectedUnitId.trim().isEmpty()
                         || selectedTopicId == null || selectedTopicId.trim().isEmpty()) {
-                    Toast.makeText(MainActivity.this, "まずコースを選択してください", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "请先选择课程", Toast.LENGTH_SHORT).show();
                     return;
                 }
                 Intent it = new Intent(MainActivity.this, EnglishPracticeActivity.class);
@@ -3239,12 +3239,12 @@ public class MainActivity extends AppCompatActivity {
             boolean shown = sp.getBoolean(PREF_ONBOARDING_CHAT_SHOWN, false);
             if (!enabled || shown) return;
 
-            String msg = "新規ユーザーガイド：\n"
-                    + "1.『コース』をタップして練習内容を選択\n"
-                    + "2. 動画がある場合、『動画』をタップしてデモを見る\n"
-                    + "3. 点『シャドウイング+試験』或『原文扩展』切换流程\n"
-                    + "4. 右上隅の『更多』には履歴/設定などの機能があります\n"
-                    + "（之後は右上隅のチュートリアルで繰り返し確認できます）";
+            String msg = "新手指引：\n"
+                    + "1. 点『课程』选择要练习的内容\n"
+                    + "2. 如有视频，先点『视频』看示范\n"
+                    + "3. 点『跟读+考试』或『原文扩展』切换流程\n"
+                    + "4. 右上角『更多』里有历史/设置等功能\n"
+                    + "（之后可在右上角教程里重复查看）";
 
             // Add a small delay to ensure RecyclerView is ready
             mainHandler.postDelayed(() -> {
@@ -3338,7 +3338,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void restoreCourseIntroSkipButton() {
         if (courseIntroSkipButton != null) {
-            courseIntroSkipButton.setText("スキップ");
+            courseIntroSkipButton.setText("跳过");
             courseIntroSkipButton.setOnClickListener(v -> onCourseIntroSkipClicked());
         }
         if (courseIntroChineseTextView != null) {
@@ -3351,7 +3351,7 @@ public class MainActivity extends AppCompatActivity {
             courseIntroReplayButton.setVisibility(View.VISIBLE);
         }
         if (courseStageTextView != null) {
-            courseStageTextView.setText("コースリスニング入力");
+            courseStageTextView.setText("课程听力输入");
             courseStageTextView.setBackgroundColor(Color.parseColor("#DBEAFE"));
         }
     }
@@ -3363,12 +3363,12 @@ public class MainActivity extends AppCompatActivity {
         if (index < 0 || index >= courseIntroLines.size()) return;
         CourseLine line = courseIntroLines.get(index);
         if (courseStageTextView != null) {
-            courseStageTextView.setText("コースリスニング入力");
+            courseStageTextView.setText("课程听力输入");
         }
         courseIntroEnglishTextView.setText(line.en);
         courseIntroChineseTextView.setText(line.cn);
         courseIntroProgressTextView.setText((index + 1) + " / " + courseIntroLines.size());
-        // Show "もう一度聞く" only on the last line so the user can re-listen before we
+        // Show "重新听一遍" only on the last line so the user can re-listen before we
         // transition to the AI conversation stage.
         if (courseIntroReplayButton != null) {
             boolean isLast = index == courseIntroLines.size() - 1;
@@ -3380,7 +3380,7 @@ public class MainActivity extends AppCompatActivity {
         if (courseIntroReplayButton == null) {
             return;
         }
-        courseIntroReplayButton.setText("もう一度聞く");
+        courseIntroReplayButton.setText("重新听一遍");
         boolean show = false;
         if (!courseIntroLines.isEmpty()) {
             int lastIndex = courseIntroLines.size() - 1;
@@ -3434,7 +3434,7 @@ public class MainActivity extends AppCompatActivity {
         releaseCourseBgmPlayer();
         showCourseIntroOverlay(false);
         if (byUser) {
-            Toast.makeText(this, "コース再生を停止しました", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "已停止课程播放", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -3482,7 +3482,7 @@ public class MainActivity extends AppCompatActivity {
         if (!courseIntroPlaying) return;
         if (courseIntroPlayIndex < 0 || courseIntroPlayIndex >= courseIntroLines.size()) {
             // After the last line finishes, hold the overlay for 3 seconds so the
-            // user has a chance to tap "もう一度聞く" before we transition to part 2.
+            // user has a chance to tap "重新听一遍" before we transition to part 2.
             cancelCourseIntroFinishDelay();
             courseIntroFinishRunnable = () -> {
                 courseIntroFinishRunnable = null;
@@ -3507,7 +3507,7 @@ public class MainActivity extends AppCompatActivity {
             if (!courseIntroPlaying) return;
             if (courseIntroRequestId == null || !courseIntroRequestId.equals(reqId)) return;
             releaseCourseIntroPlayer();
-            Toast.makeText(MainActivity.this, "课程音频获取超时，已直接进入会話", Toast.LENGTH_SHORT).show();
+            Toast.makeText(MainActivity.this, "课程音频获取超时，已直接进入对话", Toast.LENGTH_SHORT).show();
             finishCourseIntroPlaybackAndStartConversation();
         };
         mainHandler.postDelayed(courseIntroTimeoutRunnable, 7000);
@@ -3737,7 +3737,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void onCourseIntroReplayClicked() {
         if (courseIntroLines.isEmpty()) {
-            Toast.makeText(this, "現在のコースには再生可能なコンテンツがありません", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "当前课程没有可重播的内容", Toast.LENGTH_SHORT).show();
             return;
         }
         // Reset playback state and start from the first line.
@@ -3999,7 +3999,7 @@ public class MainActivity extends AppCompatActivity {
         }
         if (item.getItemId() == R.id.action_settings) {
             if (stopAnalyzePending || isJoiningOrJoined || isInRoom) {
-                Toast.makeText(this, "请先会話を終了后再修改设置", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "请先结束对话后再修改设置", Toast.LENGTH_SHORT).show();
                 return true;
             }
             try {
@@ -4082,7 +4082,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void openCourseList() {
         if (stopAnalyzePending || isJoiningOrJoined || isInRoom) {
-            Toast.makeText(this, "请先会話を終了后再选择课程", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "请先结束对话后再选择课程", Toast.LENGTH_SHORT).show();
             return;
         }
         try {
@@ -4095,7 +4095,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void showQuickDifficultyDialog() {
         if (stopAnalyzePending || isJoiningOrJoined || isInRoom) {
-            Toast.makeText(this, "请先会話を終了后再修改難易度", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "请先结束对话后再修改难度", Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -4103,7 +4103,7 @@ public class MainActivity extends AppCompatActivity {
         String initCn = (selectedCnLevel != null) ? selectedCnLevel : "mid";
         ArrayList<String> initMods = selectedModules;
 
-        final String[] diffLabels = new String[]{"初級", "中級", "上級"};
+        final String[] diffLabels = new String[]{"初级", "中级", "高级"};
 
         try {
             LinearLayout root = new LinearLayout(this);
@@ -4113,7 +4113,7 @@ public class MainActivity extends AppCompatActivity {
 
             // Difficulty
             TextView tvDiff = new TextView(this);
-            tvDiff.setText("難易度");
+            tvDiff.setText("难度");
             root.addView(tvDiff);
 
             com.google.android.material.button.MaterialButtonToggleGroup tgDiff = new com.google.android.material.button.MaterialButtonToggleGroup(this);
@@ -4149,15 +4149,15 @@ public class MainActivity extends AppCompatActivity {
 
             // Modules mode
             TextView tvMods = new TextView(this);
-            tvMods.setText("モジュール拼接");
+            tvMods.setText("模块拼接");
             root.addView(tvMods);
 
             RadioGroup rgModsMode = new RadioGroup(this);
             rgModsMode.setOrientation(RadioGroup.HORIZONTAL);
             MaterialRadioButton rbDefault = new MaterialRadioButton(this);
-            rbDefault.setText("默认（按難易度）");
+            rbDefault.setText("默认（按难度）");
             MaterialRadioButton rbCustom = new MaterialRadioButton(this);
-            rbCustom.setText("カスタム");
+            rbCustom.setText("自定义");
 
             RadioGroup.LayoutParams modsModeLp = new RadioGroup.LayoutParams(0, RadioGroup.LayoutParams.WRAP_CONTENT, 1f);
             rbDefault.setLayoutParams(modsModeLp);
@@ -4173,13 +4173,13 @@ public class MainActivity extends AppCompatActivity {
             modsBox.setOrientation(LinearLayout.VERTICAL);
             modsBox.setPadding(0, (int) (getResources().getDisplayMetrics().density * 4), 0, 0);
             CheckBox cbRepeat = new CheckBox(this);
-            cbRepeat.setText("シャドウイング");
+            cbRepeat.setText("跟读");
             CheckBox cbChat = new CheckBox(this);
-            cbChat.setText("会話");
+            cbChat.setText("对话");
             CheckBox cbScript = new CheckBox(this);
-            cbScript.setText("原文ロールプレイ");
+            cbScript.setText("原文扮演");
             CheckBox cbExam = new CheckBox(this);
-            cbExam.setText("試験");
+            cbExam.setText("考试");
             modsBox.addView(cbRepeat);
             modsBox.addView(cbChat);
             modsBox.addView(cbScript);
@@ -4199,7 +4199,7 @@ public class MainActivity extends AppCompatActivity {
 
             // CN level
             TextView tvCn = new TextView(this);
-            tvCn.setText("日本語含有量");
+            tvCn.setText("中文含量");
             root.addView(tvCn);
 
             RadioGroup rgCn = new RadioGroup(this);
@@ -4271,9 +4271,9 @@ public class MainActivity extends AppCompatActivity {
             sv.addView(root);
 
             new MaterialAlertDialogBuilder(this)
-                    .setTitle("難易度 / 模块 / 中文")
+                    .setTitle("难度 / 模块 / 中文")
                     .setView(sv)
-                    .setPositiveButton("確定", (dialog, which) -> {
+                    .setPositiveButton("确定", (dialog, which) -> {
                         int d = 1;
                         int checkedId = tgDiff.getCheckedButtonId();
                         if (checkedId == btnD2.getId()) d = 2;
@@ -4318,7 +4318,7 @@ public class MainActivity extends AppCompatActivity {
                         Toast.makeText(MainActivity.this, tip, Toast.LENGTH_SHORT).show();
                         dialog.dismiss();
                     })
-                    .setNegativeButton("キャンセル", (d, w) -> {
+                    .setNegativeButton("取消", (d, w) -> {
                     })
                     .show();
         } catch (Exception ignored) {
@@ -4530,7 +4530,7 @@ public class MainActivity extends AppCompatActivity {
                     }
 
                     if (selectedDifficulty >= 2) {
-                        Toast.makeText(MainActivity.this, "中上級難易度不做单词シャドウイング，专注句子/文章练习", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, "中高级难度不做单词跟读，专注句子/文章练习", Toast.LENGTH_SHORT).show();
                         mode.finish();
                         return true;
                     }
@@ -4582,7 +4582,7 @@ public class MainActivity extends AppCompatActivity {
                                         } catch (Exception ignored) {
                                         }
                                     })
-                                    .setNegativeButton("キャンセル", null)
+                                    .setNegativeButton("取消", null)
                                     .show();
                             return true;
                         } catch (Exception ignored) {
@@ -4750,7 +4750,7 @@ public class MainActivity extends AppCompatActivity {
 
             try {
                 String dbgUrl = AIConfigHelper.AGENT_API_BASE_URL + "/define";
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, "发送単語検索请求：" + t, Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "发送查词请求：" + t, Toast.LENGTH_SHORT).show());
                 try {
                     Log.d(TAG, "requestDefine url=" + dbgUrl);
                 } catch (Exception ignored) {
@@ -4880,7 +4880,7 @@ public class MainActivity extends AppCompatActivity {
             String copyText = (title + "\n" + tvMeaning.getText()).trim();
             new AlertDialog.Builder(this)
                     .setView(outer)
-                    .setPositiveButton("閉じる", null)
+                    .setPositiveButton("关闭", null)
                     .setNeutralButton("复制", (d, w) -> {
                         try {
                             ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
@@ -5173,7 +5173,7 @@ public class MainActivity extends AppCompatActivity {
                 isJoiningOrJoined = true;
                 isInRoom = true;
                 if (hasSummonedAi) {
-                    Log.d(TAG, "AIはもう呼び出されています：进房成功后恢复会話/录音");
+                    Log.d(TAG, "已召唤过 AI：进房成功后恢复对话/录音");
                     startPcmRecordingIfNeeded();
                     runOnUiThread(() -> updateCallToggleUi());
                     return;
@@ -5305,7 +5305,7 @@ public class MainActivity extends AppCompatActivity {
                 int lastSeq = lastSequenceBySpeakerRound.getOrDefault(key, -1);
                 if (sequence >= 0 && lastSeq >= 0) {
                     if (sequence < lastSeq) {
-                        // sequence 在新一轮会話里通常会从 1 重新开始（有时 roundId 缺失），这里视为新轮次，重置状态
+                        // sequence 在新一轮对话里通常会从 1 重新开始（有时 roundId 缺失），这里视为新轮次，重置状态
                         lastSequenceBySpeakerRound.remove(key);
                         lastFinalSequenceBySpeakerRound.remove(key);
                         lastFinalTextBySpeakerRound.remove(key);

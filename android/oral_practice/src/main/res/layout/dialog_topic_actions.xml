@@ -25,7 +25,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="コース"
+                android:text="课程"
                 android:textColor="@color/kids_on_surface"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -35,7 +35,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="実行する操作を選択"
+                android:text="选择要进行的操作"
                 android:textColor="@color/kids_hint"
                 android:textSize="13sp" />
 
@@ -66,14 +66,14 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:layout_marginStart="10dp"
-                    android:text="詳細を見る"
+                    android:text="查看详情"
                     android:textColor="@color/kids_on_surface"
                     android:textSize="15sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="原文 / 語彙 / 文"
+                    android:text="原文 / 词汇 / 句子"
                     android:textColor="@color/kids_hint"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -108,14 +108,14 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:layout_marginStart="10dp"
-                    android:text="練習を開始"
+                    android:text="开始练习"
                     android:textColor="@color/kids_on_surface"
                     android:textSize="15sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="通話に入る"
+                    android:text="进入通话"
                     android:textColor="@color/kids_hint"
                     android:textSize="12sp" />
             </LinearLayout>

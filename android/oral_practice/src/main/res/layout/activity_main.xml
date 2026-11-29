@@ -90,7 +90,7 @@
                             android:paddingTop="6dp"
                             android:paddingEnd="12dp"
                             android:paddingBottom="6dp"
-                            android:text="コースリスニング入力"
+                            android:text="课程听力输入"
                             android:textColor="#1D4ED8"
                             android:textSize="12sp"
                             android:textStyle="bold" />
@@ -112,7 +112,7 @@
                             android:layout_marginTop="12dp"
                             android:textColor="#475569"
                             android:textSize="18sp"
-                            tools:text="私の家族は3人です。" />
+                            tools:text="我家有三口人。" />
 
                         <TextView
                             android:id="@+id/tv_course_intro_progress"
@@ -135,7 +135,7 @@
                                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="もう一度聞く"
+                                android:text="重新听一遍"
                                 android:textColor="#1D4ED8"
                                 app:strokeColor="#1D4ED8" />
 
@@ -145,7 +145,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="10dp"
-                                android:text="スキップ"
+                                android:text="跳过"
                                 android:textColor="#FFFFFF"
                                 app:backgroundTint="#1D4ED8" />
 
@@ -234,7 +234,7 @@
             android:layout_height="84dp"
             android:layout_margin="6dp"
             android:includeFontPadding="false"
-            android:text="動画"
+            android:text="视频"
             android:textColor="@color/kids_hint"
             android:textSize="12sp"
             app:icon="@drawable/ic_video_outline"
@@ -256,7 +256,7 @@
             android:layout_height="84dp"
             android:layout_margin="6dp"
             android:includeFontPadding="false"
-            android:text="モード選択"
+            android:text="模式选择"
             android:textColor="@color/kids_hint"
             android:textSize="12sp"
             app:icon="@drawable/ic_difficult_outline"
@@ -278,7 +278,7 @@
             android:layout_height="84dp"
             android:layout_margin="6dp"
             android:includeFontPadding="false"
-            android:text="コース"
+            android:text="课程"
             android:textColor="@color/kids_hint"
             android:textSize="12sp"
             app:icon="@drawable/ic_chapter_outline"
@@ -300,7 +300,7 @@
             android:layout_height="84dp"
             android:layout_margin="6dp"
             android:includeFontPadding="false"
-            android:text="英語スピーク"
+            android:text="英文实战"
             android:textColor="@color/kids_hint"
             android:textSize="12sp"
             app:icon="@drawable/ic_book"

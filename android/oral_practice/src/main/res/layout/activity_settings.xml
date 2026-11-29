@@ -19,7 +19,7 @@
             android:id="@+id/tv_top_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="設定"
+            android:text="设置"
             android:textColor="@color/kids_on_background"
             android:textSize="16sp"
             android:textStyle="bold"
@@ -72,7 +72,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="表示"
+                        android:text="显示"
                         android:textStyle="bold"
                         android:textSize="16sp" />
 
@@ -81,7 +81,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:text="会話終了後に分析結果をポップアップ"
+                        android:text="结束对话后弹出分析结果"
                         android:textSize="14sp" />
 
                     <com.google.android.material.materialswitch.MaterialSwitch
@@ -89,7 +89,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:text="首次进入时在对话框表示流程步骤"
+                        android:text="首次进入时在对话框显示流程步骤"
                         android:textSize="14sp" />
 
                 </LinearLayout>
@@ -113,7 +113,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="BGM（コースリスニング部分）"
+                        android:text="背景音乐（课程听力环节）"
                         android:textStyle="bold"
                         android:textSize="16sp" />
 
@@ -122,14 +122,14 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:text="BGMを再生"
+                        android:text="播放背景音乐"
                         android:textSize="14sp" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:text="曲を選択"
+                        android:text="选择曲目"
                         android:textSize="14sp" />
 
                     <Spinner
@@ -161,7 +161,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
-        android:text="戻る"
+        android:text="返回"
         android:textColor="@color/kids_on_background"
         app:strokeColor="@color/kids_secondary"
         app:strokeWidth="1dp"

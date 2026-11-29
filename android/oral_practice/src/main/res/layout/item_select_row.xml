@@ -36,7 +36,7 @@
         android:paddingEnd="8dp"
         android:paddingTop="4dp"
         android:paddingBottom="4dp"
-        android:text="動画"
+        android:text="视频"
         android:textSize="12sp"
         android:textColor="#FFFFFF"
         android:background="@drawable/bg_badge_video"

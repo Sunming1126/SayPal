@@ -398,7 +398,7 @@ public class EnglishPracticeActivity extends AppCompatActivity {
             mediaPlayer.prepare();
             mediaPlayer.start();
             isPlaying = true;
-            onRecordingOrPlaybackStarted();
+            onPlaybackStarted();
             btnPlay.setText(R.string.stop);
 
             mediaPlayer.setOnCompletionListener(mp -> {
@@ -406,7 +406,7 @@ public class EnglishPracticeActivity extends AppCompatActivity {
                 mainHandler.post(() -> {
                     btnPlay.setText(R.string.play);
                     tvRecordingStatus.setText(R.string.recording_saved);
-                    onRecordingOrPlaybackStopped();
+                    onPlaybackStopped();
                 });
             });
         } catch (IOException e) {
@@ -425,7 +425,7 @@ public class EnglishPracticeActivity extends AppCompatActivity {
         isPlaying = false;
         btnPlay.setText(R.string.play);
         tvRecordingStatus.setText(R.string.recording_saved);
-        onRecordingOrPlaybackStopped();
+        onPlaybackStopped();
     }
 
     private void showRecordingControls() {
@@ -498,6 +498,25 @@ public class EnglishPracticeActivity extends AppCompatActivity {
 
     private void onRecordingOrPlaybackStopped() {
         if (bgmPlayer != null) {
+            restoreBgmVolume();
+            if (!bgmPlayer.isPlaying()) {
+                try {
+                    bgmPlayer.start();
+                } catch (Exception ignored) {}
+            }
+        }
+    }
+
+    private void onPlaybackStarted() {
+        if (bgmPlayer != null) {
+            stopBgm();
+        }
+    }
+
+    private void onPlaybackStopped() {
+        if (bgmPlayer == null) {
+            startBgmIfAvailable();
+        } else {
             restoreBgmVolume();
             if (!bgmPlayer.isPlaying()) {
                 try {

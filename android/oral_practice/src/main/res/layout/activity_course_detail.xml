@@ -17,7 +17,7 @@
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:title="コース詳細" />
+        app:title="课程详情" />
 
     <ScrollView
         android:id="@+id/scroll"
@@ -50,7 +50,7 @@
                     android:textColor="@color/kids_on_surface"
                     android:textSize="13sp"
                     android:lineSpacingExtra="2dp"
-                    android:text="読み込み中..." />
+                    android:text="加载中..." />
 
             </com.google.android.material.card.MaterialCardView>
 
@@ -106,7 +106,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="語彙"
+                        android:text="词汇"
                         android:textStyle="bold"
                         android:textSize="16sp"
                         android:textColor="@color/kids_on_surface" />
@@ -139,7 +139,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="文"
+                        android:text="句子"
                         android:textStyle="bold"
                         android:textSize="16sp"
                         android:textColor="@color/kids_on_surface" />
@@ -176,7 +176,7 @@
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="12dp"
             android:layout_marginTop="4dp"
-            android:text="練習を開始"
+            android:text="开始练习"
             android:textColor="@color/kids_on_background"
             app:strokeColor="@android:color/transparent"
             app:strokeWidth="0dp"

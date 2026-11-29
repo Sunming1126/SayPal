@@ -19,7 +19,7 @@
             android:id="@+id/tv_top_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="難易度"
+            android:text="难度"
             android:textColor="@color/kids_on_background"
             android:textSize="16sp"
             android:textStyle="bold"
@@ -84,7 +84,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
-                            android:text="フロー"
+                            android:text="流程"
                             android:textStyle="bold"
                             android:textSize="16sp" />
 
@@ -104,7 +104,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="初級"
+                            android:text="初级"
                             android:checkable="true" />
 
                         <com.google.android.material.button.MaterialButton
@@ -113,7 +113,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="中級"
+                            android:text="中级"
                             android:checkable="true" />
 
                         <com.google.android.material.button.MaterialButton
@@ -122,7 +122,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="上級"
+                            android:text="高级"
                             android:checkable="true" />
 
                     </com.google.android.material.button.MaterialButtonToggleGroup>
@@ -160,7 +160,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
-                            android:text="モジュール拼接"
+                            android:text="模块拼接"
                             android:textStyle="bold"
                             android:textSize="16sp" />
 
@@ -178,21 +178,21 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="デフォルト" />
+                            android:text="默认" />
 
                         <com.google.android.material.radiobutton.MaterialRadioButton
                             android:id="@+id/rb_modules_custom"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="教学とテスト" />
+                            android:text="教学与测试" />
 
                         <com.google.android.material.radiobutton.MaterialRadioButton
                             android:id="@+id/rb_modules_roleplay"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="原文ロールプレイ" />
+                            android:text="原文扮演" />
 
                     </RadioGroup>
 
@@ -206,7 +206,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="シャドウイング"
+                            android:text="跟读"
                             android:textStyle="bold"
                             android:layout_marginTop="4dp" />
 
@@ -220,32 +220,32 @@
                                 android:id="@+id/rb_repeat_none"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="不シャドウイング（关闭）" />
+                                android:text="不跟读（关闭）" />
 
                             <com.google.android.material.radiobutton.MaterialRadioButton
                                 android:id="@+id/rb_repeat_word"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="词语シャドウイング（逐个单词）" />
+                                android:text="词语跟读（逐个单词）" />
 
                             <com.google.android.material.radiobutton.MaterialRadioButton
                                 android:id="@+id/rb_repeat_sentence"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="词句シャドウイング（逐句）" />
+                                android:text="词句跟读（逐句）" />
 
                             <com.google.android.material.radiobutton.MaterialRadioButton
                                 android:id="@+id/rb_repeat_fast"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="快速シャドウイング（一次教多句）" />
+                                android:text="快速跟读（一次教多句）" />
 
                         </RadioGroup>
 
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="会話モード"
+                            android:text="对话模式"
                             android:textStyle="bold"
                             android:layout_marginTop="8dp" />
 
@@ -259,32 +259,32 @@
                                 android:id="@+id/rb_roleplay_none"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="会話なし（オフ）" />
+                                android:text="不对话（关闭）" />
 
                             <com.google.android.material.radiobutton.MaterialRadioButton
                                 android:id="@+id/rb_roleplay_script_guided"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="原文ロールプレイ（带教学提示下一句）" />
+                                android:text="原文扮演（带教学提示下一句）" />
 
                             <com.google.android.material.radiobutton.MaterialRadioButton
                                 android:id="@+id/rb_roleplay_script_strict"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="原文ロールプレイ（无教学提示）" />
+                                android:text="原文扮演（无教学提示）" />
 
                             <com.google.android.material.radiobutton.MaterialRadioButton
                                 android:id="@+id/rb_roleplay_extend_guided"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="原文拡張（まず原文を復刻し、会話を拡張）" />
+                                android:text="原文扩展（先复刻原文，再扩展对话）" />
 
                         </RadioGroup>
 
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="試験"
+                            android:text="考试"
                             android:textStyle="bold"
                             android:layout_marginTop="8dp" />
 
@@ -298,25 +298,25 @@
                                 android:id="@+id/rb_exam_none"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="不試験（关闭）" />
+                                android:text="不考试（关闭）" />
 
                             <com.google.android.material.radiobutton.MaterialRadioButton
                                 android:id="@+id/rb_exam_word"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="词语試験（中译英）" />
+                                android:text="词语考试（中译英）" />
 
                             <com.google.android.material.radiobutton.MaterialRadioButton
                                 android:id="@+id/rb_exam_sentence"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="句子試験（中译英）" />
+                                android:text="句子考试（中译英）" />
 
                             <com.google.android.material.radiobutton.MaterialRadioButton
                                 android:id="@+id/rb_exam_mix"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="混合試験（随机抽查）" />
+                                android:text="混合考试（随机抽查）" />
 
                         </RadioGroup>
 
@@ -362,7 +362,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
-                            android:text="日本語含有量"
+                            android:text="中文含量"
                             android:textStyle="bold"
                             android:textSize="16sp" />
 
@@ -437,7 +437,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="戻る"
+            android:text="返回"
             android:textColor="@color/kids_on_background"
             app:strokeColor="@color/kids_secondary"
             app:strokeWidth="1dp" />

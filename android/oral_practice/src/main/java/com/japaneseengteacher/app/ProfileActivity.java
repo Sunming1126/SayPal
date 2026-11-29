@@ -89,12 +89,12 @@ public class ProfileActivity extends AppCompatActivity {
         SharedPreferences sp = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         String token = sp.getString(PREF_AUTH_TOKEN, null);
         if (token == null || token.trim().isEmpty()) {
-            if (tvStatus != null) tvStatus.setText("まだログインしていません");
+            if (tvStatus != null) tvStatus.setText("未登录");
             goLoginClear();
             return;
         }
 
-        if (tvStatus != null) tvStatus.setText("読み込み中...");
+        if (tvStatus != null) tvStatus.setText("加载中...");
 
         Request req = new Request.Builder()
                 .url(AIConfigHelper.AGENT_API_BASE_URL + "/auth/me")
@@ -106,7 +106,7 @@ public class ProfileActivity extends AppCompatActivity {
             @Override
             public void onFailure(Call call, IOException e) {
                 runOnUiThread(() -> {
-                    if (tvStatus != null) tvStatus.setText("読み込み失敗：ネットワークエラー");
+                    if (tvStatus != null) tvStatus.setText("加载失败：网络异常");
                 });
             }
 
@@ -115,7 +115,7 @@ public class ProfileActivity extends AppCompatActivity {
                 String resStr = response.body() != null ? response.body().string() : "";
                 if (!response.isSuccessful()) {
                     runOnUiThread(() -> {
-                        if (tvStatus != null) tvStatus.setText("ログインの有効期限が切れました");
+                        if (tvStatus != null) tvStatus.setText("登录已失效");
                         goLoginClear();
                     });
                     return;
@@ -136,22 +136,22 @@ public class ProfileActivity extends AppCompatActivity {
                     lastInviteCode = inviteCode;
 
                     runOnUiThread(() -> {
-                        if (tvUsername != null) tvUsername.setText("ユーザー名：" + (username == null || username.trim().isEmpty() ? "-" : username));
-                        if (tvInviteCode != null) tvInviteCode.setText("招待コード：" + (inviteCode == null || inviteCode.trim().isEmpty() ? "-" : inviteCode));
+                        if (tvUsername != null) tvUsername.setText("用户名：" + (username == null || username.trim().isEmpty() ? "-" : username));
+                        if (tvInviteCode != null) tvInviteCode.setText("邀请码：" + (inviteCode == null || inviteCode.trim().isEmpty() ? "-" : inviteCode));
                         if (tvUserId != null) tvUserId.setText("UserId：" + (userId == null || userId.trim().isEmpty() ? "-" : userId));
                         if (tvSubscription != null) {
                             String expText = (expiresAt == null || expiresAt.trim().isEmpty()) ? "-" : expiresAt;
-                            tvSubscription.setText("時間状態：" + (canUse ? "利用可能" : "利用不可") + "，残り " + remainingDays + " 日，期限 " + expText);
+                            tvSubscription.setText("时长状态：" + (canUse ? "可用" : "不可用") + "，剩余 " + remainingDays + " 天，到期 " + expText);
                         }
                         if (tvMinutes != null) {
-                            tvMinutes.setText("通話分：残り " + formatMinutes(remainingMinutes) + " 分");
+                            tvMinutes.setText("通话分钟：剩余 " + formatMinutes(remainingMinutes) + " 分钟");
                         }
                         if (tvStatus != null) tvStatus.setText("");
                     });
 
                 } catch (Exception e) {
                     runOnUiThread(() -> {
-                        if (tvStatus != null) tvStatus.setText("解析に失敗しました");
+                        if (tvStatus != null) tvStatus.setText("解析失败");
                     });
                 }
             }
@@ -161,7 +161,7 @@ public class ProfileActivity extends AppCompatActivity {
     private void copyInviteCode() {
         String code = lastInviteCode != null ? lastInviteCode.trim() : "";
         if (code.isEmpty()) {
-            Toast.makeText(this, "招待コードが空です", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "邀请码为空", Toast.LENGTH_SHORT).show();
             return;
         }
         try {
@@ -169,9 +169,9 @@ public class ProfileActivity extends AppCompatActivity {
             if (cm != null) {
                 cm.setPrimaryClip(ClipData.newPlainText("invite_code", code));
             }
-            Toast.makeText(this, "招待コードをコピーしました", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "邀请码已复制", Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
-            Toast.makeText(this, "コピーに失敗しました", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "复制失败", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -179,18 +179,18 @@ public class ProfileActivity extends AppCompatActivity {
         SharedPreferences sp = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         String token = sp.getString(PREF_AUTH_TOKEN, null);
         if (token == null || token.trim().isEmpty()) {
-            if (tvStatus != null) tvStatus.setText("まずログインしてください");
+            if (tvStatus != null) tvStatus.setText("请先登录");
             goLoginClear();
             return;
         }
 
         String cardCode = etCardCode != null ? String.valueOf(etCardCode.getText()).trim() : "";
         if (cardCode.isEmpty()) {
-            Toast.makeText(this, "カード番号を入力してください", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "请输入卡密", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        if (tvStatus != null) tvStatus.setText("交換中...");
+        if (tvStatus != null) tvStatus.setText("正在兑换...");
 
         try {
             JSONObject payload = new JSONObject();
@@ -207,7 +207,7 @@ public class ProfileActivity extends AppCompatActivity {
                 @Override
                 public void onFailure(Call call, IOException e) {
                     runOnUiThread(() -> {
-                        if (tvStatus != null) tvStatus.setText("交換失敗：ネットワークエラー");
+                        if (tvStatus != null) tvStatus.setText("兑换失败：网络异常");
                     });
                 }
 
@@ -215,12 +215,12 @@ public class ProfileActivity extends AppCompatActivity {
                 public void onResponse(Call call, Response response) throws IOException {
                     String resStr = response.body() != null ? response.body().string() : "";
                     if (!response.isSuccessful()) {
-                        String err = "交換失敗";
+                        String err = "兑换失败";
                         try {
                             JSONObject obj = new JSONObject(resStr);
                             String code = obj.optString("error", "");
                             if (code != null && !code.trim().isEmpty()) {
-                                err = "交換失敗：" + code;
+                                err = "兑换失败：" + code;
                             }
                         } catch (Exception ignored) {
                         }
@@ -233,11 +233,11 @@ public class ProfileActivity extends AppCompatActivity {
 
                     try {
                         JSONObject resObj = new JSONObject(resStr);
-                        StringBuilder sb = new StringBuilder("交換成功");
+                        StringBuilder sb = new StringBuilder("兑换成功");
                         int daysAdded = resObj.optInt("days_added", 0);
                         double minsAdded = resObj.optDouble("minutes_added", 0.0);
-                        if (daysAdded > 0) sb.append("，ログイン日数 +").append(daysAdded).append(" 日");
-                        if (minsAdded > 0) sb.append("，通話分 +").append(formatMinutes(minsAdded)).append(" 分");
+                        if (daysAdded > 0) sb.append("，登录天数 +").append(daysAdded).append(" 天");
+                        if (minsAdded > 0) sb.append("，通话分钟 +").append(formatMinutes(minsAdded)).append(" 分钟");
                         final String okMsg = sb.toString();
                         runOnUiThread(() -> {
                             if (etCardCode != null) etCardCode.setText("");
@@ -247,14 +247,14 @@ public class ProfileActivity extends AppCompatActivity {
                     } catch (Exception ignored) {
                         runOnUiThread(() -> {
                             if (etCardCode != null) etCardCode.setText("");
-                            if (tvStatus != null) tvStatus.setText("交換成功");
+                            if (tvStatus != null) tvStatus.setText("兑换成功");
                             fetchMeAndRender();
                         });
                     }
                 }
             });
         } catch (Exception e) {
-            if (tvStatus != null) tvStatus.setText("交換失敗：リクエスト構築エラー");
+            if (tvStatus != null) tvStatus.setText("兑换失败：请求构造异常");
         }
     }
 

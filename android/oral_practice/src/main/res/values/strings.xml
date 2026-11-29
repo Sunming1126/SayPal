@@ -1,28 +1,28 @@
 <resources>
-    <string name="app_name">Japanese English Teacher</string>
+    <string name="app_name">AI English Teacher video</string>
 
     <!-- English Practice Activity -->
-    <string name="english_practice">英語スピーキング練習</string>
-    <string name="practice_tab_cn">日本語ヒント</string>
-    <string name="practice_tab_bilingual">中日対照</string>
-    <string name="practice_page1_title">日本語を見て、英語を言う</string>
-    <string name="practice_page1_subtitle">英語を見ないで、自分で言ってみましょう</string>
-    <string name="practice_page2_title">正解と照合</string>
-    <string name="practice_page2_subtitle">発音是正か確認する</string>
+    <string name="english_practice">英文实战练习</string>
+    <string name="practice_tab_cn">中文提示</string>
+    <string name="practice_tab_bilingual">中英对照</string>
+    <string name="practice_page1_title">看着中文，说出英文</string>
+    <string name="practice_page1_subtitle">不看英文，尝试自己说出来</string>
+    <string name="practice_page2_title">标准答案对照</string>
+    <string name="practice_page2_subtitle">核对你的发音是否正确</string>
 
     <!-- Recording -->
-    <string name="recording_tap_to_start">タップして録音開始</string>
-    <string name="recording_in_progress">録音中… タップして停止</string>
-    <string name="recording_saved">録音が保存されました</string>
-    <string name="recording_failed">録音失敗</string>
-    <string name="recording_permission_denied">録音にはマイクの権限が必要です</string>
-    <string name="start_recording">録音開始</string>
-    <string name="stop_recording">録音停止</string>
-    <string name="rerecord">録音し直し</string>
+    <string name="recording_tap_to_start">点击开始录音</string>
+    <string name="recording_in_progress">录音中… 点击停止</string>
+    <string name="recording_saved">录音已保存</string>
+    <string name="recording_failed">录音失败</string>
+    <string name="recording_permission_denied">需要麦克风权限才能录音</string>
+    <string name="start_recording">开始录音</string>
+    <string name="stop_recording">停止录音</string>
+    <string name="rerecord">重新录音</string>
     <string name="play">播放</string>
     <string name="stop">停止</string>
 
     <!-- Empty states -->
-    <string name="no_sentences">この課はまだ文がありません。まずコース詳細ページで文を追加してください</string>
-    <string name="no_cn_translation">（日本語翻訳はまだありません）</string>
+    <string name="no_sentences">本课暂无句子，请先在课程详情页添加句子内容</string>
+    <string name="no_cn_translation">（暂无中文翻译）</string>
 </resources>
