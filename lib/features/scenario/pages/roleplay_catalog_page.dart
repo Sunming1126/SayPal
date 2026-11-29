@@ -229,23 +229,11 @@ class _CatalogBody extends StatelessWidget {
                   : '看教学视频，和 AI 练习对话',
               color: const Color(0xFF246DEB),
               foreground: Colors.white,
-              artwork: const Stack(
-                fit: StackFit.expand,
-                children: [
-                  RoleplayArtwork(
-                    asset: 'assets/images/adventure/tutor-house.png',
-                    fallback: Color(0xFF246DEB),
-                    alignment: Alignment.centerRight,
-                  ),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Color(0xD9204BAA), Color(0x00204BAA)],
-                        stops: [0.25, 0.68],
-                      ),
-                    ),
-                  ),
-                ],
+              textBackdrop: const Color(0xFF204BAA),
+              artwork: const RoleplayArtwork(
+                asset: 'assets/images/adventure/tutor-house.png',
+                fallback: Color(0xFF246DEB),
+                alignment: Alignment.centerRight,
               ),
               onTap: () => openOralPractice(context),
             ),
@@ -295,6 +283,7 @@ class _ThemeCard extends StatelessWidget {
     required this.artwork,
     required this.onTap,
     this.foreground,
+    this.textBackdrop,
     super.key,
   });
 
@@ -302,12 +291,14 @@ class _ThemeCard extends StatelessWidget {
   final String subtitle;
   final Color color;
   final Color? foreground;
+  final Color? textBackdrop;
   final Widget artwork;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final width = (MediaQuery.sizeOf(context).width - 40).clamp(0.0, 318.0);
+    final backdrop = textBackdrop ?? color;
     return Material(
       color: color,
       borderRadius: BorderRadius.circular(25),
@@ -320,6 +311,17 @@ class _ThemeCard extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               artwork,
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      backdrop.withValues(alpha: 0.95),
+                      backdrop.withValues(alpha: 0),
+                    ],
+                    stops: const [0.33, 0.74],
+                  ),
+                ),
+              ),
               Padding(
                 padding: EdgeInsets.fromLTRB(22, 22, width * 0.48, 18),
                 child: Column(
