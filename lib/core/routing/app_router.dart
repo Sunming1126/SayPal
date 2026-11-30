@@ -7,6 +7,7 @@ import '../../app/voice_chat_providers.dart';
 import '../../features/auth/pages/auth_page.dart';
 import '../../features/chat/pages/voice_chat_page.dart';
 import '../../features/chat/pages/chat_page.dart';
+import '../../features/home/home_page.dart';
 import '../../features/learning/pages/lesson_cover_page.dart';
 import '../../features/learning/pages/lesson_play_page.dart';
 import '../../features/learning/pages/learning_map_page.dart';
@@ -20,7 +21,8 @@ import '../../features/scenario/pages/scenario_intro_page.dart';
 import '../../features/scenario/pages/scenario_session_page.dart';
 import '../../features/scenario/pages/custom_roleplay_page.dart';
 import '../../features/scenario/pages/oral_practice_entry_page.dart';
-import '../../features/scenario/pages/roleplay_catalog_page.dart';
+import '../../features/scenario/pages/dialogue_page.dart';
+import '../../features/scenario/pages/practice_library_page.dart';
 import '../../features/scenario/pages/roleplay_collection_page.dart';
 import '../../features/scenario/pages/roleplay_session_page.dart';
 import '../../features/scenario/pages/tutoring_theme_page.dart';
@@ -28,29 +30,31 @@ import '../../features/scenario/pages/video_roleplay_page.dart';
 import '../../features/statistics/pages/statistics_page.dart';
 import '../../features/vocabulary/pages/vocabulary_page.dart';
 
-final GlobalKey<NavigatorState> rootNavigatorKey =
-    GlobalKey<NavigatorState>(debugLabel: 'root');
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>(
+  debugLabel: 'root',
+);
 
 /// 应用路由。四个底部导航分支使用 StatefulNavigationShell 保持各页状态；
 /// 二级页（课程/情景会话/生词本/统计）在根导航器上全屏打开。
 GoRouter buildAppRouter(Ref ref) {
   return GoRouter(
     navigatorKey: rootNavigatorKey,
-    initialLocation: '/chat',
+    initialLocation: '/home',
     routes: <RouteBase>[
       StatefulShellRoute.indexedStack(
-        builder: (BuildContext context, GoRouterState state,
-                StatefulNavigationShell navigationShell) =>
-            MainShell(navigationShell: navigationShell),
+        builder:
+            (
+              BuildContext context,
+              GoRouterState state,
+              StatefulNavigationShell navigationShell,
+            ) => MainShell(navigationShell: navigationShell),
         branches: <StatefulShellBranch>[
           StatefulShellBranch(
             routes: <RouteBase>[
               GoRoute(
-                path: '/chat',
+                path: '/home',
                 builder: (BuildContext context, GoRouterState state) =>
-                    websocketChatEnabled
-                        ? const VoiceChatPage()
-                        : const ChatPage(),
+                    const HomePage(),
               ),
             ],
           ),
@@ -59,7 +63,14 @@ GoRouter buildAppRouter(Ref ref) {
               GoRoute(
                 path: '/scenario',
                 builder: (BuildContext context, GoRouterState state) =>
-                    const RoleplayCatalogPage(),
+                    const DialoguePage(),
+                routes: [
+                  GoRoute(
+                    path: 'free-chat',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const _FreeChatEntry(),
+                  ),
+                ],
               ),
             ],
           ),
@@ -90,19 +101,25 @@ GoRouter buildAppRouter(Ref ref) {
         builder: (BuildContext context, GoRouterState state) =>
             const LearningMapPage(),
       ),
+      GoRoute(path: '/chat', redirect: (_, _) => '/scenario/free-chat'),
+      GoRoute(
+        path: '/scenario/tutoring',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) => const PracticeLibraryPage(tutoring: true),
+      ),
       GoRoute(
         path: '/scenario/tutoring/:themeId',
         parentNavigatorKey: rootNavigatorKey,
         redirect: (context, state) {
           final id = state.pathParameters['themeId'];
-          return hasNativeOralPractice &&
-                  tutoringThemes.any((theme) => theme.id == id)
+          return tutoringThemes.any((theme) => theme.id == id)
               ? null
-              : '/scenario';
+              : '/scenario/tutoring';
         },
         pageBuilder: (context, state) => NoTransitionPage<void>(
           key: state.pageKey,
           child: TutoringThemePage(
+            initialLessonId: state.uri.queryParameters['lesson'],
             theme: tutoringThemes.firstWhere(
               (theme) => theme.id == state.pathParameters['themeId'],
             ),
@@ -130,7 +147,7 @@ GoRouter buildAppRouter(Ref ref) {
       GoRoute(
         path: '/scenario/roleplay',
         parentNavigatorKey: rootNavigatorKey,
-        redirect: (BuildContext context, GoRouterState state) => '/scenario',
+        builder: (_, _) => const PracticeLibraryPage(),
       ),
       GoRoute(
         path: '/scenario/roleplay/custom',
@@ -142,7 +159,10 @@ GoRouter buildAppRouter(Ref ref) {
         path: '/scenario/roleplay/custom/saved',
         parentNavigatorKey: rootNavigatorKey,
         builder: (BuildContext context, GoRouterState state) =>
-            const CustomRoleplayPage(showSaved: true),
+            CustomRoleplayPage(
+              showSaved: true,
+              initialSceneId: state.uri.queryParameters['scene'],
+            ),
       ),
       GoRoute(
         path: '/scenario/roleplay/recommended',
@@ -155,16 +175,16 @@ GoRouter buildAppRouter(Ref ref) {
         parentNavigatorKey: rootNavigatorKey,
         builder: (BuildContext context, GoRouterState state) =>
             RoleplayCollectionPage.category(
-          categoryId: state.pathParameters['categoryId']!,
-        ),
+              categoryId: state.pathParameters['categoryId']!,
+            ),
       ),
       GoRoute(
         path: '/scenario/roleplay/:scenarioId',
         parentNavigatorKey: rootNavigatorKey,
         builder: (BuildContext context, GoRouterState state) =>
             RoleplaySessionPage(
-          scenarioId: state.pathParameters['scenarioId']!,
-        ),
+              scenarioId: state.pathParameters['scenarioId']!,
+            ),
       ),
       GoRoute(
         path: '/scenario/tutor',
@@ -203,8 +223,9 @@ GoRouter buildAppRouter(Ref ref) {
         path: '/scenario/:scenarioId',
         parentNavigatorKey: rootNavigatorKey,
         redirect: (BuildContext context, GoRouterState state) {
-          final LifeScenario? scenario =
-              findScenario(state.pathParameters['scenarioId'] ?? '');
+          final LifeScenario? scenario = findScenario(
+            state.pathParameters['scenarioId'] ?? '',
+          );
           if (scenario == null) {
             return '/scenario';
           }
@@ -212,34 +233,33 @@ GoRouter buildAppRouter(Ref ref) {
         },
         builder: (BuildContext context, GoRouterState state) =>
             ScenarioIntroPage(
-          scenario: findScenario(state.pathParameters['scenarioId']!)!,
-        ),
+              scenario: findScenario(state.pathParameters['scenarioId']!)!,
+            ),
         routes: <RouteBase>[
           GoRoute(
             path: 'session',
             parentNavigatorKey: rootNavigatorKey,
             builder: (BuildContext context, GoRouterState state) =>
                 ScenarioSessionPage(
-              scenarioId: state.pathParameters['scenarioId']!,
-            ),
+                  scenarioId: state.pathParameters['scenarioId']!,
+                ),
           ),
         ],
       ),
       GoRoute(
         path: '/learning/theme/:courseId',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (BuildContext context, GoRouterState state) => ThemeCoursePage(
-          courseId: state.pathParameters['courseId']!,
-        ),
+        builder: (BuildContext context, GoRouterState state) =>
+            ThemeCoursePage(courseId: state.pathParameters['courseId']!),
         routes: <RouteBase>[
           GoRoute(
             path: 'practice/:stage',
             parentNavigatorKey: rootNavigatorKey,
             builder: (BuildContext context, GoRouterState state) =>
                 ThemeCoursePracticePage(
-              courseId: state.pathParameters['courseId']!,
-              stage: state.pathParameters['stage']!,
-            ),
+                  courseId: state.pathParameters['courseId']!,
+                  stage: state.pathParameters['stage']!,
+                ),
           ),
         ],
       ),
@@ -265,10 +285,7 @@ GoRouter buildAppRouter(Ref ref) {
         path: '/auth',
         parentNavigatorKey: rootNavigatorKey,
         pageBuilder: (BuildContext context, GoRouterState state) =>
-            const MaterialPage<void>(
-          fullscreenDialog: true,
-          child: AuthPage(),
-        ),
+            const MaterialPage<void>(fullscreenDialog: true, child: AuthPage()),
       ),
       GoRoute(
         path: '/profile/membership',
@@ -283,3 +300,18 @@ GoRouter buildAppRouter(Ref ref) {
 final appRouterProvider = Provider<GoRouter>((ref) {
   return buildAppRouter(ref);
 });
+
+class _FreeChatEntry extends ConsumerWidget {
+  const _FreeChatEntry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(tutoringCallPausedProvider)) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('自由对话')),
+        body: const Center(child: Text('请先返回并结束当前家教通话')),
+      );
+    }
+    return websocketChatEnabled ? const VoiceChatPage() : const ChatPage();
+  }
+}

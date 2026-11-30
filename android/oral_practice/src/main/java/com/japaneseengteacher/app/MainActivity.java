@@ -3282,8 +3282,8 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        bindTutoringTab(R.id.tutor_nav_chat, R.drawable.ic_tutor_nav_chat, "聊一聊", 0);
-        bindTutoringTab(R.id.tutor_nav_scenario, R.drawable.ic_tutor_nav_scenario, "情景扮演", 1);
+        bindTutoringTab(R.id.tutor_nav_chat, R.drawable.ic_tutor_nav_home, "首页", 0);
+        bindTutoringTab(R.id.tutor_nav_scenario, R.drawable.ic_tutor_nav_chat, "对话", 1);
         bindTutoringTab(R.id.tutor_nav_review, R.drawable.ic_tutor_nav_review, "复习", 2);
         bindTutoringTab(R.id.tutor_nav_profile, R.drawable.ic_profile_outline, "我的", 3);
     }

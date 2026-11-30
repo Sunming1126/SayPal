@@ -37,6 +37,11 @@ class TutoringLesson {
   String get artwork => 'assets/images/tutoring/lesson-$id.webp';
   String get chapterId => 'chapter_0$chapter';
   String get unitId => 'unit_0$chapter';
+  String get videoId => switch (id) {
+    'snake-and-rat' => 'clever-rat',
+    'teachers-office' => id,
+    _ => 'lesson-${topicId.padLeft(3, '0')}',
+  };
 }
 
 const tutoringThemes = [

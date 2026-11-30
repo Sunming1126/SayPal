@@ -10,7 +10,7 @@ import '../models/practice_catalog.dart';
 final practiceCatalogRepositoryProvider =
     Provider<PracticeCatalogRepository>((ref) => PracticeCatalogRepository());
 final roleplayCatalogProvider = FutureProvider<List<RoleplayScenario>>(
-    (ref) => ref.watch(practiceCatalogRepositoryProvider).roleplays());
+    (ref) async => (await ref.watch(roleplayCollectionProvider.future)).scenarios);
 final roleplayCollectionProvider = FutureProvider<RoleplayCatalog>(
     (ref) => ref.watch(practiceCatalogRepositoryProvider).catalog());
 final customSceneRepositoryProvider = Provider<CustomSceneRepository>(

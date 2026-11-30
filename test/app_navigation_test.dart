@@ -9,7 +9,9 @@ import 'package:saypal/features/chat/pages/chat_page.dart';
 import 'package:saypal/features/chat/pages/voice_chat_page.dart';
 import 'package:saypal/features/profile/pages/profile_page.dart';
 import 'package:saypal/features/scenario/data/practice_catalog_repository.dart';
-import 'package:saypal/features/scenario/pages/roleplay_catalog_page.dart';
+import 'package:saypal/features/home/home_page.dart';
+import 'package:saypal/features/scenario/pages/dialogue_page.dart';
+import 'package:saypal/features/scenario/pages/practice_library_page.dart';
 import 'package:saypal/features/scenario/providers/practice_providers.dart';
 import 'package:saypal/features/vocabulary/pages/vocabulary_page.dart';
 
@@ -65,82 +67,105 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.text('活力点 1'), findsOneWidget);
+    final recommended = find.byKey(const ValueKey('home-recommendation-title'));
+    final firstTitle = tester.widget<Text>(recommended).data;
+    await tester.tap(find.byTooltip('刷新推荐'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(recommended).data, isNot(firstTitle));
+
+    Finder tab(String label) => find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text(label),
+    );
+    await tester.tap(tab('对话'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DialoguePage), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('roleplay-history-button')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('roleplay-favorites-button')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('角色扮演'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PracticeLibraryPage), findsOneWidget);
+    expect(find.text('自定义场景'), findsOneWidget);
+    final themeDeck = find.byKey(const PageStorageKey('practice-theme-deck'));
+    await tester.ensureVisible(themeDeck);
+    final deck = tester.widget<PageView>(themeDeck).controller!;
+    expect(deck.page, 0);
+    await tester.drag(themeDeck, const Offset(0, -155));
+    await tester.pumpAndSettle();
+    expect(deck.page, 1);
+    final allThemes = find.byKey(const ValueKey('practice-all-themes'));
+    await tester.ensureVisible(allThemes);
+    await tester.tap(allThemes);
+    await tester.pumpAndSettle();
+    expect(find.text('收起'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('家教课'));
+    await tester.pumpAndSettle();
+    expect(find.text('自定义场景'), findsNothing);
+    final campus = find.byKey(const ValueKey('tutoring-theme-campus'));
+    expect(campus, findsOneWidget);
+    await tester.tap(campus);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tutoring-lesson-list')), findsOneWidget);
+    final school = find.byKey(const ValueKey('tutoring-lesson-my-school'));
+    final office = find.byKey(
+      const ValueKey('tutoring-lesson-teachers-office'),
+    );
+    expect(
+      tester.getTopLeft(school).dy,
+      lessThan(tester.getTopLeft(office).dy),
+    );
+    await tester.tap(office);
+    await tester.pumpAndSettle();
+    expect(openedLesson?.method, 'openLesson');
+    expect(openedLesson?.arguments, {
+      'title': '寻找教师办公室',
+      'chapterId': 'chapter_03',
+      'unitId': 'unit_03',
+      'topicId': 'teachers office dialogue',
+      'difficulty': 3,
+    });
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('自由对话'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
     expect(find.byType(chatPage), findsOneWidget);
-
-    if (!websocketChatEnabled) {
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pump(const Duration(milliseconds: 2200));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('My name is Amy.'));
-      await tester.pump(const Duration(milliseconds: 180));
-      await tester.pump(const Duration(milliseconds: 2200));
-      await tester.pumpAndSettle();
-      expect(find.text('I like to play football.'), findsOneWidget);
-
-      await tester.tap(find.text('结束'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('开口 1 次'), findsOneWidget);
-      await tester.tap(find.text('好耶'));
-      await tester.pumpAndSettle();
-    }
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     for (final (label, page) in [
-      ('情景扮演', RoleplayCatalogPage),
       ('复习', ReviewPage),
       ('我的', ProfilePage),
-      ('聊一聊', chatPage),
+      ('首页', HomePage),
     ]) {
-      final tab = find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text(label),
-      );
-      await tester.tap(tab);
+      await tester.tap(tab(label));
       await tester.pumpAndSettle();
       expect(find.byType(page), findsOneWidget);
-      if (page == RoleplayCatalogPage) {
-        final themes = find.text('角色扮演');
-        final tutoring = find.text('家教课');
-        final custom = find.text('自定义场景');
-        expect(
-          tester.getTopLeft(themes).dy,
-          lessThan(tester.getTopLeft(tutoring).dy),
-        );
-        expect(
-          tester.getTopLeft(tutoring).dy,
-          lessThan(tester.getTopLeft(custom).dy),
-        );
-        final campus = find.byKey(const ValueKey('tutoring-theme-campus'));
-        expect(campus, findsOneWidget);
-        expect(find.text('角色扮演合集'), findsNothing);
-        expect(find.text('为你推荐'), findsNothing);
-
-        await tester.tap(campus);
-        await tester.pump();
-        final lessons = find.byKey(const ValueKey('tutoring-lesson-list'));
-        expect(lessons, findsOneWidget);
-        final school = find.byKey(const ValueKey('tutoring-lesson-my-school'));
-        final office = find.byKey(
-          const ValueKey('tutoring-lesson-teachers-office'),
-        );
-        expect(
-          tester.getTopLeft(school).dy,
-          lessThan(tester.getTopLeft(office).dy),
-        );
-        await tester.tap(office);
-        await tester.pump();
-        expect(openedLesson?.method, 'openLesson');
-        expect(openedLesson?.arguments, {
-          'title': '寻找教师办公室',
-          'chapterId': 'chapter_03',
-          'unitId': 'unit_03',
-          'topicId': 'teachers office dialogue',
-          'difficulty': 3,
-        });
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-      }
-      expect(tester.takeException(), isNull);
     }
+    final recent = find.widgetWithText(ListTile, '寻找教师办公室');
+    expect(recent, findsOneWidget);
+    openedLesson = null;
+    await tester.tap(recent);
+    await tester.pumpAndSettle();
+    expect(openedLesson?.method, 'openLesson');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
 
     nativeTab = 3;
     hasPausedCall = true;

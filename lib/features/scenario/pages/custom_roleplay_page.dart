@@ -10,8 +10,13 @@ import '../models/practice_catalog.dart';
 import '../providers/practice_providers.dart';
 
 class CustomRoleplayPage extends ConsumerStatefulWidget {
-  const CustomRoleplayPage({this.showSaved = false, super.key});
+  const CustomRoleplayPage({
+    this.showSaved = false,
+    this.initialSceneId,
+    super.key,
+  });
   final bool showSaved;
+  final String? initialSceneId;
 
   @override
   ConsumerState<CustomRoleplayPage> createState() => _CustomRoleplayPageState();
@@ -32,6 +37,16 @@ class _CustomRoleplayPageState extends ConsumerState<CustomRoleplayPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.showSaved && widget.initialSceneId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        final drafts = await ref.read(customScenesProvider.future);
+        if (!mounted) return;
+        final draft =
+            drafts.where((draft) => draft.id == widget.initialSceneId).firstOrNull;
+        if (draft != null) _open(draft);
+      });
+    }
     for (final TextEditingController controller
         in <TextEditingController>[_learner, _ai, _situation]) {
       controller.addListener(_markPreviewStale);

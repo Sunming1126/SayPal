@@ -1,28 +1,62 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 import '../data/tutoring_catalog.dart';
+import '../providers/recent_practice_provider.dart';
 import '../widgets/roleplay_artwork.dart';
 import '../widgets/roleplay_theme_card.dart';
 import 'oral_practice_entry_page.dart';
 
-class TutoringThemePage extends StatefulWidget {
-  const TutoringThemePage({required this.theme, super.key});
+class TutoringThemePage extends ConsumerStatefulWidget {
+  const TutoringThemePage({
+    required this.theme,
+    this.initialLessonId,
+    super.key,
+  });
 
   final TutoringTheme theme;
+  final String? initialLessonId;
 
   @override
-  State<TutoringThemePage> createState() => _TutoringThemePageState();
+  ConsumerState<TutoringThemePage> createState() => _TutoringThemePageState();
 }
 
-class _TutoringThemePageState extends State<TutoringThemePage> {
+class _TutoringThemePageState extends ConsumerState<TutoringThemePage> {
   bool _openingLesson = false;
 
+  @override
+  void initState() {
+    super.initState();
+    for (final lesson in widget.theme.lessons) {
+      if (lesson.id == widget.initialLessonId) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_openLesson(lesson));
+        });
+      }
+    }
+  }
+
   Future<void> _openLesson(TutoringLesson lesson) async {
+    if (!hasNativeOralPractice) {
+      context.push('/scenario/video-practice/${lesson.videoId}');
+      return;
+    }
     if (_openingLesson) return;
     _openingLesson = true;
     try {
+      final recent = ref.read(recentPracticeProvider.notifier);
       await openTutoringLesson(lesson);
+      unawaited(
+        recent.record((
+          title: lesson.title,
+          route: '${widget.theme.route}?lesson=${lesson.id}',
+          tutoring: true,
+        )),
+      );
     } on Exception catch (error) {
       if (mounted) {
         final message =

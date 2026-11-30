@@ -55,7 +55,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('聊一聊'),
+        title: const Text('自由对话'),
         actions: [
           IconButton(
             tooltip: '看/藏中文翻译',

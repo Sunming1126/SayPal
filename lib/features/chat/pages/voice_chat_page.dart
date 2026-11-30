@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import '../../../app/voice_chat_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/adventure_widgets.dart'
     show ChildFriendlyErrorCard;
@@ -15,7 +16,6 @@ import '../providers/chat_session_providers.dart';
 import '../voice/voice_chat_controller.dart';
 import '../voice/voice_chat_providers.dart';
 
-/// 前台 RTC 聊天连接由主导航管理。
 class VoiceChatPage extends ConsumerStatefulWidget {
   const VoiceChatPage({super.key});
 
@@ -42,6 +42,12 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
     super.initState();
     _beginLocalSession();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        ref.read(voiceChatProvider.notifier).activate(keepConnected: rtcChatEnabled),
+      );
+    });
   }
 
   @override
@@ -167,10 +173,8 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
             onMicCancel: () => unawaited(controller.cancelRecording()),
             onSendText: (String text) => _send(controller),
           ),
-          // MainShell deliberately overlays its liquid-glass dock over page
-          // content. This breathing room keeps the composer above that dock
-          // while the page background remains visible behind it.
-          SizedBox(height: keyboardOpen ? 0 : 78),
+          if (!keyboardOpen)
+            SizedBox(height: MediaQuery.paddingOf(context).bottom + 12),
         ],
       ),
     );
@@ -611,6 +615,7 @@ class _ChatHeader extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
           child: Row(
             children: <Widget>[
+              const BackButton(),
               Semantics(
                 button: true,
                 label: '历史会话',

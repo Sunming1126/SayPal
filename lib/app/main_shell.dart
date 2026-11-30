@@ -8,8 +8,9 @@ import 'package:go_router/go_router.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../core/theme/app_theme.dart';
-import '../features/chat/voice/voice_chat_providers.dart';
 import 'voice_chat_providers.dart';
+
+final tutoringCallPausedProvider = StateProvider<bool>((ref) => false);
 
 /// 四栏主壳：底部导航使用液态玻璃（玻璃只属于导航与控制层）。
 class MainShell extends ConsumerStatefulWidget {
@@ -28,19 +29,14 @@ class _MainShellState extends ConsumerState<MainShell> {
   static const _tutoringChannel = MethodChannel('saypal/tutoring_navigation');
 
   StatefulNavigationShell get navigationShell => widget.navigationShell;
-  int? _activeIndex;
   bool _tutoringCallPaused = false;
   bool _returningToTutoring = false;
   bool get _supportsTutoringNavigation =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   static const List<_TabSpec> _tabs = <_TabSpec>[
-    _TabSpec(route: '/chat', icon: Icons.chat_bubble_outline, label: '聊一聊'),
-    _TabSpec(
-      route: '/scenario',
-      icon: Icons.theater_comedy_outlined,
-      label: '情景扮演',
-    ),
+    _TabSpec(route: '/home', icon: Icons.home_outlined, label: '首页'),
+    _TabSpec(route: '/scenario', icon: Icons.chat_bubble_outline, label: '对话'),
     _TabSpec(route: '/review', icon: Icons.book_outlined, label: '复习'),
     _TabSpec(route: '/profile', icon: Icons.person_outline, label: '我的'),
   ];
@@ -54,6 +50,11 @@ class _MainShellState extends ConsumerState<MainShell> {
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_readTutoringNavigation());
+      });
+    }
+    if (rtcChatEnabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(rtcVoiceSessionApiProvider).prefetchFreeChat();
       });
     }
   }
@@ -76,6 +77,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       if (paused != _tutoringCallPaused) {
         setState(() => _tutoringCallPaused = paused);
       }
+      ref.read(tutoringCallPausedProvider.notifier).state = paused;
       final tab = state['tab'];
       if (tab is int && tab >= 0 && tab < _tabs.length) {
         context.go(_tabs[tab].route);
@@ -112,23 +114,6 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final index = navigationShell.currentIndex;
-    final voiceIndex = _tutoringCallPaused ? -1 : index;
-    if (websocketChatEnabled && voiceIndex != _activeIndex) {
-      _activeIndex = voiceIndex;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _activeIndex != voiceIndex) return;
-        final controller = ref.read(voiceChatProvider.notifier);
-        if (voiceIndex == 0) {
-          unawaited(controller.activate(keepConnected: rtcChatEnabled));
-        } else {
-          unawaited(controller.deactivate());
-          if (rtcChatEnabled && voiceIndex >= 0) {
-            ref.read(rtcVoiceSessionApiProvider).prefetchFreeChat();
-          }
-        }
-      });
-    }
     final bar = MainShell.disableGlass
         ? _buildFallbackBar()
         : GlassTabBar.bottom(

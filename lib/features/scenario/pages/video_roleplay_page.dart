@@ -11,6 +11,7 @@ import '../../realtime/voice/conversation_context.dart';
 import '../../realtime/voice/pages/practice_conversation_page.dart';
 import '../../realtime/voice/voice_conversation_providers.dart';
 import '../data/video_roleplay_lessons.dart';
+import '../providers/recent_practice_provider.dart';
 
 class VideoRoleplayCatalogPage extends ConsumerStatefulWidget {
   const VideoRoleplayCatalogPage({super.key});
@@ -156,6 +157,17 @@ class _VideoRoleplayPageState extends ConsumerState<VideoRoleplayPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _initialOrigin = widget.lesson.resolveOrigin(original: false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final lesson = widget.lesson;
+      unawaited(
+        ref.read(recentPracticeProvider.notifier).record((
+          title: lesson.title,
+          route: lesson.route,
+          tutoring: true,
+        )),
+      );
+    });
   }
 
   Future<void> _loadVideo({

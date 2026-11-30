@@ -7,6 +7,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../scenario/data/roleplay_suggestion_repository.dart';
 import '../../../scenario/providers/practice_providers.dart';
+import '../../../scenario/providers/recent_practice_provider.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/adventure_widgets.dart';
@@ -65,6 +66,19 @@ class _PracticeConversationPageState
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final practice = widget.context;
+      final id = practice.catalogId;
+      if (_isRoleplay && id != null && !id.startsWith('video-')) {
+        final route = practice.kind == ConversationKind.customRoleplay
+            ? '/scenario/roleplay/custom/saved?scene=${Uri.encodeComponent(id)}'
+            : '/scenario/roleplay/$id';
+        unawaited(ref.read(recentPracticeProvider.notifier).record((
+          title: practice.title,
+          route: route,
+          tutoring: false,
+        )));
+      }
       _connectSilently();
     });
   }
