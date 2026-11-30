@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.MenuItem;
 import android.widget.ProgressBar;
@@ -34,22 +35,17 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 import java.io.IOException;
-import java.util.concurrent.TimeUnit;
 
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.Request;
 import okhttp3.Response;
-import okhttp3.OkHttpClient;
 
 public class VideoPlayerActivity extends AppCompatActivity {
 
     private static final long PREPARE_TIMEOUT_MS = 12000L;
     private static final String TUTORING_TITLE = "tutoring_title";
     static final String EXTRA_START_AFTER_VIDEO = "start_after_video";
-    private static final OkHttpClient TUTORING_CLIENT = new OkHttpClient.Builder()
-            .callTimeout(10, TimeUnit.SECONDS)
-            .build();
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private ExoPlayer player;
@@ -62,6 +58,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
     private boolean tutoringVisible;
     private boolean resumeTutoringPlayback;
     private Call tutoringVideoCall;
+    private TutoringCallPreparation tutoringPreparation;
     private String tutoringVideoStreams;
 
     /** Parsed stream list from video_streams JSON. */
@@ -149,6 +146,11 @@ public class VideoPlayerActivity extends AppCompatActivity {
         }
 
         if (tutoring) {
+            Intent lesson = getIntent();
+            tutoringPreparation = new TutoringCallPreparation(
+                    MainActivity.getOrCreateClientId(this),
+                    lesson.getStringExtra("unit_id"),
+                    lesson.getStringExtra("topic_id"));
             loadTutoringVideo();
             return;
         }
@@ -190,7 +192,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
         String endpoint = AIConfigHelper.AGENT_API_BASE_URL + "/training/chapters/"
                 + Uri.encode(chapterId) + "/topics?limit=200";
         Request request = new Request.Builder().url(endpoint).build();
-        tutoringVideoCall = TUTORING_CLIENT.newCall(request);
+        tutoringVideoCall = TutoringCallPreparation.CLIENT.newCall(request);
         tutoringVideoCall.enqueue(new Callback() {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException error) {
@@ -255,8 +257,12 @@ public class VideoPlayerActivity extends AppCompatActivity {
                 .putExtras(getIntent())
                 .putExtra("mode", "chapter")
                 .putExtra(EXTRA_START_AFTER_VIDEO, true)
+                .putExtra("tutoring_continue_ms", SystemClock.elapsedRealtime())
                 .putExtra("topic_video_url", defaultUrl)
                 .putExtra("topic_video_streams", tutoringVideoStreams);
+        if (tutoringPreparation != null) {
+            conversation.putExtra(TutoringCallPreparation.EXTRA_HANDOFF_ID, tutoringPreparation.handOff());
+        }
         startActivity(conversation);
         finish();
     }
@@ -457,6 +463,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
         android.util.Log.d("VideoPlayer", "onDestroy called");
         mainHandler.removeCallbacks(prepareTimeoutRunnable);
         if (tutoringVideoCall != null) tutoringVideoCall.cancel();
+        if (tutoringPreparation != null) tutoringPreparation.cancelUnlessHandedOff();
         releasePlayer();
         super.onDestroy();
     }

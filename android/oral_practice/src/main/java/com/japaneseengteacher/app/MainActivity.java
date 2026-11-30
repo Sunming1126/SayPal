@@ -1,12 +1,10 @@
 package com.japaneseengteacher.app;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.media.AudioFormat;
-import android.media.AudioRecord;
-import android.media.MediaRecorder;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
@@ -207,6 +205,15 @@ public class MainActivity extends AppCompatActivity {
     private boolean autoSummonAfterJoin = false;
     private boolean autoFlowWaitingPermission = false;
     private boolean selectedCoursePending;
+    private boolean tutoringCall;
+    private boolean tutoringCourseReady;
+    private TutoringCallPreparation tutoringPreparation;
+    private boolean backendSessionPending;
+    private boolean aiStartPending;
+    private boolean retriedRtcCredentials;
+    private boolean tutoringGuestConsumed;
+    private volatile int callAttempt;
+    private long tutoringStartMs;
     private boolean pendingCourseVideoConversation = false;
     private int selectedLessonStartStage = 1;
 
@@ -273,13 +280,15 @@ public class MainActivity extends AppCompatActivity {
     // We remember the normalized welcome text and skip the first matching bot subtitle
     // to avoid duplicate display.
     private String pendingWelcomeDedupText = null;
+    private boolean receivedUserSubtitle;
+    private boolean receivedAiReply;
     private String lastHistoryKey = null;
     private int lastHistoryStart = 0;
 
     private int currentUtteranceId = 0;
     private int lastFinalizedUtteranceId = -1;
 
-    private final OkHttpClient httpClient = new OkHttpClient.Builder()
+    private final OkHttpClient httpClient = TutoringCallPreparation.CLIENT.newBuilder()
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(300, TimeUnit.SECONDS)
             .callTimeout(0, TimeUnit.SECONDS)
@@ -298,7 +307,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int CLIENT_VAD_THRESHOLD = 1500;
     private static final int CLIENT_VAD_PRE_MS = 200;
     private static final int CLIENT_VAD_POST_MS = 400;
-    private AudioRecord audioRecord;
+    private RtcPcmCapture rtcPcmCapture;
     private Thread audioThread;
     private volatile boolean audioRecording = false;
     private volatile boolean audioSessionActive = false;
@@ -1207,6 +1216,14 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (tutoringPreparation != null) tutoringPreparation.cancel();
+        if (rtcEngine != null) {
+            if (hasSummonedAi && !stopAnalyzePending) stopAndAnalyzeViaBackend(true);
+            leaveRoom();
+            rtcEngine.stopAudioCapture();
+            RTCEngine.destroyRTCEngineMulti(rtcEngine);
+            rtcEngine = null;
+        }
         try {
             stopCourseIntroPlayback(false);
         } catch (Exception ignored) {
@@ -1965,6 +1982,9 @@ public class MainActivity extends AppCompatActivity {
             Toast.makeText(this, "已召唤过 AI", Toast.LENGTH_SHORT).show();
             return;
         }
+        if (aiStartPending) return;
+        aiStartPending = true;
+        final int attempt = callAttempt;
 
         try {
             JSONObject payload = new JSONObject();
@@ -1975,7 +1995,7 @@ public class MainActivity extends AppCompatActivity {
             payload.put("task_id", currentTaskId);
             payload.put("app_id", currentAppId);
             payload.put("difficulty", selectedDifficulty);
-            payload.put("debug", true);
+            payload.put("debug", !tutoringCall);
             payload.put("include_welcome_message", true);
             if (selectedCnLevel != null && !selectedCnLevel.trim().isEmpty()) {
                 payload.put("cn_level", selectedCnLevel);
@@ -2029,7 +2049,12 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
             payload.put("mode", useLessonCourse ? "lesson_course" : "situation");
-            payload.put("voice_pipeline", "three_stage");
+            if (tutoringCall) {
+                payload.put("voice_pipeline", "s2s");
+                payload.put("force_three_stage", false);
+            } else {
+                payload.put("voice_pipeline", "three_stage");
+            }
             if (selectedChapterId != null && !selectedChapterId.trim().isEmpty()) {
                 payload.put("chapter_id", selectedChapterId);
             }
@@ -2056,11 +2081,14 @@ public class MainActivity extends AppCompatActivity {
 
             RequestBody body = RequestBody.create(payload.toString(), MediaType.parse("application/json; charset=utf-8"));
             Request req = new Request.Builder().url(url).post(body).build();
+            logTutoringTiming("ai_start_requested");
             httpClient.newCall(req).enqueue(new Callback() {
                 @Override
                 public void onFailure(@NonNull Call call, @NonNull IOException e) {
                     Log.e(TAG, "summon via backend failed: " + e.getMessage());
                     runOnUiThread(() -> {
+                        if (attempt != callAttempt || isFinishing() || isDestroyed()) return;
+                        aiStartPending = false;
                         Toast.makeText(MainActivity.this, "召唤失败：网络异常", Toast.LENGTH_SHORT).show();
                         updateCallToggleUi();
                     });
@@ -2078,7 +2106,10 @@ public class MainActivity extends AppCompatActivity {
                     } catch (Exception ignored) {
                     }
                     runOnUiThread(() -> {
+                        if (attempt != callAttempt || isFinishing() || isDestroyed()) return;
+                        aiStartPending = false;
                         if (response.isSuccessful()) {
+                            logTutoringTiming("ai_start_ready");
                             Toast.makeText(MainActivity.this, "已召唤 AI", Toast.LENGTH_SHORT).show();
                             hasSummonedAi = true;
                             // Sentence list is only shown for FREE_QA mode.
@@ -2104,7 +2135,7 @@ public class MainActivity extends AppCompatActivity {
                                 }
                                 String wm = obj.optString("welcome_message", "");
                                 if (wm != null) wm = wm.trim();
-                                if (wm != null && !wm.isEmpty()) {
+                                if (wm != null && !wm.isEmpty() && !receivedUserSubtitle) {
                                     final String finalWm = wm;
                                     pendingWelcomeDedupText = normalizeForSubtitleDedup(finalWm);
                                     try {
@@ -2146,6 +2177,7 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
         } catch (Exception e) {
+            aiStartPending = false;
             Log.e(TAG, "summon payload build failed: " + e.getMessage());
         }
     }
@@ -2749,7 +2781,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void startPcmRecordingIfNeeded() {
-        if (!isInRoom || !hasSummonedAi) {
+        if (!isInRoom || !hasSummonedAi || rtcEngine == null) {
             return;
         }
         if (audioRecording) return;
@@ -2764,34 +2796,14 @@ public class MainActivity extends AppCompatActivity {
         }
 
         try {
-            int channelConfig = AudioFormat.CHANNEL_IN_MONO;
-            int audioFormat = AudioFormat.ENCODING_PCM_16BIT;
-            int minBuf = AudioRecord.getMinBufferSize(AUDIO_SAMPLE_RATE, channelConfig, audioFormat);
             int chunkSamples = (AUDIO_SAMPLE_RATE * AUDIO_CHUNK_MS) / 1000;
             int chunkBytes = chunkSamples * 2;
-            int bufferBytes = Math.max(minBuf, chunkBytes * 2);
-
-            try {
-                audioRecord = new AudioRecord(
-                        MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-                        AUDIO_SAMPLE_RATE,
-                        channelConfig,
-                        audioFormat,
-                        bufferBytes
-                );
-            } catch (SecurityException se) {
-                Log.e(TAG, "AudioRecord permission denied: " + se.getMessage());
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, "录音失败：麦克风权限被拒绝", Toast.LENGTH_SHORT).show());
-                audioRecord = null;
+            RtcPcmCapture capture = new RtcPcmCapture();
+            if (!capture.start(rtcEngine)) {
+                Log.w(TAG, "Could not observe RTC microphone frames for pronunciation analysis");
                 return;
             }
-
-            if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
-                audioRecord.release();
-                audioRecord = null;
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, "录音初始化失败（麦克风可能被占用）", Toast.LENGTH_SHORT).show());
-                return;
-            }
+            rtcPcmCapture = capture;
 
             audioRecordStartMs = SystemClock.elapsedRealtime();
             audioChunkSeq = 0;
@@ -2802,15 +2814,6 @@ public class MainActivity extends AppCompatActivity {
             audioUploadInFlight.set(0);
             currentUtteranceId = 0;
             lastFinalizedUtteranceId = -1;
-            try {
-                audioRecord.startRecording();
-            } catch (SecurityException se) {
-                Log.e(TAG, "startRecording permission denied: " + se.getMessage());
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, "录音启动失败：权限被拒绝", Toast.LENGTH_SHORT).show());
-                stopPcmRecordingInternal();
-                return;
-            }
-
             audioThread = new Thread(() -> {
                 byte[] buf = new byte[chunkBytes];
                 final int preChunks = Math.max(0, CLIENT_VAD_PRE_MS / Math.max(1, AUDIO_CHUNK_MS));
@@ -2819,11 +2822,14 @@ public class MainActivity extends AppCompatActivity {
                 boolean inSpeech = false;
                 long lastVoiceTsMs = 0;
                 int inSpeechUtteranceId = -1;
-                while (audioRecording && audioRecord != null) {
-                    int n = audioRecord.read(buf, 0, buf.length);
-                    if (n <= 0) {
-                        continue;
+                while (audioRecording && !Thread.currentThread().isInterrupted()) {
+                    try {
+                        capture.read(buf);
+                    } catch (InterruptedException ended) {
+                        Thread.currentThread().interrupt();
+                        break;
                     }
+                    int n = buf.length;
                     long tsMs = SystemClock.elapsedRealtime() - audioRecordStartMs;
 
                     int avgAbs = calcAvgAbsPcm16(buf, n);
@@ -2838,6 +2844,7 @@ public class MainActivity extends AppCompatActivity {
                         if (isVoice) {
                             inSpeech = true;
                             inSpeechUtteranceId = ++currentUtteranceId;
+                            if (inSpeechUtteranceId == 1) logTutoringTiming("first_mic_speech");
                             audioChunkSeq = 0;
                             lastVoiceTsMs = tsMs;
                             while (!preBuf.isEmpty()) {
@@ -2871,7 +2878,7 @@ public class MainActivity extends AppCompatActivity {
             }, "pcm-uploader");
             audioThread.start();
 
-            runOnUiThread(() -> Toast.makeText(MainActivity.this, "已开始录音上传(16k mono)", Toast.LENGTH_SHORT).show());
+            logTutoringTiming("microphone_ready");
         } catch (Exception e) {
             Log.e(TAG, "startPcmRecordingIfNeeded failed: " + e.getMessage());
         }
@@ -2906,29 +2913,14 @@ public class MainActivity extends AppCompatActivity {
 
     private void stopPcmRecordingInternal() {
         audioRecording = false;
-
-        try {
-            if (audioThread != null) {
-                audioThread.join(800);
-            }
-        } catch (InterruptedException ignored) {
-        }
-
-        try {
-            if (audioRecord != null) {
-                try {
-                    audioRecord.stop();
-                } catch (Exception ignored) {
-                }
-                try {
-                    audioRecord.release();
-                } catch (Exception ignored) {
-                }
-            }
-        } finally {
-            audioRecord = null;
+        if (audioThread != null) {
+            audioThread.interrupt();
             audioThread = null;
         }
+        if (rtcPcmCapture != null && rtcEngine != null) {
+            rtcPcmCapture.stop(rtcEngine);
+        }
+        rtcPcmCapture = null;
     }
 
     private void uploadAudioChunk(byte[] data, int len, long tsMs, int utteranceId) {
@@ -3041,6 +3033,12 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        tutoringCall = getIntent().getBooleanExtra(VideoPlayerActivity.EXTRA_START_AFTER_VIDEO, false);
+        if (tutoringCall) {
+            tutoringStartMs = getIntent().getLongExtra("tutoring_continue_ms", SystemClock.elapsedRealtime());
+            tutoringPreparation = TutoringCallPreparation.take(
+                    getIntent().getStringExtra(TutoringCallPreparation.EXTRA_HANDOFF_ID));
+        }
 
         try {
             Toolbar tb = findViewById(R.id.top_app_bar);
@@ -3118,7 +3116,11 @@ public class MainActivity extends AppCompatActivity {
         }
 
         setupChatRecyclerView();
-        loadStructuredCourseFlow(null);
+        if (tutoringCall) {
+            prepareTutoringCourse();
+        } else {
+            loadStructuredCourseFlow(null);
+        }
         maybeShowOnboardingChatMessage();
 
         // New single-call toggle button (CardView).
@@ -3276,6 +3278,8 @@ public class MainActivity extends AppCompatActivity {
         liveUserLine = "";
         liveAiLine = "";
         pendingWelcomeDedupText = null;
+        receivedUserSubtitle = false;
+        receivedAiReply = false;
         lastHistoryKey = null;
         lastHistoryStart = 0;
         freeChatModeActive = false;
@@ -3576,7 +3580,7 @@ public class MainActivity extends AppCompatActivity {
         startAiConversationFlow();
     }
 
-    private static JSONObject findTopicInUnitJson(JSONObject unit, String topicId) {
+    static JSONObject findTopicInUnitJson(JSONObject unit, String topicId) {
         try {
             if (unit == null) return null;
             JSONArray topics = unit.optJSONArray("topics");
@@ -3714,6 +3718,37 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
+    }
+
+    private void prepareTutoringCourse() {
+        if (tutoringPreparation == null) {
+            loadStructuredCourseFlow(this::onTutoringCourseReady);
+            return;
+        }
+        tutoringPreparation.topic.thenAccept(topic -> mainHandler.post(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (topic == null) {
+                loadStructuredCourseFlow(this::onTutoringCourseReady);
+                return;
+            }
+            parseStructuredCourseTopic(topic);
+            structuredCourseLoaded = true;
+            structuredCourseKey = currentStructuredCourseKey();
+            onTutoringCourseReady();
+        }));
+    }
+
+    private void onTutoringCourseReady() {
+        if (isFinishing() || isDestroyed()) return;
+        tutoringCourseReady = true;
+        logTutoringTiming("course_ready");
+        ensureSessionThenSummonIfNeeded();
+    }
+
+    private void logTutoringTiming(String step) {
+        if (tutoringCall) {
+            Log.i("TutoringTiming", step + " +" + (SystemClock.elapsedRealtime() - tutoringStartMs) + "ms");
+        }
     }
 
     private void startCourseIntroPlayback() {
@@ -4388,10 +4423,8 @@ public class MainActivity extends AppCompatActivity {
         if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) return;
         selectedCoursePending = false;
-        if (getIntent().getBooleanExtra(VideoPlayerActivity.EXTRA_START_AFTER_VIDEO, false)) {
-            loadStructuredCourseFlow(() -> {
-                if (!isFinishing() && !isDestroyed()) startAiConversationFlow();
-            });
+        if (tutoringCall) {
+            startAiConversationFlow();
         } else {
             onCallToggleClicked();
         }
@@ -4474,10 +4507,12 @@ public class MainActivity extends AppCompatActivity {
         if (!autoSummonAfterJoin) return;
         if (!isInRoom) return;
         if (hasSummonedAi) return;
+        if (tutoringCall && !tutoringCourseReady) return;
         if (currentSessionId != null && !currentSessionId.trim().isEmpty()) {
             runOnUiThread(this::summonAiViaBackend);
             return;
         }
+        if (backendSessionPending) return;
         startBackendSession(() -> {
             if (hasSummonedAi) return;
             runOnUiThread(this::summonAiViaBackend);
@@ -4903,14 +4938,18 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void ensureClientId() {
-        SharedPreferences sp = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+    static synchronized String getOrCreateClientId(Context context) {
+        SharedPreferences sp = context.getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         String cid = sp.getString(PREF_CLIENT_ID, null);
         if (cid == null || cid.trim().isEmpty()) {
             cid = java.util.UUID.randomUUID().toString();
             sp.edit().putString(PREF_CLIENT_ID, cid).apply();
         }
-        currentClientId = cid;
+        return cid;
+    }
+
+    private void ensureClientId() {
+        currentClientId = getOrCreateClientId(this);
     }
 
     private long guestTokenExpiresAt;
@@ -4923,7 +4962,39 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         if (guestBootstrapPending) return;
+        if (tutoringPreparation != null && !tutoringGuestConsumed) {
+            tutoringGuestConsumed = true;
+            guestBootstrapPending = true;
+            tutoringPreparation.guest.thenAccept(guest -> mainHandler.post(() -> {
+                guestBootstrapPending = false;
+                if (isFinishing() || isDestroyed()) return;
+                if (applyGuestCredentials(guest)) {
+                    logTutoringTiming("guest_ready");
+                    onOk.run();
+                } else {
+                    bootstrapGuest(onOk);
+                }
+            }));
+            return;
+        }
         bootstrapGuest(onOk);
+    }
+
+    private boolean applyGuestCredentials(JSONObject guest) {
+        if (guest == null) return false;
+        String user = guest.optString("user_id");
+        String room = guest.optString("room_id");
+        String token = guest.optString("user_rtc_token");
+        String app = guest.optString("app_id");
+        long expiry = guest.optLong("expires_at");
+        if (user.isEmpty() || room.isEmpty() || token.isEmpty() || app.isEmpty()
+                || expiry <= System.currentTimeMillis() / 1000 + 30) return false;
+        currentUserId = user;
+        currentRoomId = room;
+        currentUserRtcToken = token;
+        currentAppId = app;
+        guestTokenExpiresAt = expiry;
+        return true;
     }
 
     private void bootstrapGuest(Runnable onOk) {
@@ -4950,19 +5021,14 @@ public class MainActivity extends AppCompatActivity {
                             return;
                         }
                         JSONObject obj = new JSONObject(result.body().string());
-                        String userId = obj.getString("user_id");
-                        String roomId = obj.getString("room_id");
-                        String rtcToken = obj.getString("user_rtc_token");
-                        String appId = obj.getString("app_id");
-                        long expiresAt = obj.getLong("expires_at");
                         runOnUiThread(() -> {
                             guestBootstrapPending = false;
                             if (isFinishing() || isDestroyed()) return;
-                            currentUserId = userId;
-                            currentRoomId = roomId;
-                            currentUserRtcToken = rtcToken;
-                            currentAppId = appId;
-                            guestTokenExpiresAt = expiresAt;
+                            if (!applyGuestCredentials(obj)) {
+                                onGuestBootstrapFailed();
+                                return;
+                            }
+                            logTutoringTiming("guest_ready");
                             onOk.run();
                         });
                     } catch (Exception e) {
@@ -4989,7 +5055,7 @@ public class MainActivity extends AppCompatActivity {
         EngineConfig engineConfig = new EngineConfig();
         engineConfig.context = this;
         engineConfig.appID = currentAppId;
-        rtcEngine = RTCEngine.createRTCEngine(engineConfig, engineEventHandler);
+        rtcEngine = RTCEngine.createRTCEngineMulti(engineConfig, engineEventHandler);
         if (rtcEngine != null) {
             Log.d(TAG, "RTC 引擎初始化成功");
         }
@@ -5017,6 +5083,7 @@ public class MainActivity extends AppCompatActivity {
         }
         isJoiningOrJoined = true;
         isInRoom = false;
+        callAttempt++;
 
         boolean rejoiningExisting = hasSummonedAi
                 && currentSessionId != null
@@ -5026,6 +5093,8 @@ public class MainActivity extends AppCompatActivity {
 
         if (!rejoiningExisting) {
             hasSummonedAi = false;
+            currentSessionId = null;
+            currentBotUserId = null;
             currentTaskId = AIConfigHelper.TASK_ID + "_" + System.currentTimeMillis();
         }
 
@@ -5079,8 +5148,14 @@ public class MainActivity extends AppCompatActivity {
 
         // 【关键点 3】 joinRoom 的第 3 个参数必须为 true (isAutoPublish)
         // 这个 boolean 代表“我进房后立刻把我的声音发出去”
+        logTutoringTiming("rtc_join_requested");
         int res = rtcRoom.joinRoom(currentUserRtcToken, userInfo, true, roomConfig);
         Log.d(TAG, "调用 joinRoom, 返回码: " + res);
+        if (res != 0) {
+            handleRoomJoinFailure(res);
+        } else if (tutoringCall && !rejoiningExisting) {
+            startBackendSession(this::ensureSessionThenSummonIfNeeded);
+        }
     }
 
     private static boolean _hasExternalAudioOutput(AudioManager am) {
@@ -5119,6 +5194,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void startBackendSession(@Nullable Runnable onReady) {
+        if (tutoringCall && backendSessionPending) return;
+        final int attempt = callAttempt;
         try {
             if (currentUserId == null || currentUserId.trim().isEmpty()) {
                 return;
@@ -5133,39 +5210,68 @@ public class MainActivity extends AppCompatActivity {
             String url = AIConfigHelper.AGENT_API_BASE_URL + "/sessions/start";
             RequestBody body = RequestBody.create(payload.toString(), MediaType.parse("application/json; charset=utf-8"));
             Request req = new Request.Builder().url(url).post(body).build();
+            backendSessionPending = true;
+            logTutoringTiming("session_requested");
             httpClient.newCall(req).enqueue(new Callback() {
                 @Override
                 public void onFailure(@NonNull Call call, @NonNull IOException e) {
                     Log.e(TAG, "sessions/start failed: " + e.getMessage());
+                    mainHandler.post(() -> completeBackendSession(attempt, null, onReady));
                 }
 
                 @Override
                 public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                    String resStr = response.body() != null ? response.body().string() : "";
-                    Log.d(TAG, "sessions/start HTTP " + response.code());
-                    if (!response.isSuccessful()) {
-                        return;
-                    }
-                    try {
-                        JSONObject obj = new JSONObject(resStr);
-                        String sid = obj.optString("session_id", "");
-                        String bid = obj.optString("bot_user_id", "");
-                        if (sid != null && !sid.trim().isEmpty()) {
-                            currentSessionId = sid;
-                        }
-                        if (bid != null && !bid.trim().isEmpty()) {
-                            currentBotUserId = bid;
-                        }
-                        if (onReady != null && currentSessionId != null && !currentSessionId.trim().isEmpty()) {
-                            runOnUiThread(onReady);
+                    JSONObject parsed = null;
+                    try (Response result = response) {
+                        Log.d(TAG, "sessions/start HTTP " + result.code());
+                        if (result.isSuccessful() && result.body() != null) {
+                            parsed = new JSONObject(result.body().string());
                         }
                     } catch (Exception ignored) {
                     }
+                    JSONObject data = parsed;
+                    mainHandler.post(() -> completeBackendSession(attempt, data, onReady));
                 }
             });
         } catch (Exception e) {
+            backendSessionPending = false;
             Log.e(TAG, "sessions/start build failed: " + e.getMessage());
         }
+    }
+
+    private void completeBackendSession(int attempt, JSONObject data, @Nullable Runnable onReady) {
+        if (attempt != callAttempt || isFinishing() || isDestroyed()) return;
+        backendSessionPending = false;
+        String sessionId = data == null ? "" : data.optString("session_id").trim();
+        if (sessionId.isEmpty()) {
+            if (tutoringCall && isInRoom) {
+                Toast.makeText(this, "暂时无法创建陪练会话，请重试", Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
+        currentSessionId = sessionId;
+        String bot = data.optString("bot_user_id").trim();
+        if (!bot.isEmpty()) currentBotUserId = bot;
+        logTutoringTiming("session_ready");
+        if (onReady != null) onReady.run();
+    }
+
+    private void handleRoomJoinFailure(int state) {
+        boolean shouldRetry = tutoringCall && state == -1000 && !retriedRtcCredentials;
+        boolean shouldSummon = autoSummonAfterJoin;
+        leaveRoom();
+        hasSummonedAi = false;
+        if (shouldRetry) {
+            retriedRtcCredentials = true;
+            currentUserRtcToken = null;
+            guestTokenExpiresAt = 0;
+            autoSummonAfterJoin = shouldSummon;
+            logTutoringTiming("rtc_token_retry");
+            joinRoom();
+            return;
+        }
+        Toast.makeText(this, "进入陪练房间失败 (" + state + ")，请重试", Toast.LENGTH_LONG).show();
+        updateCallToggleUi();
     }
 
 
@@ -5173,39 +5279,27 @@ public class MainActivity extends AppCompatActivity {
         @Override
         public void onRoomStateChanged(String roomId, String uid, int state, String extraInfo) {
             Log.d(TAG, "房间状态改变回调触发: state=" + state + ", uid=" + uid + ", extraInfo=" + extraInfo);
-
-            // state == 0 通常表示 JOIN_SUCCESS
-            if (state == 0) {
-                isJoiningOrJoined = true;
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed() || !isJoiningOrJoined || !TextUtils.equals(roomId, currentRoomId)) return;
+                if (state != 0) {
+                    handleRoomJoinFailure(state);
+                    return;
+                }
+                if (isInRoom) return;
                 isInRoom = true;
+                logTutoringTiming("rtc_joined");
                 if (hasSummonedAi) {
                     Log.d(TAG, "已召唤过 AI：进房成功后恢复对话/录音");
                     startPcmRecordingIfNeeded();
-                    runOnUiThread(() -> updateCallToggleUi());
-                    return;
-                }
-                hasSummonedAi = false;
-                if (autoSummonAfterJoin) {
+                } else if (tutoringCall) {
+                    ensureSessionThenSummonIfNeeded();
+                } else if (autoSummonAfterJoin) {
                     startBackendSession(() -> ensureSessionThenSummonIfNeeded());
                 } else {
                     startBackendSession();
                 }
-                runOnUiThread(() -> updateCallToggleUi());
-            } else {
-                // 进房失败/断开等，允许用户重新尝试 join
-                isJoiningOrJoined = false;
-                isInRoom = false;
-                hasSummonedAi = false;
-                audioSessionActive = false;
-                audioFinalizeInFlight = false;
-                audioFinalized = true;
-                stopPcmRecordingInternal();
-                final String errTip = "进房失败: state=" + state + (extraInfo != null && !extraInfo.isEmpty() ? (" extra=" + extraInfo) : "");
-                runOnUiThread(() -> {
-                    Toast.makeText(MainActivity.this, errTip, Toast.LENGTH_LONG).show();
-                    updateCallToggleUi();
-                });
-            }
+                updateCallToggleUi();
+            });
         }
 
         @Override
@@ -5239,9 +5333,19 @@ public class MainActivity extends AppCompatActivity {
             byte[] bytes = new byte[slice.remaining()];
             slice.get(bytes);
 
-            String json = unpackSubtitle(bytes);
+            String json = unpackRoomPayload(bytes);
             if (json == null) return;
-            handleSubtitleJson(json, uid);
+            String type = new String(bytes, 0, 4, StandardCharsets.US_ASCII);
+            int attempt = callAttempt;
+            mainHandler.post(() -> {
+                if (attempt == callAttempt && isInRoom && !isFinishing() && !isDestroyed()) {
+                    if ("subv".equals(type)) {
+                        handleSubtitleJson(json, uid);
+                    } else if (tutoringCall) {
+                        logTutoringAgentState(json);
+                    }
+                }
+            });
         }
 
         @Override
@@ -5250,14 +5354,11 @@ public class MainActivity extends AppCompatActivity {
         }
     };
 
-    private String unpackSubtitle(byte[] message) {
+    private String unpackRoomPayload(byte[] message) {
         final int headerSize = 8;
         if (message.length < headerSize) return null;
-        int magic = ((message[0] & 0xFF) << 24)
-                | ((message[1] & 0xFF) << 16)
-                | ((message[2] & 0xFF) << 8)
-                | (message[3] & 0xFF);
-        if (magic != 0x73756276) {
+        String type = new String(message, 0, 4, StandardCharsets.US_ASCII);
+        if (!"subv".equals(type) && !"conv".equals(type)) {
             return null;
         }
         int length = ((message[4] & 0xFF) << 24)
@@ -5270,6 +5371,21 @@ public class MainActivity extends AppCompatActivity {
         }
         if (length <= 0) return "";
         return new String(message, headerSize, length, StandardCharsets.UTF_8);
+    }
+
+    private void logTutoringAgentState(String json) {
+        try {
+            JSONObject message = new JSONObject(json);
+            JSONObject state = message.optJSONObject("data");
+            if (state == null) state = message;
+            JSONObject error = state.optJSONObject("ErrorInfo");
+            JSONObject stageInfo = state.optJSONObject("Stage");
+            int stage = stageInfo == null ? -1 : stageInfo.optInt("Code", -1);
+            int code = state.optInt("ErrorCode", state.optInt("Code", 0));
+            if (error != null) code = error.optInt("ErrorCode", error.optInt("Code", code));
+            Log.i("TutoringAgentState", "stage=" + stage + " code=" + code);
+        } catch (Exception ignored) {
+        }
     }
 
     private void handleSubtitleJson(String msg, String fallbackUid) {
@@ -5352,19 +5468,25 @@ public class MainActivity extends AppCompatActivity {
                     // Dedup the bot's welcome message: it was already appended directly
                     // from the /voicechat/start response, so skip the first RTC subtitle
                     // that matches it.
-                    if (!isUser && pendingWelcomeDedupText != null) {
+                    if (isUser) {
+                        if (!receivedUserSubtitle) logTutoringTiming("first_user_subtitle");
+                        receivedUserSubtitle = true;
+                        pendingWelcomeDedupText = null;
+                    } else if (pendingWelcomeDedupText != null) {
                         String norm = normalizeForSubtitleDedup(text);
-                        if (!norm.isEmpty()
-                                && (norm.equals(pendingWelcomeDedupText)
-                                        || pendingWelcomeDedupText.contains(norm)
-                                        || norm.contains(pendingWelcomeDedupText))) {
-                            pendingWelcomeDedupText = null;
+                        String welcome = pendingWelcomeDedupText;
+                        pendingWelcomeDedupText = null;
+                        if (!norm.isEmpty() && norm.equals(welcome)) {
                             lastFinalSequenceBySpeakerRound.put(key, sequence);
                             lastFinalTextBySpeakerRound.put(key, text);
                             lastLiveTextBySpeaker.remove(speakerUserId);
                             liveAiLine = "";
                             continue;
                         }
+                    }
+                    if (!isUser && receivedUserSubtitle && !receivedAiReply) {
+                        receivedAiReply = true;
+                        logTutoringTiming("first_ai_reply_after_user");
                     }
 
                     if (!freeChatModeActive) {
@@ -5433,6 +5555,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void leaveRoom() {
+        callAttempt++;
+        backendSessionPending = false;
+        aiStartPending = false;
         stopPcmRecordingInternal();
         audioSessionActive = false;
         audioFinalizeInFlight = false;
