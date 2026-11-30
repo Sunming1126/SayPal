@@ -1,6 +1,7 @@
 package com.japaneseengteacher.app;
 
 import android.Manifest;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -76,12 +77,16 @@ import com.google.android.material.radiobutton.MaterialRadioButton;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.appcompat.widget.Toolbar;
 import androidx.appcompat.widget.AppCompatButton;
 import androidx.core.app.ActivityCompat;
+import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import android.content.SharedPreferences;
 
@@ -116,6 +121,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.ArrayList;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.TimeUnit;
 
@@ -207,6 +213,15 @@ public class MainActivity extends AppCompatActivity {
     private boolean autoFlowWaitingPermission = false;
     private boolean selectedCoursePending;
     private boolean tutoringCall;
+    private boolean tutoringMinimized;
+    private boolean tutoringMuted;
+    private boolean tutoringSessionCounted;
+    private int tutoringAgentStage = -1;
+    private TextView tutoringStatus;
+    private TextView tutoringCallLabel;
+    private MaterialButton tutoringMuteButton;
+    private PendingIntent tutoringReturn;
+    private final String tutoringId = UUID.randomUUID().toString();
     private boolean tutoringCourseReady;
     private TutoringCallPreparation tutoringPreparation;
     private boolean backendSessionPending;
@@ -525,7 +540,10 @@ public class MainActivity extends AppCompatActivity {
 
     private void _statsOnCallStarted() {
         studySessionStartMs = System.currentTimeMillis();
-        _incTodayCounter(PREF_STATS_DAY_SESSIONS_PREFIX);
+        if (!tutoringCall || !tutoringSessionCounted) {
+            _incTodayCounter(PREF_STATS_DAY_SESSIONS_PREFIX);
+            tutoringSessionCounted = tutoringCall;
+        }
     }
 
     private void _statsOnCallEnded() {
@@ -1225,6 +1243,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        clearTutoringReturn();
         if (tutoringPreparation != null) tutoringPreparation.cancel();
         if (rtcEngine != null) {
             if (hasSummonedAi && !stopAnalyzePending) stopAndAnalyzeViaBackend(true);
@@ -1310,6 +1329,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void _showTutorialStepIfNeeded() {
+        if (tutoringCall) return;
         if (!tutorialForceShow && _tutorialDone()) {
             _hideTutorialOverlay();
             return;
@@ -1613,6 +1633,7 @@ public class MainActivity extends AppCompatActivity {
 
 
     private void postUtteranceToBackend(String speakerUserId, String text, int roundId, int sequence, boolean definite, boolean paragraph, boolean runLlm, Integer utteranceId) {
+        final int attempt = callAttempt;
         try {
             if (currentSessionId == null || currentSessionId.trim().isEmpty()) {
                 return;
@@ -1648,6 +1669,7 @@ public class MainActivity extends AppCompatActivity {
                     Log.d(TAG, "utterance post resp=" + response.code() + " body=" + resStr);
 
                     if (response.isSuccessful()
+                            && (!tutoringCall || attempt == callAttempt)
                             && currentUserId != null
                             && currentUserId.equals(speakerUserId)
                             && definite
@@ -1663,6 +1685,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void pollPronunciationAndShow(int roundId, int sequence, int utteranceId, String refText) {
+        final int attempt = callAttempt;
         final int maxTries = 20;
         final long intervalMs = 600;
         Handler h = new Handler(Looper.getMainLooper());
@@ -1673,11 +1696,21 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void run() {
+                if (tutoringCall && (attempt != callAttempt || isFinishing() || isDestroyed())) return;
                 tries++;
                 fetchPronunciationOnce(roundId, sequence, utteranceId, refText, new PronunciationCallback() {
                     @Override
                     public void onResult(JSONObject pronunciation) {
-                        appendPronunciationToConversation(refText, pronunciation);
+                        if (tutoringCall) {
+                            runOnUiThread(() -> {
+                                if (attempt == callAttempt && !isFinishing() && !isDestroyed()) {
+                                    attachTutoringPronunciation(
+                                            pronunciationKey(roundId, sequence, utteranceId), pronunciation);
+                                }
+                            });
+                        } else {
+                            appendPronunciationToConversation(refText, pronunciation);
+                        }
                     }
 
                     @Override
@@ -1697,6 +1730,23 @@ public class MainActivity extends AppCompatActivity {
         };
 
         h.postDelayed(taskRef[0], intervalMs);
+    }
+
+    private static String pronunciationKey(int roundId, int sequence, int utteranceId) {
+        return roundId + ":" + sequence + ":" + utteranceId;
+    }
+
+    private void attachTutoringPronunciation(String key, JSONObject pronunciation) {
+        for (int i = chatMessages.size() - 1; i >= 0; i--) {
+            ChatMessage message = chatMessages.get(i);
+            if (key.equals(message.pronunciationKey)) {
+                boolean atLatest = chatRecyclerView != null && !chatRecyclerView.canScrollVertically(1);
+                message.pronunciation = pronunciation;
+                if (chatAdapter != null) chatAdapter.notifyItemChanged(i);
+                if (atLatest) scrollChatToBottom();
+                return;
+            }
+        }
     }
 
     private interface PronunciationCallback {
@@ -3040,8 +3090,12 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
         tutoringCall = getIntent().getBooleanExtra(VideoPlayerActivity.EXTRA_START_AFTER_VIDEO, false);
+        if (!tutoringCall && TutoringNavigation.RETURN_TO_CALL.equals(getIntent().getAction())) {
+            finish();
+            return;
+        }
+        setContentView(tutoringCall ? R.layout.activity_tutoring_call : R.layout.activity_main);
         if (tutoringCall) {
             tutoringStartMs = getIntent().getLongExtra("tutoring_continue_ms", SystemClock.elapsedRealtime());
             tutoringPreparation = TutoringCallPreparation.take(
@@ -3129,7 +3183,7 @@ public class MainActivity extends AppCompatActivity {
         } else {
             loadStructuredCourseFlow(null);
         }
-        maybeShowOnboardingChatMessage();
+        if (!tutoringCall) maybeShowOnboardingChatMessage();
 
         // New single-call toggle button (CardView).
         callToggleCard = findViewById(R.id.btn_call_toggle);
@@ -3176,6 +3230,7 @@ public class MainActivity extends AppCompatActivity {
             btnQuickPlus.setOnClickListener(v -> openEnglishPractice());
         }
 
+        if (tutoringCall) setupTutoringCallScreen();
         ensureClientId();
         updateCallToggleUi();
         updatePlayVideoButtonUi();
@@ -3193,6 +3248,149 @@ public class MainActivity extends AppCompatActivity {
             }
             _showTutorialStepIfNeeded();
         });
+    }
+
+    private void setupTutoringCallScreen() {
+        View root = findViewById(R.id.tutoring_call_root);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
+            Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+        WindowCompat.getInsetsController(getWindow(), root).setAppearanceLightStatusBars(true);
+        WindowCompat.getInsetsController(getWindow(), root).setAppearanceLightNavigationBars(true);
+        ViewCompat.requestApplyInsets(root);
+
+        TextView title = findViewById(R.id.tutoring_title);
+        String lesson = getIntent().getStringExtra(VideoPlayerActivity.TUTORING_TITLE);
+        title.setText(TextUtils.isEmpty(lesson) ? "家教通话" : lesson);
+        tutoringStatus = findViewById(R.id.tutoring_status);
+        tutoringCallLabel = findViewById(R.id.tutoring_call_label);
+        tutoringMuteButton = findViewById(R.id.tutoring_mute);
+        tutoringMuteButton.setOnClickListener(v -> {
+            if (rtcEngine == null || !isInRoom) return;
+            tutoringMuted = !tutoringMuted;
+            rtcEngine.muteAudioCapture(tutoringMuted);
+            updateTutoringControls();
+        });
+        findViewById(R.id.tutoring_tools).setOnClickListener(this::showTutoringTools);
+        findViewById(R.id.tutoring_back).setOnClickListener(v -> backFromTutoring());
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                backFromTutoring();
+            }
+        });
+
+        bindTutoringTab(R.id.tutor_nav_chat, R.drawable.ic_tutor_nav_chat, "聊一聊", 0);
+        bindTutoringTab(R.id.tutor_nav_scenario, R.drawable.ic_tutor_nav_scenario, "情景扮演", 1);
+        bindTutoringTab(R.id.tutor_nav_review, R.drawable.ic_tutor_nav_review, "复习", 2);
+        bindTutoringTab(R.id.tutor_nav_profile, R.drawable.ic_profile_outline, "我的", 3);
+    }
+
+    private void bindTutoringTab(int id, int iconId, String label, int tabIndex) {
+        View tab = findViewById(id);
+        boolean selected = id == R.id.tutor_nav_scenario;
+        int color = getColor(selected ? R.color.tutor_primary : R.color.tutor_subtle);
+        ImageView icon = tab.findViewById(R.id.tutor_nav_icon);
+        icon.setImageResource(iconId);
+        icon.setColorFilter(color);
+        TextView name = tab.findViewById(R.id.tutor_nav_label);
+        name.setText(label);
+        name.setTextColor(color);
+        if (selected) tab.setBackgroundResource(R.drawable.bg_tutoring_status);
+        tab.setSelected(selected);
+        tab.setOnClickListener(v -> navigateFromTutoring(tabIndex));
+    }
+
+    private void showTutoringTools(View anchor) {
+        PopupMenu menu = new PopupMenu(this, anchor);
+        menu.getMenu().add("回看视频").setOnMenuItemClickListener(item -> {
+            openSelectedTopicVideo(false);
+            return true;
+        });
+        menu.getMenu().add("英文实战").setOnMenuItemClickListener(item -> {
+            openEnglishPractice();
+            return true;
+        });
+        menu.getMenu().add("模式选择").setOnMenuItemClickListener(item -> {
+            showModeSelectionDialog();
+            return true;
+        });
+        menu.getMenu().add("课程列表").setOnMenuItemClickListener(item -> {
+            navigateFromTutoring(1);
+            return true;
+        });
+        menu.getMenu().add("更多设置").setOnMenuItemClickListener(item -> {
+            anchor.post(() -> _showPlusPopupMenu(anchor));
+            return true;
+        });
+        menu.show();
+    }
+
+    private void backFromTutoring() {
+        if (isInRoom && hasSummonedAi) navigateFromTutoring(1);
+        else finish();
+    }
+
+    private void navigateFromTutoring(int tab) {
+        Intent flutter = new Intent()
+                .setClassName(getPackageName(), "com.caoyuming.saypal.MainActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(TutoringNavigation.TAB, tab);
+        if (isInRoom && hasSummonedAi && rtcEngine != null) {
+            if (tutoringMinimized) return;
+            tutoringMinimized = true;
+            rtcEngine.muteAudioCapture(true);
+            rtcEngine.stopAudioCapture();
+            rtcEngine.setPlaybackVolume(0);
+            Intent resume = new Intent(this, MainActivity.class)
+                    .setAction(TutoringNavigation.RETURN_TO_CALL)
+                    .setData(Uri.parse("saypal-tutor://call/" + tutoringId))
+                    .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            tutoringReturn = PendingIntent.getActivity(
+                    this, 0, resume, PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE);
+            flutter.putExtra(TutoringNavigation.RETURN_TO_CALL, tutoringReturn);
+            flutter.putExtra(TutoringNavigation.CALL_ID, tutoringId);
+            startActivity(flutter);
+            return;
+        }
+        startActivity(flutter);
+        finish();
+    }
+
+    private void clearTutoringReturn() {
+        if (tutoringReturn == null) return;
+        tutoringReturn.cancel();
+        tutoringReturn = null;
+        sendBroadcast(new Intent(TutoringNavigation.CALL_VISIBLE)
+                .setPackage(getPackageName())
+                .putExtra(TutoringNavigation.CALL_ID, tutoringId));
+    }
+
+    private void updateTutoringControls() {
+        if (tutoringStatus == null) return;
+        boolean connecting = selectedCoursePending || guestBootstrapPending
+                || (isJoiningOrJoined && !hasSummonedAi);
+        boolean connected = isInRoom && hasSummonedAi;
+        String status;
+        if (connecting) status = "正在连接老师";
+        else if (!connected) status = "通话未连接";
+        else if (tutoringAgentStage == 3) status = "老师在说话";
+        else if (tutoringAgentStage == 2) status = "老师在想";
+        else if (tutoringMuted) status = "麦克风已静音";
+        else if (tutoringAgentStage == 1) status = "老师在听";
+        else if (tutoringAgentStage == 0) status = "回复中断，可以再说一次";
+        else status = "轮到你了";
+        tutoringStatus.setText(status);
+
+        String label = connecting ? "连接中" : connected ? "挂断" : "通话";
+        tutoringCallLabel.setText(label);
+        callToggleCard.setEnabled(!connecting && !stopAnalyzePending);
+        callToggleCard.setCardBackgroundColor(getColor(connected ? R.color.tutor_hangup : R.color.tutor_primary));
+        tutoringMuteButton.setEnabled(connected);
+        tutoringMuteButton.setText(tutoringMuted ? "取消静音" : "静音");
+        tutoringMuteButton.setIconResource(tutoringMuted ? R.drawable.ic_cancelmicro_outline : R.drawable.ic_micro_outline);
     }
 
     private void openEnglishPractice() {
@@ -3236,9 +3434,13 @@ public class MainActivity extends AppCompatActivity {
     private void setupChatRecyclerView() {
         if (chatRecyclerView == null) return;
         chatLayoutManager = new LinearLayoutManager(this);
-        chatLayoutManager.setStackFromEnd(true);
+        chatLayoutManager.setStackFromEnd(!tutoringCall);
         chatRecyclerView.setLayoutManager(chatLayoutManager);
-        chatAdapter = new ChatAdapter();
+        chatAdapter = new ChatAdapter(tutoringCall);
+        if (tutoringCall) {
+            chatAdapter.setOnPronunciationClick(message ->
+                    showPronunciationDialog(message.text.toString(), message.pronunciation));
+        }
         try {
             chatAdapter.setOnDefineWordListener(word -> {
                 try {
@@ -3853,6 +4055,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void appendChatMessage(ChatMessage.Side side, CharSequence text) {
+        appendChatMessage(side, text, null);
+    }
+
+    private void appendChatMessage(ChatMessage.Side side, CharSequence text, String pronunciationKey) {
         if (text == null) return;
         CharSequence t = text;
         try {
@@ -3863,7 +4069,7 @@ public class MainActivity extends AppCompatActivity {
 
         runOnUiThread(() -> {
             try {
-                ChatMessage m = new ChatMessage(side, t);
+                ChatMessage m = new ChatMessage(side, t, pronunciationKey);
                 chatMessages.add(m);
                 if (chatAdapter != null) {
                     chatAdapter.add(m);
@@ -3889,6 +4095,15 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (tutoringMinimized) {
+            tutoringMinimized = false;
+            clearTutoringReturn();
+            if (rtcEngine != null && isInRoom) {
+                rtcEngine.setPlaybackVolume(100);
+                rtcEngine.startAudioCapture();
+                rtcEngine.muteAudioCapture(tutoringMuted);
+            }
+        }
         refreshDifficultyFromPrefsIfIdle();
         updateCallToggleUi();
         updatePlayVideoButtonUi();
@@ -4427,7 +4642,11 @@ public class MainActivity extends AppCompatActivity {
                 && selectedTopicId != null && !selectedTopicId.trim().isEmpty();
         if (hasTopic) {
             selectedLessonStartStage = 1;
-            loadStructuredCourseFlow(this::maybeStartStructuredCourseOrConversation);
+            if (tutoringCall) {
+                startAiConversationFlow();
+            } else {
+                loadStructuredCourseFlow(this::maybeStartStructuredCourseOrConversation);
+            }
             return;
         }
 
@@ -4451,10 +4670,11 @@ public class MainActivity extends AppCompatActivity {
         final boolean inCall = (isInRoom && hasSummonedAi) || courseIntroPlaying || freeChatModeActive;
 
         try {
-            if (inCall && !wasInCallForStats) {
+            boolean practicing = inCall && !tutoringMinimized;
+            if (practicing && !wasInCallForStats) {
                 wasInCallForStats = true;
                 _statsOnCallStarted();
-            } else if ((!inCall) && wasInCallForStats) {
+            } else if (!practicing && wasInCallForStats) {
                 wasInCallForStats = false;
                 _statsOnCallEnded();
             }
@@ -4484,6 +4704,7 @@ public class MainActivity extends AppCompatActivity {
         if (callToggleCard != null) {
             callToggleCard.setEnabled(!stopAnalyzePending);
         }
+        updateTutoringControls();
 
         try {
             if (getSupportActionBar() != null) {
@@ -5125,7 +5346,7 @@ public class MainActivity extends AppCompatActivity {
         // 【关键点 1】在进房前，确保麦克风已经开启采集
         // 有时 onCreate 里的调用会被系统权限延迟干扰，建议在 join 时再次显式开启
         rtcEngine.startAudioCapture();
-        rtcEngine.muteAudioCapture(false);
+        rtcEngine.muteAudioCapture(tutoringCall && tutoringMuted);
         rtcEngine.setCaptureVolume(100);
         rtcEngine.setPlaybackVolume(100);
         rtcEngine.enableAudioEncoding(true);
@@ -5401,6 +5622,10 @@ public class MainActivity extends AppCompatActivity {
             int code = state.optInt("ErrorCode", state.optInt("Code", 0));
             if (error != null) code = error.optInt("ErrorCode", error.optInt("Code", code));
             Log.i("TutoringAgentState", "stage=" + stage + " code=" + code);
+            if (stage >= 0) {
+                tutoringAgentStage = stage;
+                updateTutoringControls();
+            }
         } catch (Exception ignored) {
         }
     }
@@ -5520,7 +5745,8 @@ public class MainActivity extends AppCompatActivity {
                             postUtteranceToBackend(speakerUserId, text, roundId, sequence, definite, paragraph, false, uttId);
                         }
 
-                        appendChatMessage(isUser ? ChatMessage.Side.RIGHT : ChatMessage.Side.LEFT, text);
+                        appendChatMessage(isUser ? ChatMessage.Side.RIGHT : ChatMessage.Side.LEFT, text,
+                                isUser && uttId != null ? pronunciationKey(roundId, sequence, uttId) : null);
                         lastFinalSequenceBySpeakerRound.put(key, sequence);
                         lastFinalTextBySpeakerRound.put(key, text);
                         lastLiveTextBySpeaker.remove(speakerUserId);
@@ -5572,6 +5798,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void leaveRoom() {
+        clearTutoringReturn();
+        tutoringSessionCounted = false;
+        tutoringAgentStage = -1;
         callAttempt++;
         backendSessionPending = false;
         aiStartPending = false;
@@ -5601,6 +5830,10 @@ public class MainActivity extends AppCompatActivity {
         if (requestCode == 22) {
             boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
             if (granted) startSelectedCourseWhenReady();
+            else if (tutoringCall) {
+                selectedCoursePending = false;
+                updateTutoringControls();
+            }
             if (granted && autoFlowWaitingPermission) {
                 autoFlowWaitingPermission = false;
                 maybeStartAutoFlow();

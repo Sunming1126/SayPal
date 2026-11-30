@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/tutoring_catalog.dart';
 import '../widgets/roleplay_artwork.dart';
@@ -22,11 +23,15 @@ class _TutoringThemePageState extends State<TutoringThemePage> {
     _openingLesson = true;
     try {
       await openTutoringLesson(lesson);
-    } on Exception {
+    } on Exception catch (error) {
       if (mounted) {
+        final message =
+            error is PlatformException && error.code == 'tutoring_call_active'
+            ? '请先返回并结束当前家教通话'
+            : '暂时无法打开课程，请重试';
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('暂时无法打开课程，请重试')));
+        ).showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
       _openingLesson = false;

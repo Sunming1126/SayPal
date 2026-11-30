@@ -45,7 +45,7 @@ import okhttp3.Response;
 public class VideoPlayerActivity extends AppCompatActivity {
 
     private static final long PREPARE_TIMEOUT_MS = 12000L;
-    private static final String TUTORING_TITLE = "tutoring_title";
+    static final String TUTORING_TITLE = "tutoring_title";
     private static final String REPLAY_COURSE_VIDEO = "replay_course_video";
     static final String EXTRA_START_AFTER_VIDEO = "start_after_video";
 

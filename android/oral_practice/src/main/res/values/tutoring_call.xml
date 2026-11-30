@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tutor_background">#F4F7FC</color>
+    <color name="tutor_primary">#3B6EF6</color>
+    <color name="tutor_primary_soft">#EAF0FF</color>
+    <color name="tutor_ink">#182239</color>
+    <color name="tutor_subtle">#536075</color>
+    <color name="tutor_border">#DFE6F4</color>
+    <color name="tutor_hangup">#D93650</color>
+    <style name="TutoringQuickButton" parent="Widget.MaterialComponents.Button.TextButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">64dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="android:textColor">@color/tutor_subtle</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="iconGravity">textTop</item>
+        <item name="iconSize">23dp</item>
+        <item name="iconPadding">4dp</item>
+        <item name="iconTint">@color/tutor_subtle</item>
+    </style>
+</resources>

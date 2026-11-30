@@ -16,6 +16,21 @@ import 'package:saypal/features/vocabulary/pages/vocabulary_page.dart';
 void main() {
   testWidgets('app opens each main tab', (tester) async {
     const oralPracticeChannel = MethodChannel('saypal/oral_practice');
+    const tutoringNavigation = MethodChannel('saypal/tutoring_navigation');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    int? nativeTab;
+    var hasPausedCall = false;
+    var resumedCall = false;
+    messenger.setMockMethodCallHandler(tutoringNavigation, (call) async {
+      if (call.method == 'resumeCall') {
+        resumedCall = true;
+        hasPausedCall = false;
+        return true;
+      }
+      final result = {'tab': nativeTab, 'hasPausedCall': hasPausedCall};
+      nativeTab = null;
+      return result;
+    });
     MethodCall? openedLesson;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       oralPracticeChannel,
@@ -31,6 +46,7 @@ void main() {
         oralPracticeChannel,
         null,
       );
+      messenger.setMockMethodCallHandler(tutoringNavigation, null);
       await tester.binding.setSurfaceSize(null);
     });
     MainShell.disableGlass = true;
@@ -125,5 +141,22 @@ void main() {
       }
       expect(tester.takeException(), isNull);
     }
+
+    nativeTab = 3;
+    hasPausedCall = true;
+    await messenger.handlePlatformMessage(
+      tutoringNavigation.name,
+      tutoringNavigation.codec.encodeMethodCall(
+        const MethodCall('navigationChanged'),
+      ),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfilePage), findsOneWidget);
+    expect(find.text('麦克风已暂停'), findsOneWidget);
+    await tester.tap(find.text('家教通话已收起'));
+    await tester.pumpAndSettle();
+    expect(resumedCall, isTrue);
+    expect(find.text('家教通话已收起'), findsNothing);
   });
 }

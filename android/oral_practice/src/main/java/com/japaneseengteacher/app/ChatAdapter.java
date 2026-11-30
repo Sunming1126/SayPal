@@ -1,5 +1,6 @@
 package com.japaneseengteacher.app;
 
+import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.text.Layout;
 import android.util.Log;
@@ -7,6 +8,9 @@ import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Gravity;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -17,6 +21,7 @@ import android.view.GestureDetector;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.VH> {
 
@@ -26,6 +31,16 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.VH> {
     private static final int VT_RIGHT = 2;
 
     private final ArrayList<ChatMessage> items = new ArrayList<>();
+    private final boolean tutoring;
+    private Consumer<ChatMessage> onPronunciationClick;
+
+    ChatAdapter(boolean tutoring) {
+        this.tutoring = tutoring;
+    }
+
+    void setOnPronunciationClick(Consumer<ChatMessage> listener) {
+        onPronunciationClick = listener;
+    }
 
     public interface OnDefineWordListener {
         void onDefineWord(String word);
@@ -71,9 +86,31 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.VH> {
     @NonNull
     @Override
     public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        int layoutId = (viewType == VT_RIGHT) ? R.layout.item_chat_right : R.layout.item_chat_left;
+        int layoutId = tutoring ? R.layout.item_tutoring_chat
+                : (viewType == VT_RIGHT ? R.layout.item_chat_right : R.layout.item_chat_left);
         View v = LayoutInflater.from(parent.getContext()).inflate(layoutId, parent, false);
-        return new VH(v);
+        VH holder = new VH(v);
+        if (tutoring) styleTutoringBubble(holder, viewType == VT_RIGHT);
+        return holder;
+    }
+
+    private void styleTutoringBubble(VH holder, boolean learner) {
+        int gravity = learner ? Gravity.END : Gravity.START;
+        LinearLayout column = holder.itemView.findViewById(R.id.tutoring_message_column);
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) column.getLayoutParams();
+        params.gravity = gravity;
+        column.setLayoutParams(params);
+        column.setGravity(gravity);
+
+        TextView speaker = holder.itemView.findViewById(R.id.tutoring_speaker);
+        speaker.setText(learner ? "你" : "AI 老师");
+        android.content.Context context = holder.itemView.getContext();
+        float density = context.getResources().getDisplayMetrics().density;
+        GradientDrawable bubble = new GradientDrawable();
+        bubble.setCornerRadius(20 * density);
+        bubble.setColor(context.getColor(learner ? R.color.tutor_primary_soft : R.color.white));
+        if (!learner) bubble.setStroke(Math.round(density), context.getColor(R.color.tutor_border));
+        holder.tv.setBackground(bubble);
     }
 
     @Override
@@ -84,6 +121,12 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.VH> {
         if (holder.tv != null) {
             holder.tv.setText(cs);
             holder.isAi = (getItemViewType(position) == VT_LEFT);
+        }
+        if (holder.feedback != null) {
+            boolean available = m != null && m.pronunciation != null;
+            holder.feedback.setVisibility(available ? View.VISIBLE : View.GONE);
+            holder.feedback.setOnClickListener(available && onPronunciationClick != null
+                    ? v -> onPronunciationClick.accept(m) : null);
         }
     }
 
@@ -99,11 +142,13 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.VH> {
 
     static class VH extends RecyclerView.ViewHolder {
         final TextView tv;
+        final TextView feedback;
         boolean isAi = false;
 
         VH(@NonNull View itemView) {
             super(itemView);
             tv = itemView.findViewById(R.id.tv_msg);
+            feedback = itemView.findViewById(R.id.tutoring_feedback);
         }
     }
 

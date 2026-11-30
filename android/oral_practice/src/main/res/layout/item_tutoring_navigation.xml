@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp"
+    android:layout_height="54dp"
+    android:layout_weight="1"
+    android:layout_marginStart="2dp"
+    android:layout_marginEnd="2dp"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:foreground="?attr/selectableItemBackground"
+    android:focusable="true">
+
+    <ImageView
+        android:id="@+id/tutor_nav_icon"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:id="@+id/tutor_nav_label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:gravity="center"
+        android:textColor="@color/tutor_subtle"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+</LinearLayout>
