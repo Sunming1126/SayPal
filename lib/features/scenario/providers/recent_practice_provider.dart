@@ -1,6 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/local_store.dart';
+import '../../statistics/providers/statistics_providers.dart';
+import '../data/tutoring_catalog.dart';
+import '../data/video_roleplay_lessons.dart';
+import '../models/practice_catalog.dart';
+import '../pages/oral_practice_entry_page.dart';
+import 'practice_providers.dart';
 
 typedef RecentPractice = ({String title, String route, bool tutoring});
 
@@ -32,9 +38,7 @@ class RecentPracticeController extends AsyncNotifier<List<RecentPractice>> {
       await future;
       final entries = [
         entry,
-        ...state.requireValue
-            .where((item) => item.route != entry.route)
-            .take(7),
+        ...state.requireValue.where((item) => item.route != entry.route),
       ];
       state = AsyncData(entries);
       await store.setJsonList(_key, [
@@ -46,3 +50,73 @@ class RecentPracticeController extends AsyncNotifier<List<RecentPractice>> {
     }
   }
 }
+
+final _previousPracticeProvider = FutureProvider.autoDispose<List<RecentPractice>>((
+  ref,
+) async {
+  final recordsFuture = ref
+      .watch(learningRecordRepositoryProvider)
+      .loadAllRecords();
+  final catalog = ref.watch(roleplayCollectionProvider).valueOrNull;
+  final drafts =
+      ref.watch(customScenesProvider).valueOrNull ?? const <CustomSceneDraft>[];
+  final records = await recordsFuture;
+  final scenarios = {
+    for (final item in catalog?.scenarios ?? const <RoleplayScenario>[])
+      item.id: item,
+  };
+  final custom = {for (final item in drafts) item.id: item};
+  final lessons = {
+    for (final theme in tutoringThemes)
+      for (final lesson in theme.lessons)
+        'video-${lesson.videoId}': (
+          title: lesson.title,
+          route: hasNativeOralPractice
+              ? '${theme.route}?lesson=${lesson.id}'
+              : '/scenario/video-practice/${lesson.videoId}',
+        ),
+  };
+  final entries = <RecentPractice>[];
+  for (final record in records.reversed) {
+    if (record.feature != '情景扮演') continue;
+    final scenario = scenarios[record.contentId];
+    if (scenario != null) {
+      entries.add((
+        title: scenario.title,
+        route: '/scenario/roleplay/${scenario.id}',
+        tutoring: false,
+      ));
+      continue;
+    }
+    final draft = custom[record.contentId];
+    if (draft != null) {
+      entries.add((
+        title: draft.title,
+        route:
+            '/scenario/roleplay/custom/saved?scene=${Uri.encodeComponent(draft.id)}',
+        tutoring: false,
+      ));
+      continue;
+    }
+    final lesson = lessons[record.contentId];
+    if (lesson != null) {
+      entries.add((title: lesson.title, route: lesson.route, tutoring: true));
+      continue;
+    }
+    final videoRoute = VideoRoleplayLesson.routeFromCatalogId(record.contentId);
+    if (videoRoute != null && !hasNativeOralPractice) {
+      entries.add((title: '视频家教课', route: videoRoute, tutoring: true));
+    }
+  }
+  return entries;
+});
+
+final allRecentPracticeProvider = Provider<List<RecentPractice>>((ref) {
+  final recent = ref.watch(recentPracticeProvider).valueOrNull ?? [];
+  final previous = ref.watch(_previousPracticeProvider).valueOrNull ?? [];
+  final seen = <String>{};
+  return [
+    for (final entry in [...recent, ...previous])
+      if (seen.add(entry.route)) entry,
+  ];
+});

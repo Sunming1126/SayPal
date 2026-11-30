@@ -35,10 +35,30 @@ class _MainShellState extends ConsumerState<MainShell> {
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   static const List<_TabSpec> _tabs = <_TabSpec>[
-    _TabSpec(route: '/home', icon: Icons.home_outlined, label: '首页'),
-    _TabSpec(route: '/scenario', icon: Icons.chat_bubble_outline, label: '对话'),
-    _TabSpec(route: '/review', icon: Icons.book_outlined, label: '复习'),
-    _TabSpec(route: '/profile', icon: Icons.person_outline, label: '我的'),
+    _TabSpec(
+      route: '/home',
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home_rounded,
+      label: '首页',
+    ),
+    _TabSpec(
+      route: '/scenario',
+      icon: Icons.chat_bubble_outline_rounded,
+      selectedIcon: Icons.chat_bubble_rounded,
+      label: '对话',
+    ),
+    _TabSpec(
+      route: '/review',
+      icon: Icons.book_outlined,
+      selectedIcon: Icons.book_rounded,
+      label: '复习',
+    ),
+    _TabSpec(
+      route: '/profile',
+      icon: Icons.person_outline_rounded,
+      selectedIcon: Icons.person_rounded,
+      label: '我的',
+    ),
   ];
 
   @override
@@ -119,7 +139,11 @@ class _MainShellState extends ConsumerState<MainShell> {
         : GlassTabBar.bottom(
             tabs: <GlassTab>[
               for (final _TabSpec tab in _tabs)
-                GlassTab(icon: Icon(tab.icon), label: tab.label),
+                GlassTab(
+                  icon: Icon(tab.icon),
+                  activeIcon: Icon(tab.selectedIcon),
+                  label: tab.label,
+                ),
             ],
             selectedIndex: navigationShell.currentIndex,
             onTabSelected: _selectTab,
@@ -164,7 +188,11 @@ class _MainShellState extends ConsumerState<MainShell> {
       onDestinationSelected: _selectTab,
       destinations: <Widget>[
         for (final _TabSpec tab in _tabs)
-          NavigationDestination(icon: Icon(tab.icon), label: tab.label),
+          NavigationDestination(
+            icon: Icon(tab.icon),
+            selectedIcon: Icon(tab.selectedIcon),
+            label: tab.label,
+          ),
       ],
     );
   }
@@ -179,10 +207,12 @@ class _TabSpec {
   const _TabSpec({
     required this.route,
     required this.icon,
+    required this.selectedIcon,
     required this.label,
   });
 
   final String route;
   final IconData icon;
+  final IconData selectedIcon;
   final String label;
 }

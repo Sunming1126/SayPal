@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/page_background.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../data/tutoring_catalog.dart';
 import '../providers/practice_providers.dart';
@@ -18,71 +19,78 @@ class PracticeLibraryPage extends ConsumerWidget {
   final bool tutoring;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    backgroundColor: practiceBackground,
-    appBar: AppBar(
-      backgroundColor: practiceBackground,
-      systemOverlayStyle: SystemUiOverlayStyle.dark,
-      title: Text(tutoring ? '家教课' : '角色扮演'),
-    ),
-    body: tutoring
-        ? _LibraryBody(
-            tutoring: true,
-            recommendations: [
-              for (final theme in tutoringThemes)
-                tutoringCard(theme, theme.lessons.first),
-            ],
-            themes: [
-              for (final theme in tutoringThemes)
-                (
-                  id: theme.id,
-                  title: theme.title,
-                  subtitle: theme.subtitle,
-                  color: Color(theme.color),
-                  artwork: theme.artwork,
-                  route: theme.route,
-                ),
-            ],
-          )
-        : ref
-              .watch(roleplayCollectionProvider)
-              .when(
-                loading: () => const LoadingView(),
-                error: (_, _) => ErrorStateView(
-                  title: '暂时无法加载场景',
-                  message: '请稍后再试一次。',
-                  onRetry: () => ref.invalidate(roleplayCollectionProvider),
-                ),
-                data: (catalog) {
-                  final featured =
-                      catalog.scenarios
-                          .where((item) => item.featuredOrder != null)
-                          .toList()
-                        ..sort(
-                          (a, b) =>
-                              a.featuredOrder!.compareTo(b.featuredOrder!),
-                        );
-                  return _LibraryBody(
-                    tutoring: false,
-                    recommendations:
-                        (featured.isEmpty ? catalog.scenarios : featured)
-                            .map(roleplayCard)
-                            .toList(),
-                    themes: [
-                      for (final category in catalog.categories)
-                        (
-                          id: category.id,
-                          title: category.title,
-                          subtitle: category.subtitle,
-                          color: roleplayHexColor(category.startColor),
-                          artwork: category.imageAsset,
-                          route: '/scenario/roleplay/category/${category.id}',
-                        ),
-                    ],
-                  );
-                },
-              ),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette =
+        ref.watch(pagePaletteProvider).valueOrNull ?? PagePalette.mist;
+    return Scaffold(
+      backgroundColor: palette.top,
+      appBar: AppBar(
+        backgroundColor: palette.top,
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
+        title: Text(tutoring ? '家教课' : '角色扮演'),
+      ),
+      body: PageBackground(
+        child: tutoring
+            ? _LibraryBody(
+                tutoring: true,
+                recommendations: [
+                  for (final theme in tutoringThemes)
+                    tutoringCard(theme, theme.lessons.first),
+                ],
+                themes: [
+                  for (final theme in tutoringThemes)
+                    (
+                      id: theme.id,
+                      title: theme.title,
+                      subtitle: theme.subtitle,
+                      color: Color(theme.color),
+                      artwork: theme.artwork,
+                      route: theme.route,
+                    ),
+                ],
+              )
+            : ref
+                  .watch(roleplayCollectionProvider)
+                  .when(
+                    loading: () => const LoadingView(),
+                    error: (_, _) => ErrorStateView(
+                      title: '暂时无法加载场景',
+                      message: '请稍后再试一次。',
+                      onRetry: () => ref.invalidate(roleplayCollectionProvider),
+                    ),
+                    data: (catalog) {
+                      final featured =
+                          catalog.scenarios
+                              .where((item) => item.featuredOrder != null)
+                              .toList()
+                            ..sort(
+                              (a, b) =>
+                                  a.featuredOrder!.compareTo(b.featuredOrder!),
+                            );
+                      return _LibraryBody(
+                        tutoring: false,
+                        recommendations:
+                            (featured.isEmpty ? catalog.scenarios : featured)
+                                .map(roleplayCard)
+                                .toList(),
+                        themes: [
+                          for (final category in catalog.categories)
+                            (
+                              id: category.id,
+                              title: category.title,
+                              subtitle: category.subtitle,
+                              color: roleplayHexColor(category.startColor),
+                              artwork: category.imageAsset,
+                              route:
+                                  '/scenario/roleplay/category/${category.id}',
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+      ),
+    );
+  }
 }
 
 typedef _ThemeCardData = ({

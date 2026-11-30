@@ -30,7 +30,6 @@ PracticeCardData tutoringCard(TutoringTheme theme, TutoringLesson lesson) => (
   tutoring: true,
 );
 
-const practiceBackground = Color(0xFFF2F5FC);
 const roleplayAccent = Color(0xFF624AB0);
 const tutoringAccent = Color(0xFF255CB9);
 

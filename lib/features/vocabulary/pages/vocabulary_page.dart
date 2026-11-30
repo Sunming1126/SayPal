@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/page_background.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../models/vocab_models.dart';
 import '../providers/vocabulary_providers.dart';
@@ -42,17 +43,19 @@ class _ReviewPageState extends ConsumerState<ReviewPage> {
   Widget build(BuildContext context) {
     final AsyncValue<List<VocabWord>> words = ref.watch(vocabularyListProvider);
     return Scaffold(
-      backgroundColor: const Color(0xFFF7FAFF),
-      body: SafeArea(
-        bottom: false,
-        child: words.when(
-          loading: () => const LoadingView(),
-          error: (Object error, StackTrace stack) => ErrorStateView(
-            title: '暂时无法打开生词本',
-            message: '请稍后再试一次。',
-            onRetry: () => ref.invalidate(vocabularyListProvider),
+      backgroundColor: Colors.transparent,
+      body: PageBackground(
+        child: SafeArea(
+          bottom: false,
+          child: words.when(
+            loading: () => const LoadingView(),
+            error: (Object error, StackTrace stack) => ErrorStateView(
+              title: '暂时无法打开生词本',
+              message: '请稍后再试一次。',
+              onRetry: () => ref.invalidate(vocabularyListProvider),
+            ),
+            data: _buildContent,
           ),
-          data: _buildContent,
         ),
       ),
     );

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/page_background.dart';
 import '../../statistics/models/learning_stats.dart';
 import '../../statistics/providers/statistics_providers.dart';
 import '../data/video_roleplay_lessons.dart';
@@ -22,55 +23,66 @@ class DialoguePage extends ConsumerWidget {
     final Set<String> favorites =
         ref.watch(roleplayFavoritesProvider).valueOrNull ?? const <String>{};
     return Scaffold(
-      backgroundColor: practiceBackground,
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 114),
-          children: [
-            PracticeSectionTitle(
-              '对话',
-              action: _CatalogActions(
-                onHistory: () => _showHistory(context, ref, catalog, recent),
-                onFavorites: () => _showFavorites(
-                  context,
-                  catalog?.scenarios ?? [],
-                  favorites,
-                ),
+      backgroundColor: Colors.transparent,
+      body: PageBackground(
+        child: SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 114),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Let’s talk',
+                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                        fontSize: MediaQuery.sizeOf(context).width < 320
+                            ? 27
+                            : 36,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -1.1,
+                      ),
+                    ),
+                  ),
+                  _CatalogActions(
+                    onHistory: () =>
+                        _showHistory(context, ref, catalog, recent),
+                    onFavorites: () => _showFavorites(
+                      context,
+                      catalog?.scenarios ?? [],
+                      favorites,
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 22),
-            Text(
-              'Let’s talk',
-              style: Theme.of(
-                context,
-              ).textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 24),
-            const _DialogueEntry(
-              title: '角色扮演',
-              subtitle: '练习日常场景里的真实对话',
-              icon: Icons.theater_comedy_outlined,
-              color: roleplayAccent,
-              route: '/scenario/roleplay',
-            ),
-            const SizedBox(height: 14),
-            const _DialogueEntry(
-              title: '家教课',
-              subtitle: '看短视频，跟 AI 老师练习',
-              icon: Icons.menu_book_rounded,
-              color: tutoringAccent,
-              route: '/scenario/tutoring',
-            ),
-            const SizedBox(height: 14),
-            const _DialogueEntry(
-              title: '自由对话',
-              subtitle: '选个感兴趣的话题随便聊',
-              icon: Icons.mic_none_rounded,
-              color: Color(0xFF137466),
-              route: '/scenario/free-chat',
-            ),
-          ],
+              const SizedBox(height: 24),
+              const _DialogueEntry(
+                title: '角色扮演',
+                subtitle: '练习真实对话',
+                icon: Icons.theater_comedy_outlined,
+                color: roleplayAccent,
+                route: '/scenario/roleplay',
+              ),
+              const SizedBox(height: 14),
+              const _DialogueEntry(
+                title: '家教课',
+                subtitle: '看视频练口语',
+                icon: Icons.menu_book_rounded,
+                color: tutoringAccent,
+                route: '/scenario/tutoring',
+              ),
+              const SizedBox(height: 14),
+              const _DialogueEntry(
+                title: '自由对话',
+                subtitle: '想聊什么都可以',
+                icon: Icons.forum_rounded,
+                color: Color(0xFFA44766),
+                route: '/scenario/free-chat',
+              ),
+              const SizedBox(height: 23),
+              const _DialogueTools(),
+            ],
+          ),
         ),
       ),
     );
@@ -201,11 +213,8 @@ class _DialogueEntry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(24),
-      side: const BorderSide(color: AppColors.outline),
-    ),
+    color: color,
+    borderRadius: BorderRadius.circular(24),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: () => context.push(route),
@@ -217,7 +226,7 @@ class _DialogueEntry extends StatelessWidget {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: color.withValues(alpha: .11),
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Icon(icon, color: color, size: 29),
@@ -229,25 +238,87 @@ class _DialogueEntry extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: TextStyle(
-                      color: color,
+                    style: const TextStyle(
+                      color: Colors.white,
                       fontWeight: FontWeight.w900,
                       fontSize: 21,
                     ),
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(color: AppColors.textSecondary),
-                  ),
+                  Text(subtitle, style: const TextStyle(color: Colors.white)),
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: color),
+            const Icon(Icons.chevron_right_rounded, color: Colors.white),
           ],
         ),
       ),
     ),
+  );
+}
+
+class _DialogueTools extends StatelessWidget {
+  const _DialogueTools();
+
+  static const _items = [
+    (label: '翻译', icon: Icons.translate_rounded, color: Color(0xFF6551AC)),
+    (label: '查单词', icon: Icons.search_rounded, color: Color(0xFF255CB9)),
+    (label: '描述图片', icon: Icons.image_outlined, color: Color(0xFFA44766)),
+    (
+      label: '语法学习',
+      icon: Icons.auto_stories_outlined,
+      color: Color(0xFF197061),
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      const PracticeSectionTitle(
+        '探索',
+        action: Text('规划中', style: TextStyle(color: AppColors.textSecondary)),
+      ),
+      const SizedBox(height: 12),
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final width = (constraints.maxWidth - 10) / 2;
+          return Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final item in _items)
+                Container(
+                  width: width,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.outline),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: item.color.withValues(alpha: .10),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(item.icon, color: item.color, size: 21),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        item.label,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    ],
   );
 }
 

@@ -5,11 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:saypal/app/main_shell.dart';
 import 'package:saypal/app/saypal_app.dart';
 import 'package:saypal/app/voice_chat_providers.dart';
+import 'package:saypal/core/theme/page_background.dart';
 import 'package:saypal/features/chat/pages/chat_page.dart';
 import 'package:saypal/features/chat/pages/voice_chat_page.dart';
 import 'package:saypal/features/profile/pages/profile_page.dart';
 import 'package:saypal/features/scenario/data/practice_catalog_repository.dart';
 import 'package:saypal/features/home/home_page.dart';
+import 'package:saypal/features/home/recent_practice_page.dart';
 import 'package:saypal/features/scenario/pages/dialogue_page.dart';
 import 'package:saypal/features/scenario/pages/practice_library_page.dart';
 import 'package:saypal/features/scenario/providers/practice_providers.dart';
@@ -68,7 +70,22 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
-    expect(find.text('活力点 1'), findsOneWidget);
+    final checkIn = find.byKey(const ValueKey('home-check-in'));
+    expect(find.text('SayPal'), findsNothing);
+    expect(find.byTooltip('点击签到'), findsOneWidget);
+    expect(
+      find.descendant(of: checkIn, matching: find.text('0')),
+      findsOneWidget,
+    );
+    await tester.tap(checkIn);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('今天已签到'), findsOneWidget);
+    await tester.tap(checkIn);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: checkIn, matching: find.text('1')),
+      findsOneWidget,
+    );
     final recommended = find.byKey(const ValueKey('home-recommendation-title'));
     final firstTitle = tester.widget<Text>(recommended).data;
     await tester.tap(find.byTooltip('刷新推荐'));
@@ -82,6 +99,8 @@ void main() {
     await tester.tap(tab('对话'));
     await tester.pumpAndSettle();
     expect(find.byType(DialoguePage), findsOneWidget);
+    expect(find.text('Let’s talk'), findsOneWidget);
+    expect(find.text('描述图片'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('roleplay-history-button')),
       findsOneWidget,
@@ -156,13 +175,30 @@ void main() {
       await tester.tap(tab(label));
       await tester.pumpAndSettle();
       expect(find.byType(page), findsOneWidget);
+      if (page == ProfilePage) {
+        final mint = find.widgetWithText(ChoiceChip, '薄荷绿');
+        await tester.ensureVisible(mint);
+        await tester.tap(mint);
+        await tester.pumpAndSettle();
+        expect(tester.widget<ChoiceChip>(mint).selected, isTrue);
+        final container = ProviderScope.containerOf(tester.element(mint));
+        container.invalidate(pagePaletteProvider);
+        await tester.pumpAndSettle();
+        expect(tester.widget<ChoiceChip>(mint).selected, isTrue);
+      }
     }
     final recent = find.widgetWithText(ListTile, '寻找教师办公室');
     expect(recent, findsOneWidget);
     openedLesson = null;
     await tester.tap(recent);
     await tester.pumpAndSettle();
+    expect(find.byType(RecentPracticePage), findsOneWidget);
+    expect(openedLesson, isNull);
+    await tester.tap(recent);
+    await tester.pumpAndSettle();
     expect(openedLesson?.method, 'openLesson');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

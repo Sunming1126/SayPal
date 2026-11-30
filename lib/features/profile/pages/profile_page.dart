@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/page_background.dart';
 import '../../../core/widgets/adventure_widgets.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../auth/providers/auth_providers.dart';
@@ -39,51 +40,55 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             const MembershipSnapshot.guest();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7FAFF),
-      body: SafeArea(
-        bottom: false,
-        child: profile.when(
-          loading: () => const LoadingView(),
-          error: (Object error, StackTrace stack) => ErrorStateView(
-            title: '暂时无法打开个人资料',
-            message: '请稍后再试一次。',
-            onRetry: () => ref.invalidate(childProfileProvider),
-          ),
-          data: (ChildProfile data) => ListView(
-            padding: const EdgeInsets.fromLTRB(18, 4, 18, 118),
-            children: <Widget>[
-              _ProfileHeader(
-                profile: data,
-                onEdit: () => _editProfile(context, ref, data),
-              ),
-              const SizedBox(height: 20),
-              MembershipSummaryCard(
-                snapshot: membership,
-                signedIn: signedIn,
-                onTap: () => openPremiumGate(context, ref),
-              ),
-              const SizedBox(height: 16),
-              _ProfileDataStrip(overview: overview),
-              const SizedBox(height: 16),
-              _ProfileMenu(
-                onVocabulary: () => context.push('/vocabulary'),
-                onHistory: () => context.push('/profile/statistics'),
-                onMembership: () => openPremiumGate(context, ref),
-              ),
-              const SizedBox(height: 16),
-              _ParentZone(
-                expanded: _parentExpanded,
-                onExpansionChanged: (bool expanded) =>
-                    setState(() => _parentExpanded = expanded),
-                signedIn: signedIn,
-                session: session,
-                onLogin: () => context.push('/auth'),
-                onLogout: () => _confirmLogout(context, ref),
-                onDelete: () => _confirmDeleteAccount(context, ref),
-              ),
-              const SizedBox(height: 14),
-              const _LocalDataNote(),
-            ],
+      backgroundColor: Colors.transparent,
+      body: PageBackground(
+        child: SafeArea(
+          bottom: false,
+          child: profile.when(
+            loading: () => const LoadingView(),
+            error: (Object error, StackTrace stack) => ErrorStateView(
+              title: '暂时无法打开个人资料',
+              message: '请稍后再试一次。',
+              onRetry: () => ref.invalidate(childProfileProvider),
+            ),
+            data: (ChildProfile data) => ListView(
+              padding: const EdgeInsets.fromLTRB(18, 24, 18, 118),
+              children: <Widget>[
+                _ProfileHeader(
+                  profile: data,
+                  onEdit: () => _editProfile(context, ref, data),
+                ),
+                const SizedBox(height: 20),
+                MembershipSummaryCard(
+                  snapshot: membership,
+                  signedIn: signedIn,
+                  onTap: () => openPremiumGate(context, ref),
+                ),
+                const SizedBox(height: 16),
+                _ProfileDataStrip(overview: overview),
+                const SizedBox(height: 16),
+                const PageBackgroundPicker(),
+                const SizedBox(height: 16),
+                _ProfileMenu(
+                  onVocabulary: () => context.push('/vocabulary'),
+                  onHistory: () => context.push('/profile/statistics'),
+                  onMembership: () => openPremiumGate(context, ref),
+                ),
+                const SizedBox(height: 16),
+                _ParentZone(
+                  expanded: _parentExpanded,
+                  onExpansionChanged: (bool expanded) =>
+                      setState(() => _parentExpanded = expanded),
+                  signedIn: signedIn,
+                  session: session,
+                  onLogin: () => context.push('/auth'),
+                  onLogout: () => _confirmLogout(context, ref),
+                  onDelete: () => _confirmDeleteAccount(context, ref),
+                ),
+                const SizedBox(height: 14),
+                const _LocalDataNote(),
+              ],
+            ),
           ),
         ),
       ),

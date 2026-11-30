@@ -8,6 +8,7 @@ import '../../features/auth/pages/auth_page.dart';
 import '../../features/chat/pages/voice_chat_page.dart';
 import '../../features/chat/pages/chat_page.dart';
 import '../../features/home/home_page.dart';
+import '../../features/home/recent_practice_page.dart';
 import '../../features/learning/pages/lesson_cover_page.dart';
 import '../../features/learning/pages/lesson_play_page.dart';
 import '../../features/learning/pages/learning_map_page.dart';
@@ -102,6 +103,11 @@ GoRouter buildAppRouter(Ref ref) {
             const LearningMapPage(),
       ),
       GoRoute(path: '/chat', redirect: (_, _) => '/scenario/free-chat'),
+      GoRoute(
+        path: '/home/recent',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) => const RecentPracticePage(),
+      ),
       GoRoute(
         path: '/scenario/tutoring',
         parentNavigatorKey: rootNavigatorKey,
