@@ -176,15 +176,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(page), findsOneWidget);
       if (page == ProfilePage) {
-        final mint = find.widgetWithText(ChoiceChip, '薄荷绿');
-        await tester.ensureVisible(mint);
+        final picker = find.widgetWithText(ListTile, '页面背景');
+        final mint = find.widgetWithText(ListTile, '薄荷绿');
+        await tester.ensureVisible(picker);
+        expect(find.text('薄荷绿'), findsNothing);
+        await tester.tap(picker);
+        await tester.pumpAndSettle();
+        expect(find.text('选择页面背景'), findsOneWidget);
+        expect(find.text('蜜桃米白'), findsOneWidget);
         await tester.tap(mint);
         await tester.pumpAndSettle();
-        expect(tester.widget<ChoiceChip>(mint).selected, isTrue);
-        final container = ProviderScope.containerOf(tester.element(mint));
+        expect(find.text('选择页面背景'), findsNothing);
+        expect(
+          find.descendant(of: picker, matching: find.text('薄荷绿')),
+          findsOneWidget,
+        );
+        final container = ProviderScope.containerOf(tester.element(picker));
         container.invalidate(pagePaletteProvider);
         await tester.pumpAndSettle();
-        expect(tester.widget<ChoiceChip>(mint).selected, isTrue);
+        await tester.tap(picker);
+        await tester.pumpAndSettle();
+        final selectedOption = find.descendant(
+          of: find.byType(BottomSheet),
+          matching: mint,
+        );
+        expect(tester.widget<ListTile>(selectedOption).selected, isTrue);
+        await tester.tapAt(const Offset(20, 20));
+        await tester.pumpAndSettle();
+        expect(find.text('选择页面背景'), findsNothing);
       }
     }
     final recent = find.widgetWithText(ListTile, '寻找教师办公室');

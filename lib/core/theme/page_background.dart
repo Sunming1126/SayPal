@@ -70,53 +70,98 @@ class PageBackgroundPicker extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(pagePaletteProvider);
+    final current = selected.valueOrNull ?? PagePalette.mist;
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        leading: _PaletteSwatch(current),
+        title: const Text(
+          '页面背景',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text('页面背景', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                for (final palette in PagePalette.values)
-                  ChoiceChip(
-                    label: Text(palette.label),
-                    selected:
-                        (selected.valueOrNull ?? PagePalette.mist) == palette,
-                    selectedColor: AppColors.primarySoft,
-                    avatar: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: palette.gradient,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.outline),
-                      ),
-                      child: const SizedBox.square(dimension: 22),
-                    ),
-                    onSelected: selected.isLoading
-                        ? null
-                        : (_) async {
-                            try {
-                              await ref
-                                  .read(pagePaletteProvider.notifier)
-                                  .select(palette);
-                            } on Exception {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('背景暂时无法保存')),
-                                );
-                              }
-                            }
-                          },
-                  ),
-              ],
+            Text(
+              current.label,
+              style: const TextStyle(color: AppColors.textSecondary),
             ),
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right_rounded),
+          ],
+        ),
+        onTap: selected.isLoading ? null : () => _choose(context, ref, current),
+      ),
+    );
+  }
+
+  Future<void> _choose(
+    BuildContext context,
+    WidgetRef ref,
+    PagePalette current,
+  ) async {
+    final palette = await showModalBottomSheet<PagePalette>(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                '选择页面背景',
+                style: Theme.of(sheetContext).textTheme.titleLarge,
+              ),
+            ),
+            for (final option in PagePalette.values)
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                selected: option == current,
+                selectedTileColor: AppColors.primarySoft,
+                leading: _PaletteSwatch(option),
+                title: Text(option.label),
+                trailing: option == current
+                    ? const Icon(Icons.check_rounded)
+                    : null,
+                onTap: () => Navigator.of(sheetContext).pop(option),
+              ),
           ],
         ),
       ),
     );
+    if (palette == null || !context.mounted) return;
+    try {
+      await ref.read(pagePaletteProvider.notifier).select(palette);
+    } on Exception {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('背景暂时无法保存')));
+      }
+    }
   }
+}
+
+class _PaletteSwatch extends StatelessWidget {
+  const _PaletteSwatch(this.palette);
+
+  final PagePalette palette;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: palette.gradient,
+      borderRadius: BorderRadius.circular(9),
+      border: Border.all(color: AppColors.outline),
+    ),
+    child: const SizedBox(width: 36, height: 30),
+  );
 }
