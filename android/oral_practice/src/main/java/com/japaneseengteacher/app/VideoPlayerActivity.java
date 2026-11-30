@@ -1,6 +1,7 @@
 package com.japaneseengteacher.app;
 
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -45,6 +46,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
 
     private static final long PREPARE_TIMEOUT_MS = 12000L;
     private static final String TUTORING_TITLE = "tutoring_title";
+    private static final String REPLAY_COURSE_VIDEO = "replay_course_video";
     static final String EXTRA_START_AFTER_VIDEO = "start_after_video";
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -54,6 +56,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
     private TextView errorText;
     private TextView btnQuality;
     private boolean playbackReady = false;
+    private boolean catalogVideo;
     private boolean tutoring;
     private boolean tutoringVisible;
     private boolean resumeTutoringPlayback;
@@ -86,6 +89,14 @@ public class VideoPlayerActivity extends AppCompatActivity {
         showErrorAndFinish(tutoring ? "视频加载超时，可以跳过视频进入通话" : "视频加载超时，请稍后重试");
     };
 
+    static Intent replayCourseVideo(Context context, String chapterId, String topicId) {
+        return new Intent(context, VideoPlayerActivity.class)
+                .putExtra(TUTORING_TITLE, "教学视频")
+                .putExtra(REPLAY_COURSE_VIDEO, true)
+                .putExtra("chapter_id", chapterId)
+                .putExtra("topic_id", topicId);
+    }
+
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -113,7 +124,8 @@ public class VideoPlayerActivity extends AppCompatActivity {
         if (url == null) url = "";
         url = url.trim();
         defaultUrl = url;
-        tutoring = getIntent().hasExtra(TUTORING_TITLE);
+        catalogVideo = getIntent().hasExtra(TUTORING_TITLE);
+        tutoring = catalogVideo && !getIntent().getBooleanExtra(REPLAY_COURSE_VIDEO, false);
 
         playerView = findViewById(R.id.player_view);
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
@@ -122,7 +134,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
         btnQuality = findViewById(R.id.btn_quality);
 
         if (toolbar != null) {
-            toolbar.setTitle(tutoring ? getIntent().getStringExtra(TUTORING_TITLE) : "视频预览");
+            toolbar.setTitle(catalogVideo ? getIntent().getStringExtra(TUTORING_TITLE) : "视频预览");
             toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material);
             toolbar.setNavigationOnClickListener(v -> {
                 setResult(RESULT_OK);
@@ -151,6 +163,8 @@ public class VideoPlayerActivity extends AppCompatActivity {
                     MainActivity.getOrCreateClientId(this),
                     lesson.getStringExtra("unit_id"),
                     lesson.getStringExtra("topic_id"));
+        }
+        if (catalogVideo) {
             loadTutoringVideo();
             return;
         }
@@ -243,7 +257,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
     private void reportTutoringVideoError(Call call) {
         mainHandler.post(() -> {
             if (isCurrentTutoringRequest(call)) {
-                showErrorAndFinish("视频暂时无法加载，可以跳过视频进入通话");
+                showErrorAndFinish(tutoring ? "视频暂时无法加载，可以跳过视频进入通话" : "视频暂时无法加载，请返回后重试");
             }
         });
     }
@@ -483,7 +497,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
             Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
         }
         releasePlayer();
-        if (!tutoring) {
+        if (!catalogVideo) {
             setResult(RESULT_CANCELED);
             finish();
         }

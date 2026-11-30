@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.pm.PackageManager;
 import android.media.MediaPlayer;
 import android.media.MediaRecorder;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -18,6 +19,10 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.ViewPager2;
@@ -33,11 +38,15 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Scanner;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.Call;
@@ -50,6 +59,7 @@ public class EnglishPracticeActivity extends AppCompatActivity {
 
     public static final String EXTRA_UNIT_ID = "unit_id";
     public static final String EXTRA_TOPIC_ID = "topic_id";
+    static final String EXTRA_TOPIC = "practice_topic";
 
     private final OkHttpClient httpClient = new OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
@@ -59,7 +69,7 @@ public class EnglishPracticeActivity extends AppCompatActivity {
 
     private String unitId;
     private String topicId;
-    private JSONObject topicJson;
+    private Call topicCall;
 
     // Sentences data
     private final List<String> enSentences = new ArrayList<>();
@@ -110,6 +120,14 @@ public class EnglishPracticeActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_english_practice);
+        View root = findViewById(R.id.english_practice_root);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
+            Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            return insets;
+        });
+        WindowCompat.getInsetsController(getWindow(), root).setAppearanceLightStatusBars(false);
+        ViewCompat.requestApplyInsets(root);
 
         unitId = getIntent().getStringExtra(EXTRA_UNIT_ID);
         topicId = getIntent().getStringExtra(EXTRA_TOPIC_ID);
@@ -126,95 +144,137 @@ public class EnglishPracticeActivity extends AppCompatActivity {
         setupBgmVolumeBar();
         setupViewPager();
         startBgmIfAvailable();
+        String cached = getIntent().getStringExtra(EXTRA_TOPIC);
+        if (cached != null) {
+            try {
+                renderTopic(new JSONObject(cached));
+                return;
+            } catch (Exception ignored) {}
+        }
         fetchTopicData();
+    }
+
+    static JSONObject practiceContent(JSONObject topic) {
+        if (topic == null) return null;
+        Map<String, Object> fields = new HashMap<>();
+        fields.put("required_sentences", topic.optJSONArray("required_sentences"));
+        fields.put("lesson_flow", topic.optJSONObject("lesson_flow"));
+        return new JSONObject(fields);
     }
 
     private void fetchTopicData() {
         showLoading(true);
-        String url = AIConfigHelper.AGENT_API_BASE_URL + "/training/topics/" + unitId + "/" + topicId;
+        tvRecordingStatus.setOnClickListener(null);
+        String url = AIConfigHelper.AGENT_API_BASE_URL + "/training/topics/"
+                + Uri.encode(unitId) + "/" + Uri.encode(topicId);
         Request req = new Request.Builder().url(url).get().build();
-        httpClient.newCall(req).enqueue(new Callback() {
+        topicCall = httpClient.newCall(req);
+        topicCall.enqueue(new Callback() {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                mainHandler.post(() -> {
-                    showLoading(false);
-                    Toast.makeText(EnglishPracticeActivity.this, "加载课程数据失败", Toast.LENGTH_LONG).show();
-                });
+                mainHandler.post(() -> showTopicError(call));
             }
 
             @Override
-            public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                String resStr = response.body() != null ? response.body().string() : "";
-                if (!response.isSuccessful()) {
-                    mainHandler.post(() -> {
-                        showLoading(false);
-                        Toast.makeText(EnglishPracticeActivity.this, "加载失败：http" + response.code(), Toast.LENGTH_LONG).show();
-                    });
-                    return;
-                }
-                try {
-                    JSONObject wrapper = new JSONObject(resStr);
-                    topicJson = wrapper.optJSONObject("topic");
-                    if (topicJson == null) {
-                        mainHandler.post(() -> {
-                            showLoading(false);
-                            Toast.makeText(EnglishPracticeActivity.this, "找不到课程内容", Toast.LENGTH_LONG).show();
-                        });
-                        return;
+            public void onResponse(@NonNull Call call, @NonNull Response response) {
+                JSONObject topic = null;
+                try (Response result = response) {
+                    if (result.isSuccessful() && result.body() != null) {
+                        topic = new JSONObject(result.body().string()).optJSONObject("topic");
                     }
-                    mainHandler.post(() -> {
-                        showLoading(false);
-                        loadSentenceData();
-                        refreshViewPager();
-                    });
-                } catch (Exception e) {
-                    mainHandler.post(() -> {
-                        showLoading(false);
-                        Toast.makeText(EnglishPracticeActivity.this, "解析课程数据失败", Toast.LENGTH_LONG).show();
-                    });
-                }
+                } catch (Exception ignored) {}
+                JSONObject loaded = topic;
+                mainHandler.post(() -> {
+                    if (!isCurrentTopicCall(call)) return;
+                    if (loaded == null) showTopicError(call);
+                    else renderTopic(loaded);
+                });
             }
         });
     }
 
-    private void loadSentenceData() {
+    private boolean isCurrentTopicCall(Call call) {
+        return call == topicCall && !call.isCanceled() && !isFinishing() && !isDestroyed();
+    }
+
+    private void showTopicError(Call call) {
+        if (!isCurrentTopicCall(call)) return;
+        showLoading(false);
+        tvRecordingStatus.setText("课程加载失败，点击重试");
+        tvRecordingStatus.setOnClickListener(v -> fetchTopicData());
+    }
+
+    private void renderTopic(JSONObject topic) {
+        showLoading(false);
         enSentences.clear();
         cnTranslations.clear();
+        Map<String, String> translations = bundledTranslations();
+        JSONObject flow = topic.optJSONObject("lesson_flow");
+        if (flow != null) {
+            addTranslations(translations, flow.optJSONArray("intro_lines"));
+            addTranslations(translations, flow.optJSONArray("translation_drill"));
+        }
 
-        // Load required_sentences (EN sentences)
-        JSONArray reqSent = topicJson.optJSONArray("required_sentences");
-        if (reqSent != null) {
-            for (int i = 0; i < reqSent.length(); i++) {
-                String s = reqSent.optString(i, "").trim();
-                if (!s.isEmpty()) {
-                    enSentences.add(s);
+        JSONArray required = topic.optJSONArray("required_sentences");
+        if (required != null) {
+            for (int i = 0; i < required.length(); i++) {
+                String en = required.optString(i, "").trim();
+                if (!en.isEmpty()) {
+                    enSentences.add(en);
+                    cnTranslations.add(translations.getOrDefault(sentenceKey(en), ""));
                 }
             }
         }
-
-        // Load translation_drill from lesson_flow for CN translations
-        JSONObject lessonFlow = topicJson.optJSONObject("lesson_flow");
-        if (lessonFlow != null) {
-            JSONArray translationDrill = lessonFlow.optJSONArray("translation_drill");
-            if (translationDrill != null) {
-                for (int i = 0; i < translationDrill.length(); i++) {
-                    JSONObject item = translationDrill.optJSONObject(i);
-                    if (item != null) {
-                        String cn = item.optString("cn", "").trim();
-                        cnTranslations.add(cn);
-                    }
+        if (enSentences.isEmpty() && flow != null) {
+            JSONArray intro = flow.optJSONArray("intro_lines");
+            if (intro != null) {
+                for (int i = 0; i < intro.length(); i++) {
+                    JSONObject item = intro.optJSONObject(i);
+                    if (item == null) continue;
+                    String en = item.optString("en").trim();
+                    if (en.isEmpty()) continue;
+                    enSentences.add(en);
+                    cnTranslations.add(translations.getOrDefault(sentenceKey(en), ""));
                 }
             }
         }
+        fabRecord.setEnabled(!enSentences.isEmpty());
+        tvRecordingStatus.setText(enSentences.isEmpty() ? R.string.no_sentences : R.string.recording_tap_to_start);
+        refreshViewPager();
+        if (cnTranslations.stream().allMatch(String::isEmpty)) viewPager.setCurrentItem(1, false);
+    }
 
-        // Fill placeholder for missing translations
-        while (cnTranslations.size() < enSentences.size()) {
-            cnTranslations.add("");
-        }
+    private Map<String, String> bundledTranslations() {
+        Map<String, String> translations = new HashMap<>();
+        try (Scanner scanner = new Scanner(getResources().openRawResource(
+                R.raw.english_practice_translations), StandardCharsets.UTF_8.name())) {
+            JSONObject bundle = new JSONObject(scanner.useDelimiter("\\A").next());
+            JSONObject topic = bundle.optJSONObject(topicId);
+            if (topic != null) {
+                java.util.Iterator<String> names = topic.keys();
+                while (names.hasNext()) {
+                    String en = names.next();
+                    translations.put(sentenceKey(en), topic.getString(en));
+                }
+            }
+        } catch (Exception ignored) {}
+        return translations;
+    }
 
-        if (enSentences.isEmpty()) {
-            Toast.makeText(this, R.string.no_sentences, Toast.LENGTH_LONG).show();
+    private static void addTranslations(Map<String, String> translations, JSONArray lines) {
+        if (lines == null) return;
+        for (int i = 0; i < lines.length(); i++) {
+            JSONObject item = lines.optJSONObject(i);
+            if (item == null) continue;
+            String en = sentenceKey(item.optString("en"));
+            String cn = item.optString("cn").trim();
+            if (!en.isEmpty() && !cn.isEmpty()) translations.put(en, cn);
         }
+    }
+
+    private static String sentenceKey(String text) {
+        return text.trim().toLowerCase(Locale.ROOT)
+                .replace('’', '\'').replaceAll("[.!?。！？]+$", "");
     }
 
     private void refreshViewPager() {
@@ -246,6 +306,7 @@ public class EnglishPracticeActivity extends AppCompatActivity {
 
     private void setupRecordingPanel() {
         fabRecord = findViewById(R.id.fab_record);
+        fabRecord.setEnabled(false);
         btnRerecord = findViewById(R.id.btn_rerecord);
         btnPlay = findViewById(R.id.btn_play);
         tvRecordingStatus = findViewById(R.id.tv_recording_status);
@@ -255,6 +316,7 @@ public class EnglishPracticeActivity extends AppCompatActivity {
             if (isRecording) {
                 stopRecording();
             } else {
+                if (isPlaying) stopPlaying();
                 checkPermissionAndRecord();
             }
         });
@@ -318,28 +380,30 @@ public class EnglishPracticeActivity extends AppCompatActivity {
     }
 
     private void startRecording() {
-        File dir = new File(getExternalFilesDir(null), "practice_recordings");
+        File parent = getExternalFilesDir(null);
+        File dir = new File(parent == null ? getFilesDir() : parent, "practice_recordings");
         if (!dir.exists()) dir.mkdirs();
 
         String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
         String safeTopicId = topicId != null ? topicId.replaceAll("[^a-zA-Z0-9]", "_") : "topic";
         currentRecordingPath = new File(dir, "practice_" + safeTopicId + "_" + timestamp + ".m4a").getAbsolutePath();
 
-        mediaRecorder = new MediaRecorder();
-        mediaRecorder.setAudioSource(MediaRecorder.AudioSource.MIC);
-        mediaRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
-        mediaRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
-        mediaRecorder.setAudioEncodingBitRate(128000);
-        mediaRecorder.setAudioSamplingRate(44100);
-        mediaRecorder.setOutputFile(currentRecordingPath);
-
         try {
+            mediaRecorder = new MediaRecorder();
+            mediaRecorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            mediaRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            mediaRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            mediaRecorder.setAudioEncodingBitRate(128000);
+            mediaRecorder.setAudioSamplingRate(44100);
+            mediaRecorder.setOutputFile(currentRecordingPath);
             mediaRecorder.prepare();
             mediaRecorder.start();
             isRecording = true;
             onRecordingOrPlaybackStarted();
 
             fabRecord.setImageResource(R.drawable.ic_mic);
+            fabRecord.setContentDescription(getString(R.string.stop));
+            hideRecordingControls();
             tvRecordingStatus.setText(R.string.recording_in_progress);
             progressRecording.setVisibility(View.VISIBLE);
             progressRecording.setProgress(0);
@@ -360,30 +424,48 @@ public class EnglishPracticeActivity extends AppCompatActivity {
             };
             handler.postDelayed(progressRunnable, 1000);
 
-        } catch (IOException e) {
-            Toast.makeText(this, R.string.recording_failed, Toast.LENGTH_SHORT).show();
+        } catch (IOException | RuntimeException e) {
             if (mediaRecorder != null) {
                 mediaRecorder.release();
                 mediaRecorder = null;
             }
+            onRecordingFailed();
         }
     }
 
     private void stopRecording() {
         if (mediaRecorder == null) return;
+        boolean saved = false;
         try {
             mediaRecorder.stop();
-        } catch (Exception ignored) {}
+            saved = currentRecordingPath != null && new File(currentRecordingPath).length() > 0;
+        } catch (RuntimeException ignored) {}
         mediaRecorder.release();
         mediaRecorder = null;
 
         isRecording = false;
         if (progressRunnable != null) handler.removeCallbacks(progressRunnable);
         onRecordingOrPlaybackStopped();
+        fabRecord.setContentDescription(getString(R.string.start_recording));
+        if (!saved) {
+            onRecordingFailed();
+            return;
+        }
 
         tvRecordingStatus.setText(R.string.recording_saved);
         showRecordingControls();
         Toast.makeText(this, R.string.recording_saved, Toast.LENGTH_SHORT).show();
+    }
+
+    private void onRecordingFailed() {
+        if (currentRecordingPath != null) {
+            new File(currentRecordingPath).delete();
+            currentRecordingPath = null;
+        }
+        hideRecordingControls();
+        progressRecording.setVisibility(View.GONE);
+        tvRecordingStatus.setText(R.string.recording_failed);
+        Toast.makeText(this, R.string.recording_failed, Toast.LENGTH_SHORT).show();
     }
 
     private void playRecording() {
@@ -402,6 +484,9 @@ public class EnglishPracticeActivity extends AppCompatActivity {
             btnPlay.setText(R.string.stop);
 
             mediaPlayer.setOnCompletionListener(mp -> {
+                if (mp != mediaPlayer) return;
+                mp.release();
+                mediaPlayer = null;
                 isPlaying = false;
                 mainHandler.post(() -> {
                     btnPlay.setText(R.string.play);
@@ -409,7 +494,9 @@ public class EnglishPracticeActivity extends AppCompatActivity {
                     onPlaybackStopped();
                 });
             });
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
+            mediaPlayer.release();
+            mediaPlayer = null;
             Toast.makeText(this, "播放失败", Toast.LENGTH_SHORT).show();
         }
     }
@@ -549,6 +636,8 @@ public class EnglishPracticeActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (topicCall != null) topicCall.cancel();
+        mainHandler.removeCallbacksAndMessages(null);
         stopRecordingIfActive();
         stopBgm();
         handler.removeCallbacksAndMessages(null);

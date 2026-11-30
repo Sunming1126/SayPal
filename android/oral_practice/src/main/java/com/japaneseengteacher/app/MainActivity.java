@@ -192,6 +192,7 @@ public class MainActivity extends AppCompatActivity {
     private String selectedTopicId = null;
     private String selectedTopicVideoUrl = null;
     private String selectedTopicVideoStreams = null;
+    private JSONObject practiceTopic;
     private int selectedDifficulty = 1;
 
     // null means "default" (let backend map modules from difficulty)
@@ -993,7 +994,7 @@ public class MainActivity extends AppCompatActivity {
     private void updatePlayVideoButtonUi() {
         if (playVideoButton == null) return;
         try {
-            boolean enabled = hasSelectedTopicVideo();
+            boolean enabled = hasSelectedTopicVideo() || canReloadTutoringVideo();
             playVideoButton.setEnabled(enabled);
             playVideoButton.setAlpha(enabled ? 1.0f : 0.4f);
         } catch (Exception ignored) {
@@ -1005,10 +1006,18 @@ public class MainActivity extends AppCompatActivity {
         return !vu.isEmpty();
     }
 
+    private boolean canReloadTutoringVideo() {
+        return tutoringCall && !TextUtils.isEmpty(selectedChapterId) && !TextUtils.isEmpty(selectedTopicId);
+    }
+
     private void openSelectedTopicVideo(boolean continueAfterVideo) {
         try {
             String vu = (selectedTopicVideoUrl != null) ? selectedTopicVideoUrl.trim() : "";
             if (vu.isEmpty()) {
+                if (!continueAfterVideo && canReloadTutoringVideo()) {
+                    startActivity(VideoPlayerActivity.replayCourseVideo(this, selectedChapterId, selectedTopicId));
+                    return;
+                }
                 pendingCourseVideoConversation = false;
                 courseIntroPendingStart = false;
                 if (continueAfterVideo) {
@@ -1220,7 +1229,6 @@ public class MainActivity extends AppCompatActivity {
         if (rtcEngine != null) {
             if (hasSummonedAi && !stopAnalyzePending) stopAndAnalyzeViaBackend(true);
             leaveRoom();
-            rtcEngine.stopAudioCapture();
             RTCEngine.destroyRTCEngineMulti(rtcEngine);
             rtcEngine = null;
         }
@@ -3165,21 +3173,7 @@ public class MainActivity extends AppCompatActivity {
         // btn_quick_plus: open English Practice Activity
         MaterialButton btnQuickPlus = findViewById(R.id.btn_quick_plus);
         if (btnQuickPlus != null) {
-            btnQuickPlus.setOnClickListener(v -> {
-                if (stopAnalyzePending || isJoiningOrJoined || isInRoom) {
-                    Toast.makeText(MainActivity.this, "请先结束当前对话", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                if (selectedUnitId == null || selectedUnitId.trim().isEmpty()
-                        || selectedTopicId == null || selectedTopicId.trim().isEmpty()) {
-                    Toast.makeText(MainActivity.this, "请先选择课程", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                Intent it = new Intent(MainActivity.this, EnglishPracticeActivity.class);
-                it.putExtra(EnglishPracticeActivity.EXTRA_UNIT_ID, selectedUnitId);
-                it.putExtra(EnglishPracticeActivity.EXTRA_TOPIC_ID, selectedTopicId);
-                startActivity(it);
-            });
+            btnQuickPlus.setOnClickListener(v -> openEnglishPractice());
         }
 
         ensureClientId();
@@ -3199,6 +3193,31 @@ public class MainActivity extends AppCompatActivity {
             }
             _showTutorialStepIfNeeded();
         });
+    }
+
+    private void openEnglishPractice() {
+        if (TextUtils.isEmpty(selectedUnitId) || TextUtils.isEmpty(selectedTopicId)) {
+            Toast.makeText(this, "请先选择课程", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (guestBootstrapPending || aiStartPending || (isJoiningOrJoined && !isInRoom)) {
+            Toast.makeText(this, "通话正在连接，请稍候", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (isInRoom && hasSummonedAi) {
+            onCallToggleClicked();
+        } else if (isInRoom) {
+            leaveRoom();
+            updateCallToggleUi();
+        }
+        if (courseIntroPlaying) stopCourseIntroPlayback(false);
+        Intent intent = new Intent(this, EnglishPracticeActivity.class)
+                .putExtra(EnglishPracticeActivity.EXTRA_UNIT_ID, selectedUnitId)
+                .putExtra(EnglishPracticeActivity.EXTRA_TOPIC_ID, selectedTopicId);
+        if (practiceTopic != null) {
+            intent.putExtra(EnglishPracticeActivity.EXTRA_TOPIC, practiceTopic.toString());
+        }
+        startActivity(intent);
     }
 
     @Override
@@ -3599,6 +3618,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void parseStructuredCourseTopic(JSONObject topic) {
+        practiceTopic = EnglishPracticeActivity.practiceContent(topic);
         courseIntroLines.clear();
         courseTranslateLines.clear();
         courseQaPairs.clear();
@@ -4376,10 +4396,7 @@ public class MainActivity extends AppCompatActivity {
             if (currentSessionId != null && !currentSessionId.trim().isEmpty()) {
                 stopAndAnalyzeViaBackend(true);
             }
-            if (rtcRoom != null) { rtcRoom.leaveRoom(); rtcRoom.destroy(); rtcRoom = null; }
-            isJoiningOrJoined = false;
-            isInRoom = false;
-            autoSummonAfterJoin = false;
+            leaveRoom();
             hasSummonedAi = false;
             currentSessionId = null;
             currentBotUserId = null;
@@ -5563,6 +5580,7 @@ public class MainActivity extends AppCompatActivity {
         audioFinalizeInFlight = false;
         audioFinalized = true;
         if (rtcRoom != null) { rtcRoom.leaveRoom(); rtcRoom.destroy(); rtcRoom = null; }
+        if (rtcEngine != null) rtcEngine.stopAudioCapture();
 
         isJoiningOrJoined = false;
         isInRoom = false;
