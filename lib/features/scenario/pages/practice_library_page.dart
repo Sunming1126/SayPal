@@ -190,7 +190,7 @@ class _LibraryBodyState extends State<_LibraryBody> {
                             _themeCard(widget.themes[index]),
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 30),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [

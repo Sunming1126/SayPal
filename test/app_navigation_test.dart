@@ -16,6 +16,7 @@ import 'package:saypal/features/scenario/pages/dialogue_page.dart';
 import 'package:saypal/features/scenario/pages/practice_library_page.dart';
 import 'package:saypal/features/scenario/providers/practice_providers.dart';
 import 'package:saypal/features/scenario/widgets/practice_theme_deck.dart';
+import 'package:saypal/features/scenario/widgets/roleplay_theme_card.dart';
 import 'package:saypal/features/vocabulary/pages/vocabulary_page.dart';
 
 void main() {
@@ -128,6 +129,10 @@ void main() {
     final themeDeck = find.byKey(const ValueKey('practice-theme-deck'));
     await tester.ensureVisible(themeDeck);
     expect(tester.widget<PracticeThemeDeck>(themeDeck).index, 0);
+    expect(
+      find.descendant(of: themeDeck, matching: find.byType(RoleplayThemeCard)),
+      findsNWidgets(3),
+    );
     await tester.timedDrag(
       themeDeck,
       const Offset(0, -32),
@@ -135,9 +140,29 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.widget<PracticeThemeDeck>(themeDeck).index, 0);
-    await tester.drag(themeDeck, const Offset(0, -155));
+    final nextCard = find.byKey(const ValueKey('roleplay-category-travel'));
+    final restingTop = tester.getTopLeft(nextCard).dy;
+    await tester.timedDrag(
+      themeDeck,
+      const Offset(-155, 0),
+      const Duration(milliseconds: 240),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(tester.widget<PracticeThemeDeck>(themeDeck).index, 0);
+    expect(tester.getTopLeft(nextCard).dy, lessThan(restingTop));
     await tester.pumpAndSettle();
     expect(tester.widget<PracticeThemeDeck>(themeDeck).index, 1);
+    await tester.timedDrag(
+      themeDeck,
+      const Offset(155, 0),
+      const Duration(milliseconds: 240),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<PracticeThemeDeck>(themeDeck).index, 2);
+    await tester.drag(themeDeck, const Offset(0, -155));
+    await tester.pumpAndSettle();
+    expect(tester.widget<PracticeThemeDeck>(themeDeck).index, 3);
     final allThemes = find.byKey(const ValueKey('practice-all-themes'));
     await tester.ensureVisible(allThemes);
     await tester.tap(allThemes);
