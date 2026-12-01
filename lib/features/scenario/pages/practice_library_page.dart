@@ -9,6 +9,7 @@ import '../../../core/widgets/common_widgets.dart';
 import '../data/tutoring_catalog.dart';
 import '../providers/practice_providers.dart';
 import '../widgets/practice_catalog_cards.dart';
+import '../widgets/practice_theme_deck.dart';
 import '../widgets/roleplay_artwork.dart';
 import '../widgets/roleplay_theme_card.dart';
 import 'oral_practice_entry_page.dart';
@@ -120,13 +121,6 @@ class _LibraryBody extends StatefulWidget {
 class _LibraryBodyState extends State<_LibraryBody> {
   bool _showAll = false;
   int _themeIndex = 0;
-  late final PageController _deck = PageController(viewportFraction: .77);
-
-  @override
-  void dispose() {
-    _deck.dispose();
-    super.dispose();
-  }
 
   Widget _themeCard(_ThemeCardData item) => RoleplayThemeCard(
     key: ValueKey(
@@ -149,106 +143,97 @@ class _LibraryBodyState extends State<_LibraryBody> {
     top: false,
     child: ListView(
       key: const ValueKey('practice-library-scroll'),
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 26),
-      children: [
-        if (!widget.tutoring) ...[
-          const _CustomSceneCard(),
-          const SizedBox(height: 21),
-        ],
-        if (widget.recommendations.isNotEmpty) ...[
-          const PracticeSectionTitle('为你推荐'),
-          const SizedBox(height: 11),
-          PracticeRecommendationStrip(items: widget.recommendations),
-          const SizedBox(height: 18),
-        ],
-        if (widget.themes.isNotEmpty) ...[
-          PracticeSectionTitle(
-            widget.tutoring ? '分类主题' : '分类场景',
-            action: TextButton.icon(
-              key: const ValueKey('practice-all-themes'),
-              onPressed: () => setState(() => _showAll = !_showAll),
-              label: Text(_showAll ? '收起' : '全部'),
-              iconAlignment: IconAlignment.end,
-              icon: Icon(
-                _showAll
-                    ? Icons.expand_less_rounded
-                    : Icons.expand_more_rounded,
-              ),
-            ),
-          ),
-          if (_showAll)
-            for (final item in widget.themes)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: SizedBox(height: 148, child: _themeCard(item)),
-              )
-          else ...[
-            SizedBox(
-              height: 214,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Positioned(
-                    left: 18,
-                    right: 18,
-                    top: 17,
-                    bottom: 17,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDCE5F6),
-                        borderRadius: BorderRadius.circular(27),
-                      ),
-                    ),
-                  ),
-                  PageView.builder(
-                    key: const PageStorageKey('practice-theme-deck'),
-                    controller: _deck,
-                    scrollDirection: Axis.vertical,
-                    onPageChanged: (index) =>
-                        setState(() => _themeIndex = index),
-                    itemCount: widget.themes.length,
-                    itemBuilder: (context, index) => AnimatedPadding(
-                      duration: const Duration(milliseconds: 180),
-                      padding: EdgeInsets.symmetric(
-                        horizontal: index == _themeIndex ? 0 : 11,
-                        vertical: 5,
-                      ),
-                      child: _themeCard(widget.themes[index]),
-                    ),
-                  ),
+      padding: const EdgeInsets.fromLTRB(0, 8, 0, 26),
+      children:
+          <Widget>[
+                if (!widget.tutoring) ...[
+                  const _CustomSceneCard(),
+                  const SizedBox(height: 21),
                 ],
-              ),
-            ),
-            const SizedBox(height: 7),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var index = 0; index < widget.themes.length; index++)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    width: index == _themeIndex ? 16 : 5,
-                    height: 5,
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    decoration: BoxDecoration(
-                      color: index == _themeIndex
-                          ? AppColors.primary
-                          : const Color(0xFFAAB7CE),
-                      borderRadius: BorderRadius.circular(6),
+                if (widget.recommendations.isNotEmpty) ...[
+                  const PracticeSectionTitle('为你推荐'),
+                  const SizedBox(height: 11),
+                  PracticeRecommendationStrip(items: widget.recommendations),
+                  const SizedBox(height: 18),
+                ],
+                if (widget.themes.isNotEmpty) ...[
+                  PracticeSectionTitle(
+                    widget.tutoring ? '分类主题' : '分类场景',
+                    action: TextButton.icon(
+                      key: const ValueKey('practice-all-themes'),
+                      onPressed: () => setState(() => _showAll = !_showAll),
+                      label: Text(_showAll ? '收起' : '全部'),
+                      iconAlignment: IconAlignment.end,
+                      icon: Icon(
+                        _showAll
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                      ),
                     ),
                   ),
-              ],
-            ),
-          ],
-          if (widget.tutoring && !hasNativeOralPractice)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => context.push('/scenario/video-practice'),
-                child: const Text('浏览全部视频课'),
-              ),
-            ),
-        ],
-      ],
+                  if (_showAll)
+                    for (final item in widget.themes)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: SizedBox(height: 148, child: _themeCard(item)),
+                      )
+                  else ...[
+                    SizedBox(
+                      height: 160,
+                      child: PracticeThemeDeck(
+                        key: const ValueKey('practice-theme-deck'),
+                        count: widget.themes.length,
+                        index: _themeIndex,
+                        onChanged: (index) =>
+                            setState(() => _themeIndex = index),
+                        buildCard: (_, index) =>
+                            _themeCard(widget.themes[index]),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (
+                          var index = 0;
+                          index < widget.themes.length;
+                          index++
+                        )
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            width: index == _themeIndex ? 16 : 5,
+                            height: 5,
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            decoration: BoxDecoration(
+                              color: index == _themeIndex
+                                  ? AppColors.primary
+                                  : const Color(0xFFAAB7CE),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                  if (widget.tutoring && !hasNativeOralPractice)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () =>
+                            context.push('/scenario/video-practice'),
+                        child: const Text('浏览全部视频课'),
+                      ),
+                    ),
+                ],
+              ]
+              .map(
+                (child) => child is PracticeRecommendationStrip
+                    ? child
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: child,
+                      ),
+              )
+              .toList(),
     ),
   );
 }
@@ -258,7 +243,7 @@ class _CustomSceneCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-    color: const Color(0xFFEEE8FF),
+    color: const Color(0xFFE2EAF9),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
     child: Padding(
       padding: const EdgeInsets.all(16),
@@ -270,7 +255,7 @@ class _CustomSceneCard extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w900,
               fontSize: 22,
-              color: roleplayAccent,
+              color: AppColors.primaryDark,
             ),
           ),
           const SizedBox(height: 4),

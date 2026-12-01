@@ -15,6 +15,7 @@ import 'package:saypal/features/home/recent_practice_page.dart';
 import 'package:saypal/features/scenario/pages/dialogue_page.dart';
 import 'package:saypal/features/scenario/pages/practice_library_page.dart';
 import 'package:saypal/features/scenario/providers/practice_providers.dart';
+import 'package:saypal/features/scenario/widgets/practice_theme_deck.dart';
 import 'package:saypal/features/vocabulary/pages/vocabulary_page.dart';
 
 void main() {
@@ -101,6 +102,16 @@ void main() {
     expect(find.byType(DialoguePage), findsOneWidget);
     expect(find.text('Let’s talk'), findsOneWidget);
     expect(find.text('描述图片'), findsOneWidget);
+    final translation = find.text('翻译');
+    await tester.ensureVisible(translation);
+    await tester.tap(translation);
+    await tester.pumpAndSettle();
+    expect(find.text('文本翻译'), findsOneWidget);
+    await tester.tap(find.byTooltip('交换语言'));
+    await tester.pumpAndSettle();
+    expect(find.text('输入要翻译的英文'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('roleplay-history-button')),
       findsOneWidget,
@@ -114,13 +125,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PracticeLibraryPage), findsOneWidget);
     expect(find.text('自定义场景'), findsOneWidget);
-    final themeDeck = find.byKey(const PageStorageKey('practice-theme-deck'));
+    final themeDeck = find.byKey(const ValueKey('practice-theme-deck'));
     await tester.ensureVisible(themeDeck);
-    final deck = tester.widget<PageView>(themeDeck).controller!;
-    expect(deck.page, 0);
+    expect(tester.widget<PracticeThemeDeck>(themeDeck).index, 0);
+    await tester.timedDrag(
+      themeDeck,
+      const Offset(0, -32),
+      const Duration(milliseconds: 450),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<PracticeThemeDeck>(themeDeck).index, 0);
     await tester.drag(themeDeck, const Offset(0, -155));
     await tester.pumpAndSettle();
-    expect(deck.page, 1);
+    expect(tester.widget<PracticeThemeDeck>(themeDeck).index, 1);
     final allThemes = find.byKey(const ValueKey('practice-all-themes'));
     await tester.ensureVisible(allThemes);
     await tester.tap(allThemes);

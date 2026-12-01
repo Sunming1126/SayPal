@@ -64,6 +64,7 @@ class PracticeRecommendationStrip extends StatelessWidget {
     height: 204,
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       itemCount: items.length,
       separatorBuilder: (_, _) => const SizedBox(width: 12),
       itemBuilder: (context, index) {
@@ -82,9 +83,12 @@ class PracticeRecommendationStrip extends StatelessWidget {
                   SizedBox(
                     height: 120,
                     width: double.infinity,
-                    child: RoleplayArtwork(
-                      asset: item.artwork,
-                      fallback: AppColors.primarySoft,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: RoleplayArtwork(
+                        asset: item.artwork,
+                        fallback: AppColors.primarySoft,
+                      ),
                     ),
                   ),
                   Padding(

@@ -27,6 +27,7 @@ import '../../features/scenario/pages/practice_library_page.dart';
 import '../../features/scenario/pages/roleplay_collection_page.dart';
 import '../../features/scenario/pages/roleplay_session_page.dart';
 import '../../features/scenario/pages/tutoring_theme_page.dart';
+import '../../features/scenario/pages/translation_page.dart';
 import '../../features/scenario/pages/video_roleplay_page.dart';
 import '../../features/statistics/pages/statistics_page.dart';
 import '../../features/vocabulary/pages/vocabulary_page.dart';
@@ -224,6 +225,11 @@ GoRouter buildAppRouter(Ref ref) {
                 LessonPlayPage(lessonId: state.pathParameters['lessonId']!),
           ),
         ],
+      ),
+      GoRoute(
+        path: '/scenario/translate',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) => const TranslationPage(),
       ),
       GoRoute(
         path: '/scenario/:scenarioId',

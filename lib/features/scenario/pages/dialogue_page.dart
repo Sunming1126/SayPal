@@ -37,8 +37,8 @@ class DialoguePage extends ConsumerWidget {
                       'Let’s talk',
                       style: Theme.of(context).textTheme.displaySmall?.copyWith(
                         fontSize: MediaQuery.sizeOf(context).width < 320
-                            ? 27
-                            : 36,
+                            ? 23
+                            : 28,
                         fontWeight: FontWeight.w900,
                         letterSpacing: -1.1,
                       ),
@@ -76,7 +76,7 @@ class DialoguePage extends ConsumerWidget {
                 title: '自由对话',
                 subtitle: '想聊什么都可以',
                 icon: Icons.forum_rounded,
-                color: Color(0xFFA44766),
+                color: Color(0xFFAF6279),
                 route: '/scenario/free-chat',
               ),
               const SizedBox(height: 23),
@@ -274,10 +274,7 @@ class _DialogueTools extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      const PracticeSectionTitle(
-        '探索',
-        action: Text('规划中', style: TextStyle(color: AppColors.textSecondary)),
-      ),
+      const PracticeSectionTitle('探索'),
       const SizedBox(height: 12),
       LayoutBuilder(
         builder: (context, constraints) {
@@ -287,31 +284,44 @@ class _DialogueTools extends StatelessWidget {
             runSpacing: 10,
             children: [
               for (final item in _items)
-                Container(
+                SizedBox(
                   width: width,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
+                  child: Material(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.outline),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(7),
-                        decoration: BoxDecoration(
-                          color: item.color.withValues(alpha: .10),
-                          borderRadius: BorderRadius.circular(10),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: item.icon == Icons.translate_rounded
+                          ? () => context.push('/scenario/translate')
+                          : null,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(7),
+                              decoration: BoxDecoration(
+                                color: item.color.withValues(alpha: .10),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(
+                                item.icon,
+                                color: item.color,
+                                size: 21,
+                              ),
+                            ),
+                            const SizedBox(height: 7),
+                            Text(
+                              item.label,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
                         ),
-                        child: Icon(item.icon, color: item.color, size: 21),
                       ),
-                      const SizedBox(height: 7),
-                      Text(
-                        item.label,
-                        style: const TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
             ],

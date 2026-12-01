@@ -26,12 +26,22 @@ class StubProvider:
             await asyncio.sleep(0.01)
         return {'translations': ['很高兴认识你！'], 'correction': ''}
 
-    async def translate_text(self, text):
+    async def translate_text(self, text, *, target='zh'):
         self.direct_requests += 1
-        return '很高兴认识你！'
+        return 'Nice to meet you!' if target == 'en' else '很高兴认识你！'
 
 
 class TranslationTest(unittest.TestCase):
+    def test_http_translation_supports_both_targets_and_legacy_clients(self):
+        with TestClient(create_app(StubProvider())) as client:
+            for text, target, expected in [('你好', 'en', 'Nice to meet you!'),
+                                           ('Hello', 'zh', '很高兴认识你！')]:
+                response = client.post('/translate', json={'text': text, 'target': target})
+                self.assertEqual(response.json(), {'translation': expected, 'target': target})
+            self.assertEqual(client.post('/translate', json={'text': 'Hello'}).json(),
+                             {'translation': '很高兴认识你！'})
+            self.assertEqual(client.post('/translate', json={'text': 'Hello', 'target': 'fr'}).status_code, 400)
+
     def test_voice_finishes_before_slow_metadata_then_reuses_translation(self):
         provider = StubProvider()
         # Give a broken implementation a bounded wait before failing.

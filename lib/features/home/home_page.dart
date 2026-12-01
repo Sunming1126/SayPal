@@ -84,7 +84,7 @@ class _HomePageState extends ConsumerState<HomePage>
                         },
                 ),
               ),
-              SizedBox(height: compact ? 3 : 18),
+              const SizedBox(height: 2),
               PracticeSectionTitle(
                 '最近练习',
                 action: TextButton(

@@ -119,8 +119,13 @@ def create_app(provider=None):
         text = body.get('text') if isinstance(body, dict) else None
         if not isinstance(text, str) or not 0 < len(text.strip()) <= 500:
             raise HTTPException(status_code=400, detail='invalid_text')
+        target = body.get('target', 'zh')
+        if target not in ('zh', 'en'):
+            raise HTTPException(status_code=400, detail='invalid_target')
         try:
-            return {'translation': await _translate_text(upstream, text.strip())}
+            result = await (_translate_text(upstream, text.strip()) if target == 'zh'
+                            else upstream.translate_text(text.strip(), target='en'))
+            return {'translation': result, **({'target': target} if 'target' in body else {})}
         except Exception:
             raise HTTPException(status_code=502, detail='translation_failed') from None
 
