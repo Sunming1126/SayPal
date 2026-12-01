@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/page_background.dart';
+import '../../core/widgets/all_items_button.dart';
 import '../scenario/data/tutoring_catalog.dart';
 import '../scenario/providers/practice_providers.dart';
 import '../scenario/providers/recent_practice_provider.dart';
@@ -63,33 +64,47 @@ class _HomePageState extends ConsumerState<HomePage>
           child: ListView(
             padding: EdgeInsets.fromLTRB(20, compact ? 2 : 10, 20, 112),
             children: [
-              Align(
-                alignment: Alignment.centerRight,
-                child: _CheckInButton(
-                  checkIn: checkIn.valueOrNull,
-                  onTap: checkIn.isLoading
-                      ? null
-                      : () async {
-                          try {
-                            await ref
-                                .read(activityStreakProvider.notifier)
-                                .checkIn();
-                          } on Exception {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('签到暂时无法保存')),
-                              );
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      '首页',
+                      style: TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  _CheckInButton(
+                    checkIn: checkIn.valueOrNull,
+                    onTap: checkIn.isLoading
+                        ? null
+                        : () async {
+                            try {
+                              await ref
+                                  .read(activityStreakProvider.notifier)
+                                  .checkIn();
+                            } on Exception {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('签到暂时无法保存')),
+                                );
+                              }
                             }
-                          }
-                        },
-                ),
+                          },
+                  ),
+                ],
               ),
               const SizedBox(height: 2),
               PracticeSectionTitle(
                 '最近练习',
-                action: TextButton(
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textSecondary,
+                ),
+                action: AllItemsButton(
                   onPressed: () => context.push('/home/recent'),
-                  child: const Text('全部'),
                 ),
               ),
               SizedBox(height: compact ? 6 : 10),
@@ -227,29 +242,42 @@ class _HomeRecommendation extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Stack(
-            children: [
-              AspectRatio(
-                aspectRatio: compact ? 2.6 : 1.85,
+          Padding(
+            padding: const EdgeInsets.only(left: 16, right: 8),
+            child: Row(
+              children: [
+                Icon(practiceIcon(item.tutoring), color: accent, size: 17),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    item.tutoring ? '家教课' : '角色扮演',
+                    style: TextStyle(
+                      color: accent,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: '刷新推荐',
+                  onPressed: onRefresh,
+                  color: AppColors.textSecondary,
+                  icon: const Icon(Icons.swap_horiz_rounded),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: AspectRatio(
+                aspectRatio: compact ? 2.65 : 1.85,
                 child: RoleplayArtwork(
                   asset: item.artwork,
                   fallback: AppColors.primarySoft,
                 ),
               ),
-              Positioned(
-                top: 9,
-                right: 9,
-                child: IconButton.filled(
-                  tooltip: '刷新推荐',
-                  onPressed: onRefresh,
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: accent,
-                  ),
-                  icon: const Icon(Icons.refresh_rounded),
-                ),
-              ),
-            ],
+            ),
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(
@@ -261,20 +289,6 @@ class _HomeRecommendation extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Icon(practiceIcon(item.tutoring), color: accent, size: 17),
-                    const SizedBox(width: 6),
-                    Text(
-                      item.tutoring ? '家教课' : '角色扮演',
-                      style: TextStyle(
-                        color: accent,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
                 Text(
                   item.title,
                   key: const ValueKey('home-recommendation-title'),

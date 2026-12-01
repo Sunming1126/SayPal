@@ -5,6 +5,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/page_background.dart';
+import '../../../core/widgets/all_items_button.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../models/vocab_models.dart';
 import '../providers/vocabulary_providers.dart';
@@ -154,11 +155,16 @@ class _ReviewPageState extends ConsumerState<ReviewPage> {
                 for (final String source in sources)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(source),
-                      selected: _source == source,
-                      onSelected: (_) => setState(() => _source = source),
-                    ),
+                    child: source == '全部'
+                        ? AllItemsButton(
+                            selected: _source == source,
+                            onPressed: () => setState(() => _source = source),
+                          )
+                        : ChoiceChip(
+                            label: Text(source),
+                            selected: _source == source,
+                            onSelected: (_) => setState(() => _source = source),
+                          ),
                   ),
               ],
             ),

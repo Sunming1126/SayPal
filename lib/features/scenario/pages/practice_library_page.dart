@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/page_background.dart';
 import '../../../core/widgets/common_widgets.dart';
+import '../../../core/widgets/all_items_button.dart';
 import '../data/tutoring_catalog.dart';
 import '../providers/practice_providers.dart';
 import '../widgets/practice_catalog_cards.dart';
@@ -159,16 +160,10 @@ class _LibraryBodyState extends State<_LibraryBody> {
                 if (widget.themes.isNotEmpty) ...[
                   PracticeSectionTitle(
                     widget.tutoring ? '分类主题' : '分类场景',
-                    action: TextButton.icon(
+                    action: AllItemsButton(
                       key: const ValueKey('practice-all-themes'),
                       onPressed: () => setState(() => _showAll = !_showAll),
-                      label: Text(_showAll ? '收起' : '全部'),
-                      iconAlignment: IconAlignment.end,
-                      icon: Icon(
-                        _showAll
-                            ? Icons.expand_less_rounded
-                            : Icons.expand_more_rounded,
-                      ),
+                      expanded: _showAll,
                     ),
                   ),
                   if (_showAll)
@@ -217,10 +212,10 @@ class _LibraryBodyState extends State<_LibraryBody> {
                   if (widget.tutoring && !hasNativeOralPractice)
                     Align(
                       alignment: Alignment.centerRight,
-                      child: TextButton(
+                      child: AllItemsButton(
                         onPressed: () =>
                             context.push('/scenario/video-practice'),
-                        child: const Text('浏览全部视频课'),
+                        label: '浏览全部视频课',
                       ),
                     ),
                 ],

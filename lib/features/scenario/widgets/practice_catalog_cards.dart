@@ -40,15 +40,19 @@ Color practiceAccent(bool tutoring) =>
     tutoring ? tutoringAccent : roleplayAccent;
 
 class PracticeSectionTitle extends StatelessWidget {
-  const PracticeSectionTitle(this.title, {this.action, super.key});
+  const PracticeSectionTitle(this.title, {this.action, this.style, super.key});
   final String title;
   final Widget? action;
+  final TextStyle? style;
 
   @override
   Widget build(BuildContext context) => Row(
     children: [
       Expanded(
-        child: Text(title, style: Theme.of(context).textTheme.headlineSmall),
+        child: Text(
+          title,
+          style: style ?? Theme.of(context).textTheme.headlineSmall,
+        ),
       ),
       ?action,
     ],

@@ -33,14 +33,25 @@ class DialoguePage extends ConsumerWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      'Let’s talk',
-                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                    child: Text.rich(
+                      const TextSpan(
+                        children: [
+                          TextSpan(text: 'Let'),
+                          TextSpan(
+                            text: '’',
+                            style: TextStyle(letterSpacing: -2.6),
+                          ),
+                          TextSpan(text: 's talk'),
+                        ],
+                      ),
+                      style: TextStyle(
+                        color: AppColors.textPrimary,
                         fontSize: MediaQuery.sizeOf(context).width < 320
                             ? 23
                             : 28,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -1.1,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.55,
+                        height: 1.1,
                       ),
                     ),
                   ),
