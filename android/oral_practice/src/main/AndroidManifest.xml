@@ -10,6 +10,7 @@
         <activity android:name=".CourseDetailActivity" android:exported="false" android:process=":oral_practice" android:theme="@style/Theme.MyApplication.Kids" />
         <activity android:name=".MainActivity" android:exported="false" android:process=":oral_practice" android:theme="@style/Theme.MyApplication.Kids" android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity android:name=".VideoPlayerActivity" android:exported="false" android:process=":oral_practice" android:theme="@style/Theme.MyApplication.Kids" />
+        <service android:name=".TutoringVideoWarmupService" android:exported="false" android:process=":oral_practice" />
         <activity android:name=".HistoryActivity" android:exported="false" android:process=":oral_practice" android:theme="@style/Theme.MyApplication.Kids" />
         <activity android:name=".ProfileActivity" android:exported="false" android:process=":oral_practice" android:theme="@style/Theme.MyApplication.Kids" />
         <activity android:name=".SettingsActivity" android:exported="false" android:process=":oral_practice" android:theme="@style/Theme.MyApplication.Kids" />

@@ -20,7 +20,7 @@ import okhttp3.Request;
 import okhttp3.Response;
 
 /** Shares each chapter request between the course list and the video player. */
-public final class TutoringVideoCatalog {
+final class TutoringVideoCatalog {
     private static final long TTL_MS = TimeUnit.MINUTES.toMillis(3);
     private static final Map<String, Chapter> CHAPTERS = new HashMap<>();
 
@@ -31,10 +31,11 @@ public final class TutoringVideoCatalog {
 
     private TutoringVideoCatalog() {}
 
-    public static void prefetch(String chapterId) {
+    static CompletableFuture<?> prefetch(String chapterId) {
         if (chapterId != null && chapterId.matches("chapter_0[1-3]")) {
-            load(chapterId, false);
+            return load(chapterId, false).topics;
         }
+        return CompletableFuture.completedFuture(null);
     }
 
     private static synchronized Chapter load(String chapterId, boolean refresh) {

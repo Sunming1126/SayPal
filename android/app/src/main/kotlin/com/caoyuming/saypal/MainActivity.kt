@@ -10,7 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import com.japaneseengteacher.app.TrainingSelectActivity
 import com.japaneseengteacher.app.TutoringNavigation
-import com.japaneseengteacher.app.TutoringVideoCatalog
+import com.japaneseengteacher.app.TutoringVideoWarmupService
 import com.japaneseengteacher.app.VideoPlayerActivity
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -124,8 +124,13 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "prefetchVideoChapters" -> {
-                    call.argument<List<String>>("chapters").orEmpty()
-                        .forEach(TutoringVideoCatalog::prefetch)
+                    val chapters = call.argument<List<String>>("chapters").orEmpty()
+                    try {
+                        startService(Intent(this, TutoringVideoWarmupService::class.java)
+                            .putExtra(TutoringVideoWarmupService.CHAPTERS, chapters.toTypedArray()))
+                    } catch (_: IllegalStateException) {
+                        // Android can defer background work if the app just lost focus.
+                    }
                     result.success(null)
                 }
                 "openLesson" -> {
