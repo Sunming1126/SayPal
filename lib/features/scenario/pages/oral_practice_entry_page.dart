@@ -12,6 +12,19 @@ bool get hasNativeOralPractice =>
 
 const _oralPracticeChannel = MethodChannel('saypal/oral_practice');
 
+Future<void> prefetchTutoringVideoChapters(Iterable<String> chapters) async {
+  if (!hasNativeOralPractice) return;
+  try {
+    await _oralPracticeChannel.invokeMethod<void>('prefetchVideoChapters', {
+      'chapters': chapters.toSet().toList(),
+    });
+  } on PlatformException {
+    // The player can request the chapter when the lesson opens.
+  } on MissingPluginException {
+    // An older host can still open the lesson normally.
+  }
+}
+
 Future<void> openTutoringLesson(TutoringLesson lesson) =>
     _oralPracticeChannel.invokeMethod<void>('openLesson', {
       'title': lesson.title,
@@ -19,6 +32,7 @@ Future<void> openTutoringLesson(TutoringLesson lesson) =>
       'unitId': lesson.unitId,
       'topicId': lesson.topicId,
       'difficulty': lesson.difficulty,
+      'coverAsset': lesson.artwork,
     });
 
 class OralPracticeEntryPage extends StatefulWidget {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -122,6 +124,14 @@ class _LibraryBody extends StatefulWidget {
 class _LibraryBodyState extends State<_LibraryBody> {
   bool _showAll = false;
   int _themeIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.tutoring) {
+      unawaited(prefetchTutoringVideoChapters(['chapter_01']));
+    }
+  }
 
   Widget _themeCard(_ThemeCardData item) => RoleplayThemeCard(
     key: ValueKey(

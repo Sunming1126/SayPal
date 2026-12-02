@@ -3,6 +3,7 @@ package com.japaneseengteacher.app;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -11,11 +12,11 @@ import android.os.SystemClock;
 import android.view.View;
 import android.view.MenuItem;
 import android.widget.ProgressBar;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -36,11 +37,8 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 import java.io.IOException;
+import java.io.InputStream;
 
-import okhttp3.Call;
-import okhttp3.Callback;
-import okhttp3.Request;
-import okhttp3.Response;
 
 public class VideoPlayerActivity extends AppCompatActivity {
 
@@ -52,6 +50,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private ExoPlayer player;
     private PlayerView playerView;
+    private ImageView videoCover;
     private ProgressBar loading;
     private TextView errorText;
     private TextView btnQuality;
@@ -60,7 +59,9 @@ public class VideoPlayerActivity extends AppCompatActivity {
     private boolean tutoring;
     private boolean tutoringVisible;
     private boolean resumeTutoringPlayback;
-    private Call tutoringVideoCall;
+    private boolean tutoringVideoClosed;
+    private long tutoringVideoOpenedAt;
+    private boolean firstFrameLogged;
     private TutoringCallPreparation tutoringPreparation;
     private String tutoringVideoStreams;
 
@@ -99,6 +100,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        tutoringVideoOpenedAt = SystemClock.elapsedRealtime();
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_video_player);
         View root = findViewById(R.id.video_player_root);
@@ -128,6 +130,8 @@ public class VideoPlayerActivity extends AppCompatActivity {
         tutoring = catalogVideo && !getIntent().getBooleanExtra(REPLAY_COURSE_VIDEO, false);
 
         playerView = findViewById(R.id.player_view);
+        videoCover = findViewById(R.id.video_cover);
+        showVideoCover(getIntent().getStringExtra("cover_asset"));
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         loading = findViewById(R.id.loading);
         errorText = findViewById(R.id.error_text);
@@ -201,70 +205,52 @@ public class VideoPlayerActivity extends AppCompatActivity {
 
     private void loadTutoringVideo() {
         Intent lesson = getIntent();
-        String chapterId = lesson.getStringExtra("chapter_id");
-        String topicId = lesson.getStringExtra("topic_id");
-        String endpoint = AIConfigHelper.AGENT_API_BASE_URL + "/training/chapters/"
-                + Uri.encode(chapterId) + "/topics?limit=200";
-        Request request = new Request.Builder().url(endpoint).build();
-        tutoringVideoCall = TutoringCallPreparation.CLIENT.newCall(request);
-        tutoringVideoCall.enqueue(new Callback() {
-            @Override
-            public void onFailure(@NonNull Call call, @NonNull IOException error) {
-                reportTutoringVideoError(call);
+        TutoringVideoCatalog.findVideo(lesson.getStringExtra("chapter_id"),
+                lesson.getStringExtra("topic_id")).thenAccept(video -> mainHandler.post(() -> {
+            if (tutoringVideoClosed || isFinishing() || isDestroyed()) return;
+            if (video == null) {
+                showErrorAndFinish("暂时无法加载课程视频");
+                return;
             }
-
-            @Override
-            public void onResponse(@NonNull Call call, @NonNull Response response) {
-                try (Response result = response) {
-                    if (result.isSuccessful() && result.body() != null) {
-                        JSONArray topics = new JSONObject(result.body().string()).getJSONArray("items");
-                        for (int i = 0; i < topics.length(); i++) {
-                            JSONObject topic = topics.optJSONObject(i);
-                            if (topic == null || !topic.optString("topic_id").equals(topicId)) continue;
-                            JSONObject video = topic.optJSONObject("video");
-                            if (video == null || video.optString("url").isEmpty()) break;
-                            String url = video.getString("url");
-                            JSONArray renditions = video.optJSONArray("streams");
-                            mainHandler.post(() -> {
-                                if (!isCurrentTutoringRequest(call)) return;
-                                defaultUrl = url;
-                                tutoringVideoStreams = renditions == null ? null : renditions.toString();
-                                parseStreams(tutoringVideoStreams);
-                                for (StreamItem stream : streams) {
-                                    if ("OD".equalsIgnoreCase(stream.definition)) {
-                                        defaultUrl = stream.url;
-                                        break;
-                                    }
-                                }
-                                setupQualityButton();
-                                startPlayback(defaultUrl);
-                            });
-                            return;
-                        }
-                    }
-                } catch (Exception ignored) {
-                    // The student can continue to the call while the video is unavailable.
+            logVideoMilestone("source_ready");
+            defaultUrl = video.optString("url");
+            JSONArray renditions = video.optJSONArray("streams");
+            tutoringVideoStreams = renditions == null ? null : renditions.toString();
+            parseStreams(tutoringVideoStreams);
+            for (StreamItem stream : streams) {
+                if ("OD".equalsIgnoreCase(stream.definition)) {
+                    defaultUrl = stream.url;
+                    break;
                 }
-                reportTutoringVideoError(call);
             }
-        });
+            setupQualityButton();
+            startPlayback(defaultUrl);
+        }));
     }
 
-    private boolean isCurrentTutoringRequest(Call call) {
-        return call == tutoringVideoCall && !call.isCanceled() && !isFinishing() && !isDestroyed();
+    private void showVideoCover(String asset) {
+        if (asset == null || !asset.matches("assets/images/tutoring/[a-z0-9.-]+")) return;
+        try (InputStream input = getAssets().open("flutter_assets/" + asset)) {
+            android.graphics.Bitmap cover = BitmapFactory.decodeStream(input);
+            if (cover != null) {
+                videoCover.setImageBitmap(cover);
+                videoCover.setVisibility(View.VISIBLE);
+            }
+        } catch (IOException ignored) {
+            // Older deep links can open the video without a local cover.
+        }
     }
 
-    private void reportTutoringVideoError(Call call) {
-        mainHandler.post(() -> {
-            if (isCurrentTutoringRequest(call)) {
-                showErrorAndFinish(tutoring ? "视频暂时无法加载，可以跳过视频进入通话" : "视频暂时无法加载，请返回后重试");
-            }
-        });
+    private void logVideoMilestone(String stage) {
+        if (catalogVideo) {
+            android.util.Log.i("TutoringVideoTiming", stage + " +"
+                    + (SystemClock.elapsedRealtime() - tutoringVideoOpenedAt) + "ms");
+        }
     }
 
     private void finishTutoringVideo() {
         if (isFinishing()) return;
-        if (tutoringVideoCall != null) tutoringVideoCall.cancel();
+        tutoringVideoClosed = true;
         mainHandler.removeCallbacks(prepareTimeoutRunnable);
         releasePlayer();
         Intent conversation = new Intent(this, MainActivity.class)
@@ -394,6 +380,15 @@ public class VideoPlayerActivity extends AppCompatActivity {
 
                 player.addListener(new Player.Listener() {
                     @Override
+                    public void onRenderedFirstFrame() {
+                        videoCover.setVisibility(View.GONE);
+                        if (!firstFrameLogged) {
+                            firstFrameLogged = true;
+                            logVideoMilestone("first_frame");
+                        }
+                    }
+
+                    @Override
                     public void onPlaybackStateChanged(int playbackState) {
                         if (playbackState == Player.STATE_READY) {
                             playbackReady = true;
@@ -432,12 +427,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
             MediaItem mediaItem = new MediaItem.Builder()
                     .setUri(Uri.parse(url))
                     .build();
-            player.setMediaItem(mediaItem);
-            if (positionMs > 0) {
-                player.setMediaItem(mediaItem, positionMs);
-            } else {
-                player.setMediaItem(mediaItem);
-            }
+            player.setMediaItem(mediaItem, positionMs);
             player.setRepeatMode(Player.REPEAT_MODE_OFF);
             resumeTutoringPlayback = tutoring && !tutoringVisible;
             player.setPlayWhenReady(!tutoring || tutoringVisible);
@@ -476,7 +466,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
     protected void onDestroy() {
         android.util.Log.d("VideoPlayer", "onDestroy called");
         mainHandler.removeCallbacks(prepareTimeoutRunnable);
-        if (tutoringVideoCall != null) tutoringVideoCall.cancel();
+        tutoringVideoClosed = true;
         if (tutoringPreparation != null) tutoringPreparation.cancelUnlessHandedOff();
         releasePlayer();
         super.onDestroy();

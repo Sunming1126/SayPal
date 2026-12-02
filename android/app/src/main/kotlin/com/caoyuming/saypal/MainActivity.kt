@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import com.japaneseengteacher.app.TrainingSelectActivity
 import com.japaneseengteacher.app.TutoringNavigation
+import com.japaneseengteacher.app.TutoringVideoCatalog
 import com.japaneseengteacher.app.VideoPlayerActivity
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -122,6 +123,11 @@ class MainActivity : FlutterActivity() {
                     startActivity(Intent(this, TrainingSelectActivity::class.java))
                     result.success(null)
                 }
+                "prefetchVideoChapters" -> {
+                    call.argument<List<String>>("chapters").orEmpty()
+                        .forEach(TutoringVideoCatalog::prefetch)
+                    result.success(null)
+                }
                 "openLesson" -> {
                     if (tutoringReturn != null) {
                         result.error("tutoring_call_active", "A tutoring call is still open", null)
@@ -144,6 +150,7 @@ class MainActivity : FlutterActivity() {
                                 .putExtra("chapter_id", chapterId)
                                 .putExtra("unit_id", unitId)
                                 .putExtra("topic_id", topicId)
+                                .putExtra("cover_asset", call.argument<String>("coverAsset"))
                                 .putExtra("difficulty", difficulty),
                         )
                         result.success(null)

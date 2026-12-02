@@ -31,6 +31,13 @@ class _TutoringThemePageState extends ConsumerState<TutoringThemePage> {
   @override
   void initState() {
     super.initState();
+    unawaited(
+      prefetchTutoringVideoChapters(
+        widget.theme.lessons
+            .where((lesson) => !lesson.standaloneVideo)
+            .map((lesson) => lesson.chapterId),
+      ),
+    );
     for (final lesson in widget.theme.lessons) {
       if (lesson.id == widget.initialLessonId) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -41,7 +48,7 @@ class _TutoringThemePageState extends ConsumerState<TutoringThemePage> {
   }
 
   Future<void> _openLesson(TutoringLesson lesson) async {
-    if (!hasNativeOralPractice) {
+    if (!hasNativeOralPractice || lesson.standaloneVideo) {
       context.push('/scenario/video-practice/${lesson.videoId}');
       return;
     }
@@ -75,6 +82,7 @@ class _TutoringThemePageState extends ConsumerState<TutoringThemePage> {
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme;
+    final lessons = theme.lessons;
     final color = Color(theme.color);
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FC),
@@ -87,10 +95,10 @@ class _TutoringThemePageState extends ConsumerState<TutoringThemePage> {
         child: ListView.separated(
           key: const ValueKey('tutoring-lesson-list'),
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          itemCount: theme.lessons.length,
+          itemCount: lessons.length,
           separatorBuilder: (_, _) => const SizedBox(height: 14),
           itemBuilder: (context, index) {
-            final lesson = theme.lessons[index];
+            final lesson = lessons[index];
             return SizedBox(
               height: 178,
               child: Align(

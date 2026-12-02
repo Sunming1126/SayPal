@@ -12,12 +12,18 @@ import '../providers/practice_providers.dart';
 import '../providers/recent_practice_provider.dart';
 import '../widgets/practice_catalog_cards.dart';
 import '../widgets/roleplay_artwork.dart';
+import 'oral_practice_entry_page.dart';
+
+final _tutoringVideoWarmup = FutureProvider.autoDispose<void>((ref) {
+  return prefetchTutoringVideoChapters(['chapter_01']);
+});
 
 class DialoguePage extends ConsumerWidget {
   const DialoguePage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(_tutoringVideoWarmup);
     final catalog = ref.watch(roleplayCollectionProvider).valueOrNull;
     final recent = ref.watch(recentPracticeProvider).valueOrNull ?? [];
     final Set<String> favorites =

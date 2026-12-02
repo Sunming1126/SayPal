@@ -1,17 +1,24 @@
+part 'tutoring_catalog_lessons.dart';
+
 class TutoringTheme {
   const TutoringTheme(
     this.id,
     this.title,
     this.subtitle,
     this.color,
-    this.lessons,
+    this._featuredLessons,
   );
 
   final String id;
   final String title;
   final String subtitle;
   final int color;
-  final List<TutoringLesson> lessons;
+  final List<TutoringLesson> _featuredLessons;
+
+  List<TutoringLesson> get lessons => [
+    ..._featuredLessons,
+    ...?_additionalTutoringLessons[id],
+  ];
 
   String get artwork => 'assets/images/tutoring/theme-$id.webp';
   String get route => '/scenario/tutoring/$id';
@@ -25,6 +32,8 @@ class TutoringLesson {
     this.topicId, {
     this.chapter = 1,
     this.difficulty = 1,
+    this.videoCover = false,
+    this.standaloneVideo = false,
   });
 
   final String id;
@@ -33,16 +42,25 @@ class TutoringLesson {
   final String topicId;
   final int chapter;
   final int difficulty;
+  final bool videoCover;
+  final bool standaloneVideo;
 
-  String get artwork => 'assets/images/tutoring/lesson-$id.webp';
+  String get artwork => videoCover
+      ? 'assets/images/tutoring/cover-$id.jpg'
+      : 'assets/images/tutoring/lesson-$id.webp';
   String get chapterId => 'chapter_0$chapter';
   String get unitId => 'unit_0$chapter';
   String get videoId => switch (id) {
     'snake-and-rat' => 'clever-rat',
     'teachers-office' => id,
+    _ when standaloneVideo => id,
     _ => 'lesson-${topicId.padLeft(3, '0')}',
   };
 }
+
+bool isStandaloneTutoringVideo(String? id) => _additionalTutoringLessons.values
+    .expand((items) => items)
+    .any((lesson) => lesson.standaloneVideo && lesson.id == id);
 
 const tutoringThemes = [
   TutoringTheme('campus', '校园与学习', '练习聊学校里的事', 0xFFE5EBFB, [

@@ -196,6 +196,7 @@ void main() {
       'unitId': 'unit_03',
       'topicId': 'teachers office dialogue',
       'difficulty': 3,
+      'coverAsset': 'assets/images/tutoring/lesson-teachers-office.webp',
     });
     await tester.pageBack();
     await tester.pumpAndSettle();

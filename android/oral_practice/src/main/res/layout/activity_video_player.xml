@@ -35,6 +35,14 @@
             app:resize_mode="fit"
             app:show_buffering="never" />
 
+        <ImageView
+            android:id="@+id/video_cover"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitCenter"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
         <ProgressBar
             android:id="@+id/loading"
             style="?android:attr/progressBarStyleLarge"

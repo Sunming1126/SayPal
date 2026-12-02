@@ -142,7 +142,9 @@ GoRouter buildAppRouter(Ref ref) {
         routes: [
           GoRoute(
             path: ':lessonId',
-            builder: (context, state) => hasNativeOralPractice
+            builder: (context, state) =>
+                hasNativeOralPractice &&
+                    !isStandaloneTutoringVideo(state.pathParameters['lessonId'])
                 ? const OralPracticeEntryPage()
                 : VideoRoleplayLessonPage(
                     key: state.pageKey,
