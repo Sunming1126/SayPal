@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:saypal/app/main_shell.dart';
 import 'package:saypal/app/saypal_app.dart';
 import 'package:saypal/app/voice_chat_providers.dart';
@@ -9,6 +11,7 @@ import 'package:saypal/core/theme/page_background.dart';
 import 'package:saypal/features/chat/pages/chat_page.dart';
 import 'package:saypal/features/chat/pages/voice_chat_page.dart';
 import 'package:saypal/features/profile/pages/profile_page.dart';
+import 'package:saypal/features/realtime/voice/rtc_voice_transport.dart';
 import 'package:saypal/features/scenario/data/practice_catalog_repository.dart';
 import 'package:saypal/features/home/home_page.dart';
 import 'package:saypal/features/home/recent_practice_page.dart';
@@ -58,6 +61,7 @@ void main() {
     MainShell.disableGlass = true;
 
     final chatPage = websocketChatEnabled ? VoiceChatPage : ChatPage;
+    var pronunciationRequests = 0;
     final catalog = (await tester.runAsync(
       PracticeCatalogRepository().catalog,
     ))!;
@@ -65,6 +69,26 @@ void main() {
       ProviderScope(
         overrides: [
           ...voiceFeatureOverrides,
+          rtcVoiceSessionApiProvider.overrideWith((ref) {
+            final api = RtcVoiceSessionApi(
+              'https://example.test/voice',
+              client: MockClient((request) async {
+                if (request.url.path.endsWith('/translate')) {
+                  return http.Response(
+                    '{"target":"en","translation":"I miss you."}',
+                    200,
+                  );
+                }
+                if (request.url.path.endsWith('/speak')) {
+                  pronunciationRequests++;
+                  return http.Response('{"detail":"speech_failed"}', 502);
+                }
+                return http.Response('{}', 400);
+              }),
+            );
+            ref.onDispose(api.close);
+            return api;
+          }),
           roleplayCollectionProvider.overrideWith((ref) => catalog),
         ],
         child: const SayPalApp(),
@@ -207,6 +231,35 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
     expect(find.byType(chatPage), findsOneWidget);
+    if (websocketChatEnabled) {
+      await tester.tap(find.text('选择话题'));
+      await tester.pumpAndSettle();
+      expect(find.text('最爱的美食'), findsOneWidget);
+      await tester.tap(find.text('旅行'));
+      await tester.pumpAndSettle();
+      expect(find.text('理想假期'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ActionChip, '翻译'));
+      await tester.pumpAndSettle();
+      expect(find.text('跟读翻译'), findsOneWidget);
+      expect(find.byTooltip('播放英文发音'), findsNothing);
+      await tester.enterText(find.byType(TextField), '我想你了');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, '翻译'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SelectableText>(find.byType(SelectableText)).data,
+        'I miss you.',
+      );
+      expect(pronunciationRequests, 0);
+      await tester.tap(find.byTooltip('播放英文发音'));
+      await tester.pumpAndSettle();
+      expect(pronunciationRequests, 1);
+      expect(find.text('暂时无法播放发音，可以稍后重试。'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+    }
     await tester.pageBack();
     await tester.pumpAndSettle();
 

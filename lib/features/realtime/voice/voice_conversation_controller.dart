@@ -852,16 +852,18 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
     }
   }
 
-  Future<void> sendText(String text) async {
+  Future<void> sendText(String text, {bool asTopic = false}) async {
     final String value = text.trim();
     if (value.isEmpty || !state.canStartTurn) return;
     _cancelIdleRelease();
     _serverDone = false;
     _hasAudio = false;
-    _practiceClock.start();
-    _spokenTurns++;
     final String turnId = 'typed-${DateTime.now().microsecondsSinceEpoch}';
-    _append(VoiceMessage(id: turnId, text: value, child: true));
+    if (!asTopic) {
+      _practiceClock.start();
+      _spokenTurns++;
+      _append(VoiceMessage(id: turnId, text: value, child: true));
+    }
     state = state.copy(
       phase: VoicePhase.waiting,
       error: '',
@@ -883,7 +885,10 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
         throw const VoiceFailure('小蓝暂时没准备好，请稍后再试一次。');
       }
       _watchdog(90);
-      await transport.send(<String, dynamic>{'type': 'text', 'text': value});
+      await transport.send(<String, dynamic>{
+        'type': asTopic ? 'topic' : 'text',
+        'text': value,
+      });
     } catch (error) {
       if (!mounted || state.pendingTurnId != turnId) return;
       _deadline?.cancel();

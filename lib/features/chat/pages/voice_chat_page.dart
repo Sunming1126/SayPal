@@ -15,6 +15,8 @@ import '../models/chat_session.dart';
 import '../providers/chat_session_providers.dart';
 import '../voice/voice_chat_controller.dart';
 import '../voice/voice_chat_providers.dart';
+import '../widgets/free_chat_topic_picker.dart';
+import '../widgets/free_chat_translation_sheet.dart';
 
 class VoiceChatPage extends ConsumerStatefulWidget {
   const VoiceChatPage({super.key});
@@ -36,6 +38,7 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
   final Set<String> _translatedMessageIds = <String>{};
   late String _currentSessionId;
   late DateTime _sessionCreatedAt;
+  String? _lastTopicQuestion;
 
   @override
   void initState() {
@@ -162,6 +165,33 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
           ),
           if (recording && state.partial.isNotEmpty)
             VoiceLiveTranscript(text: state.partial),
+          if (!keyboardOpen)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(spacing: 8, children: [
+                ActionChip(
+                  avatar: const Icon(Icons.forum_outlined, size: 16),
+                  label: const Text('选择话题'),
+                  onPressed: !state.canStartTurn ? null : () async {
+                    final topic = await pickFreeChatTopic(context);
+                    if (mounted && topic != null) _askTopic(controller, topic);
+                  },
+                ),
+                ActionChip(
+                  avatar: const Icon(Icons.shuffle_rounded, size: 16),
+                  label: const Text('随机话题'),
+                  onPressed: !state.canStartTurn ? null : () => _askTopic(
+                    controller, randomFreeChatTopic(excludingQuestion: _lastTopicQuestion),
+                  ),
+                ),
+                ActionChip(
+                  avatar: const Icon(Icons.translate_rounded, size: 16),
+                  label: const Text('翻译'),
+                  onPressed: recording ? null : () => showFreeChatTranslation(context),
+                ),
+              ]),
+            ),
           _ChatComposer(
             ready: canStart,
             recording: recording,
@@ -184,6 +214,16 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
     final DateTime now = DateTime.now();
     _sessionCreatedAt = now;
     _currentSessionId = 'chat-${now.microsecondsSinceEpoch}';
+  }
+
+  void _askTopic(VoiceChatController controller, FreeChatTopic topic) {
+    if (!ref.read(voiceChatProvider).canStartTurn) return;
+    _lastTopicQuestion = topic.question;
+    unawaited(controller.sendText(
+      'Start a new English conversation topic. Ask the learner this exact opening '
+      'question, without an introduction or any extra text: ${topic.question}',
+      asTopic: true,
+    ));
   }
 
   Future<void> _showSessionPanel() => showGeneralDialog<void>(

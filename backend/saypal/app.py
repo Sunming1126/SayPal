@@ -129,6 +129,18 @@ def create_app(provider=None):
         except Exception:
             raise HTTPException(status_code=502, detail='translation_failed') from None
 
+    @api.post('/speak')
+    async def speak(request: Request):
+        require_native_client(request)
+        body = await request.json()
+        text = body.get('text') if isinstance(body, dict) else None
+        if not isinstance(text, str) or not 0 < len(text.strip()) <= 500:
+            raise HTTPException(status_code=400, detail='invalid_text')
+        try:
+            return {'audio': await upstream.speak(text.strip())}
+        except Exception:
+            raise HTTPException(status_code=502, detail='speech_failed') from None
+
     @api.post('/scene-draft')
     async def scene_draft(request: Request):
         if request.headers.get('origin') or (os.getenv('SAYPAL_CHAT_TOKEN') and not hmac.compare_digest(
@@ -249,7 +261,7 @@ async def run_session(ws, upstream):
             buffer = ''
         return ready, buffer
 
-    async def respond_stream(text, turn_id):
+    async def respond_stream(text, turn_id, *, show_transcript=True):
         response_id = str(uuid4())
         sentence_ids, sentences = [], []
         tts_queue = asyncio.Queue()
@@ -291,7 +303,8 @@ async def run_session(ws, upstream):
             await tts_queue.put((segment_id, sentence))
 
         try:
-            await ws.send_json({'type': 'transcript', 'id': turn_id, 'text': text})
+            if show_transcript:
+                await ws.send_json({'type': 'transcript', 'id': turn_id, 'text': text})
             pending = history + [{'role': 'user', 'content': text}]
             buffer = ''
             context_prompt = prompt_for(context) if context else ''
@@ -331,15 +344,16 @@ async def run_session(ws, upstream):
             await tts_queue.put(None)
             await asyncio.gather(tts_worker, return_exceptions=True)
 
-    async def respond(text, turn_id):
+    async def respond(text, turn_id, *, show_transcript=True):
         try:
             if not text.strip():
                 await ws.send_json({'type': 'error', 'message': '没有听清，请再说一次。'})
                 return
             if hasattr(upstream, 'stream_reply'):
-                await respond_stream(text, turn_id)
+                await respond_stream(text, turn_id, show_transcript=show_transcript)
                 return
-            await ws.send_json({'type': 'transcript', 'id': turn_id, 'text': text})
+            if show_transcript:
+                await ws.send_json({'type': 'transcript', 'id': turn_id, 'text': text})
             pending = history + [{'role': 'user', 'content': text}]
             result = await upstream.reply(pending)
             reply_id = str(uuid4())
@@ -454,14 +468,15 @@ async def run_session(ws, upstream):
                         worker = asyncio.create_task(finish(recognition, turn))
                     elif not busy:
                         await ws.send_json({'type': 'error', 'message': '还没有开始录音哦。'})
-                elif kind == 'text':
+                elif kind in ('text', 'topic'):
                     if queue is not None or busy:
                         await ws.send_json({'type': 'error', 'message': '请等小蓝说完。'})
                     else:
                         text = command.get('text')
                         if not isinstance(text, str) or not 0 < len(text.strip()) <= 1000:
                             raise ValueError('invalid_text')
-                        worker = asyncio.create_task(respond(text.strip(), str(uuid4())))
+                        worker = asyncio.create_task(respond(
+                            text.strip(), str(uuid4()), show_transcript=kind == 'text'))
                 elif kind == 'translate':
                     message_id = command.get('id')
                     text = command.get('text')

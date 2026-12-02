@@ -32,6 +32,21 @@ class StubProvider:
 
 
 class TranslationTest(unittest.TestCase):
+    def test_pronunciation_endpoint_returns_audio_and_rejects_empty_text(self):
+        with TestClient(create_app(StubProvider())) as client:
+            self.assertEqual(client.post('/speak', json={'text': ' Hello '}).json(),
+                             {'audio': 'YXVkaW8='})
+            self.assertEqual(client.post('/speak', json={'text': ' '}).status_code, 400)
+
+    def test_topic_instructions_are_not_shown_as_learner_transcripts(self):
+        provider = StubProvider()
+        provider.release_metadata.set()
+        with TestClient(create_app(provider)) as client:
+            with client.websocket_connect('/chat/voice') as socket:
+                self.assertEqual(socket.receive_json()['type'], 'ready')
+                socket.send_json({'type': 'topic', 'text': 'Ask about food.'})
+                self.assertEqual(socket.receive_json()['type'], 'reply_segment')
+
     def test_http_translation_supports_both_targets_and_legacy_clients(self):
         with TestClient(create_app(StubProvider())) as client:
             for text, target, expected in [('你好', 'en', 'Nice to meet you!'),

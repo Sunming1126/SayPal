@@ -799,8 +799,8 @@ class RtcVoiceTransport implements VoiceTransport {
   Future<void> send(Map<String, dynamic> command) async {
     final type = command['type'];
     if (type == 'configure') return; // Already sent with RTC bootstrap.
-    if (type == 'text') {
-      await _sendRtcText(command['text'] as String? ?? '');
+    if (type == 'text' || type == 'topic') {
+      await _sendRtcText(command['text'] as String? ?? '', showTranscript: type == 'text');
       return;
     }
     if (type == 'translate') {
@@ -813,14 +813,14 @@ class RtcVoiceTransport implements VoiceTransport {
     throw const VoiceFailure('当前操作暂不可用。');
   }
 
-  Future<void> _sendRtcText(String raw) async {
+  Future<void> _sendRtcText(String raw, {required bool showTranscript}) async {
     final text = raw.trim();
     final credentials = _credentials;
     if (!_rtcActive || text.isEmpty || credentials == null) {
       throw const VoiceFailure('文字消息暂时无法发送，请稍后再试。');
     }
     final id = 'rtc-typed-${DateTime.now().microsecondsSinceEpoch}';
-    _events.add({'type': 'transcript', 'id': id, 'text': text});
+    if (showTranscript) _events.add({'type': 'transcript', 'id': id, 'text': text});
     _awaitingReply = true;
     try {
       await _bridge.sendControl(

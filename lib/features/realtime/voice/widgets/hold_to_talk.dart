@@ -7,6 +7,7 @@ class HoldToTalk extends StatefulWidget {
     required this.onRelease,
     required this.onCancel,
     required this.child,
+    this.cancelBySlidingUp = false,
     super.key,
   });
 
@@ -15,6 +16,7 @@ class HoldToTalk extends StatefulWidget {
   final VoidCallback onRelease;
   final VoidCallback onCancel;
   final Widget child;
+  final bool cancelBySlidingUp;
 
   @override
   State<HoldToTalk> createState() => _HoldToTalkState();
@@ -45,6 +47,13 @@ class _HoldToTalkState extends State<HoldToTalk> {
                 }
               : null,
           onLongPressEnd: (_) => _finish(widget.onRelease),
+          onLongPressMoveUpdate: widget.cancelBySlidingUp
+              ? (details) {
+                  if (details.offsetFromOrigin.dy <= -52) {
+                    _finish(widget.onCancel);
+                  }
+                }
+              : null,
           child: widget.child,
         ),
       ),
