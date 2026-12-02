@@ -7,6 +7,27 @@ from saypal.rtc_gateway import RtcGateway
 
 
 class RtcGatewayTest(unittest.IsolatedAsyncioTestCase):
+    async def test_stream_mode_matches_the_asr_resource(self):
+        env = dict.fromkeys((
+            'VOLC_RTC_APP_ID', 'VOLC_RTC_APP_KEY', 'VOLC_ACCESS_KEY',
+            'VOLC_SECRET_KEY', 'OPENSPEECH_APP_ID', 'OPENSPEECH_ACCESS_TOKEN',
+            'ARK_MODEL_ID',
+        ), 'test')
+        for override, expected, stream_mode in [
+            ('', 'volc.seedasr.sauc.duration', 2),
+            ('volc.bigasr.sauc.duration', 'volc.bigasr.sauc.duration', None),
+        ]:
+            gateway = RtcGateway()
+
+            async def call(action, body):
+                params = body['Config']['ASRConfig']['ProviderParams']
+                self.assertEqual(params['ApiResourceId'], expected)
+                self.assertEqual(params.get('StreamMode'), stream_mode)
+
+            with patch.dict(os.environ, dict(env, RTC_ASR_RESOURCE_ID=override)), patch.object(gateway, '_call', call):
+                session_id = gateway.bootstrap(None)['sessionId']
+                await gateway.start(session_id)
+
     async def test_stop_during_start_stops_the_same_cloud_task(self):
         gateway = RtcGateway()
         starting = asyncio.Event()

@@ -248,6 +248,7 @@ class RtcGateway:
         tts_access_token = os.getenv("RTC_TTS_ACCESS_TOKEN", speech_key).strip()
         tts_resource = (os.getenv("RTC_TTS_RESOURCE_ID") or "seed-tts-2.0").strip()
         tts_speaker = (os.getenv("RTC_TTS_SPEAKER") or "zh_female_vv_uranus_bigtts").strip()
+        asr_resource = (os.getenv("RTC_ASR_RESOURCE_ID") or "volc.seedasr.sauc.duration").strip()
         body = {
             "AppId": os.environ["VOLC_RTC_APP_ID"].strip(),
             "RoomId": session.room_id,
@@ -268,9 +269,8 @@ class RtcGateway:
                         "Mode": "bigmodel",
                         "AppId": speech_app_id,
                         "AccessToken": speech_key,
-                        "ApiResourceId": os.getenv(
-                            "RTC_ASR_RESOURCE_ID", "volc.bigasr.sauc.duration"
-                        ).strip(),
+                        "ApiResourceId": asr_resource,
+                        **({"StreamMode": 2} if asr_resource.startswith("volc.seedasr.") else {}),
                     },
                     "VADConfig": {
                         "AIVAD": False,
