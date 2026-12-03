@@ -3,7 +3,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from saypal.rtc_gateway import RtcGateway
+from saypal.rtc_gateway import RtcGateway, RtcSession
 
 
 class RtcGatewayTest(unittest.IsolatedAsyncioTestCase):
@@ -38,6 +38,36 @@ class RtcGatewayTest(unittest.IsolatedAsyncioTestCase):
                                      'RTC_SPEECH_AUTH_MODE': 'public'}, clear=True):
             self.assertIn('ARK_API_KEY', RtcGateway.missing())
             self.assertNotIn('OPENSPEECH_APP_ID', RtcGateway.missing())
+
+    async def test_tutoring_answers_after_silence_and_uses_the_same_task_to_stop(self):
+        env = {
+            'VOLC_RTC_APP_ID': 'test-app',
+            'VOLC_RTC_API_VERSION': '2025-06-01',
+            'RTC_SPEECH_AUTH_MODE': 'public',
+            'ARK_MODEL_ID': 'test-model',
+            'ARK_API_KEY': 'test-ark-key',
+        }
+        gateway = RtcGateway()
+        requests = []
+
+        async def call(action, body):
+            requests.append((action, body))
+
+        session = RtcSession(
+            'session', 'tutor_room', 'learner', 'teacher', None, 0,
+            attempted_task_id='ChatTask01_123',
+        )
+        with patch.dict(os.environ, env, clear=True), patch.object(gateway, '_call', call):
+            task = await gateway.start_tutoring(session, 'School lesson', 'Is your school big?')
+            await gateway.stop_task(session.room_id, task)
+        start = requests[0][1]
+        self.assertEqual(start['AgentConfig']['WelcomeMessage'], 'Is your school big?')
+        self.assertEqual(start['Config']['LLMConfig']['SystemMessages'], ['School lesson'])
+        self.assertEqual(start['Config']['ASRConfig']['TurnDetectionMode'], 0)
+        self.assertNotIn('ExpireTime', start['Config']['ASRConfig']['VADConfig'])
+        self.assertEqual(requests[-1], ('StopVoiceChat', {
+            'AppId': 'test-app', 'RoomId': 'tutor_room', 'TaskId': 'ChatTask01_123',
+        }))
 
     async def test_stream_mode_matches_the_asr_resource(self):
         env = dict.fromkeys((
