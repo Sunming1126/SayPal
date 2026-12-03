@@ -190,6 +190,9 @@ class VolcRtcAudioBridge implements RtcAudioBridge {
     engineHandler.onError = (ErrorCode code) {
       if (!_closed && kDebugMode) debugPrint('SayPal RTC SDK error: $code');
     };
+    engineHandler.onFirstRemoteAudioFrame = (_, __) {
+      if (!_closed && kDebugMode) debugPrint('SayPal RTC first remote audio frame');
+    };
     engineHandler.onConnectionStateChanged = (state, _) {
       if (_closed) return;
       final type = switch (state) {
@@ -220,6 +223,7 @@ class VolcRtcAudioBridge implements RtcAudioBridge {
       _events.add({'type': 'rtc_failed'});
     };
     roomHandler.onRoomStateChanged = (_, __, state, ___) {
+      if (kDebugMode) debugPrint('SayPal RTC room state: $state');
       final pending = _joinCompleter;
       if (pending != null && !pending.isCompleted) {
         if (state == 0) {
@@ -233,6 +237,13 @@ class VolcRtcAudioBridge implements RtcAudioBridge {
     };
     roomHandler.onRoomBinaryMessageReceived = (_, sender, message) {
       if (_closed) return;
+      if (kDebugMode && message.length >= 8 &&
+          ascii.decode(message.sublist(0, 4), allowInvalid: true) == 'conv') {
+        try {
+          final value = jsonDecode(utf8.decode(message.sublist(8)));
+          debugPrint('SayPal RTC agent stage: ${value['Stage']?['Code']}');
+        } catch (_) {}
+      }
       if (sender == credentials.botUserId) {
         final round = decodeRtcAnswerFinish(message);
         if (round != null) {
@@ -253,6 +264,7 @@ class VolcRtcAudioBridge implements RtcAudioBridge {
       }
     };
     roomHandler.onUserPublishStreamAudio = (streamId, _, isPublish) {
+      if (kDebugMode) debugPrint('SayPal RTC remote audio published: $isPublish');
       if (isPublish) {
         _remoteStreams.add(streamId);
         unawaited(_engine?.setRemoteAudioPlaybackVolume(

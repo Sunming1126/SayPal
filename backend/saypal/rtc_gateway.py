@@ -159,18 +159,30 @@ class RtcGateway:
             self._client = None
 
     @staticmethod
+    def _uses_public_speech() -> bool:
+        return (
+            os.getenv("VOLC_RTC_API_VERSION", "2024-12-01").strip() == "2025-06-01"
+            and os.getenv("RTC_SPEECH_AUTH_MODE", "credentials").strip() == "public"
+        )
+
+    @staticmethod
     def missing() -> list[str]:
         required = (
             "VOLC_RTC_APP_ID",
             "VOLC_RTC_APP_KEY",
             "VOLC_ACCESS_KEY",
             "VOLC_SECRET_KEY",
-            "OPENSPEECH_APP_ID",
             "ARK_MODEL_ID",
         )
         missing = [key for key in required if not os.getenv(key)]
-        if not (os.getenv("OPENSPEECH_API_KEY") or os.getenv("OPENSPEECH_ACCESS_TOKEN")):
-            missing.append("OPENSPEECH_API_KEY")
+        if os.getenv("VOLC_RTC_API_VERSION", "2024-12-01").strip() == "2025-06-01":
+            if not os.getenv("ARK_API_KEY", "").strip():
+                missing.append("ARK_API_KEY")
+        if not RtcGateway._uses_public_speech():
+            if not os.getenv("OPENSPEECH_APP_ID"):
+                missing.append("OPENSPEECH_APP_ID")
+            if not (os.getenv("OPENSPEECH_API_KEY") or os.getenv("OPENSPEECH_ACCESS_TOKEN")):
+                missing.append("OPENSPEECH_API_KEY")
         return missing
 
     def bootstrap(self, context: dict[str, Any] | None) -> dict[str, Any]:
@@ -242,7 +254,7 @@ class RtcGateway:
             or ""
         ).strip()
         speech_app_id = os.getenv(
-            "RTC_ASR_APP_ID", os.environ["OPENSPEECH_APP_ID"]
+            "RTC_ASR_APP_ID", os.getenv("OPENSPEECH_APP_ID", "")
         ).strip()
         tts_app_id = os.getenv("RTC_TTS_APP_ID", speech_app_id).strip()
         tts_access_token = os.getenv("RTC_TTS_ACCESS_TOKEN", speech_key).strip()
@@ -305,6 +317,17 @@ class RtcGateway:
                 "InterruptMode": 0,
             },
         }
+        if os.getenv("VOLC_RTC_API_VERSION", "2024-12-01").strip() == "2025-06-01":
+            llm = body["Config"]["LLMConfig"]
+            llm["ModelName"] = llm.pop("EndPointId")
+            llm["APIKey"] = os.environ["ARK_API_KEY"].strip()
+        if self._uses_public_speech():
+            asr = body["Config"]["ASRConfig"]["ProviderParams"]
+            asr.pop("AppId", None)
+            asr.pop("AccessToken", None)
+            tts = body["Config"]["TTSConfig"]["ProviderParams"]["Credential"]
+            tts.pop("AppId", None)
+            tts.pop("Token", None)
         await self._call("StartVoiceChat", body)
         return task_id
 
@@ -326,8 +349,7 @@ class RtcGateway:
                 )
 
     async def _call(self, action: str, body: dict[str, Any]) -> dict[str, Any]:
-        # The reference chain calls StartVoiceChat/StopVoiceChat against the
-        # 2024-12-01 conversational-AI API surface.
+        # The API version must match the configured RTC application type.
         version = os.getenv("VOLC_RTC_API_VERSION", "2024-12-01").strip()
         payload = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode(
             "utf-8"

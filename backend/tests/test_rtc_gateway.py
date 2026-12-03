@@ -7,6 +7,38 @@ from saypal.rtc_gateway import RtcGateway
 
 
 class RtcGatewayTest(unittest.IsolatedAsyncioTestCase):
+    async def test_new_api_uses_ark_key_and_public_speech_without_legacy_credentials(self):
+        env = dict.fromkeys((
+            'VOLC_RTC_APP_ID', 'VOLC_RTC_APP_KEY', 'VOLC_ACCESS_KEY',
+            'VOLC_SECRET_KEY', 'ARK_MODEL_ID', 'ARK_API_KEY',
+        ), 'test')
+        env.update(VOLC_RTC_API_VERSION='2025-06-01', RTC_SPEECH_AUTH_MODE='public')
+        gateway = RtcGateway()
+        requests = []
+
+        async def call(action, body):
+            requests.append((action, body))
+
+        with patch.dict(os.environ, env, clear=True), patch.object(gateway, '_call', call):
+            self.assertEqual(gateway.missing(), [])
+            session_id = gateway.bootstrap(None)['sessionId']
+            await gateway.start(session_id)
+            await gateway.stop(session_id)
+        config = requests[0][1]['Config']
+        self.assertEqual(config['LLMConfig']['ModelName'], 'test')
+        self.assertEqual(config['LLMConfig']['APIKey'], 'test')
+        self.assertNotIn('EndPointId', config['LLMConfig'])
+        self.assertNotIn('AppId', config['ASRConfig']['ProviderParams'])
+        self.assertNotIn('AccessToken', config['ASRConfig']['ProviderParams'])
+        self.assertEqual(config['TTSConfig']['ProviderParams']['Credential'], {'ResourceId': 'seed-tts-2.0'})
+        self.assertEqual(requests[-1][0], 'StopVoiceChat')
+
+    def test_new_api_requires_ark_key(self):
+        with patch.dict(os.environ, {'VOLC_RTC_API_VERSION': '2025-06-01',
+                                     'RTC_SPEECH_AUTH_MODE': 'public'}, clear=True):
+            self.assertIn('ARK_API_KEY', RtcGateway.missing())
+            self.assertNotIn('OPENSPEECH_APP_ID', RtcGateway.missing())
+
     async def test_stream_mode_matches_the_asr_resource(self):
         env = dict.fromkeys((
             'VOLC_RTC_APP_ID', 'VOLC_RTC_APP_KEY', 'VOLC_ACCESS_KEY',
