@@ -2107,12 +2107,8 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
             payload.put("mode", useLessonCourse ? "lesson_course" : "situation");
-            if (tutoringCall) {
-                payload.put("voice_pipeline", "s2s");
-                payload.put("force_three_stage", false);
-            } else {
-                payload.put("voice_pipeline", "three_stage");
-            }
+            payload.put("voice_pipeline", "three_stage");
+            if (tutoringCall) payload.put("force_three_stage", true);
             if (selectedChapterId != null && !selectedChapterId.trim().isEmpty()) {
                 payload.put("chapter_id", selectedChapterId);
             }
@@ -2147,6 +2143,7 @@ public class MainActivity extends AppCompatActivity {
                     runOnUiThread(() -> {
                         if (attempt != callAttempt || isFinishing() || isDestroyed()) return;
                         aiStartPending = false;
+                        if (tutoringCall) autoSummonAfterJoin = false;
                         Toast.makeText(MainActivity.this, "召唤失败：网络异常", Toast.LENGTH_SHORT).show();
                         updateCallToggleUi();
                     });
@@ -2228,7 +2225,8 @@ public class MainActivity extends AppCompatActivity {
                             updateCallToggleUi();
                         } else {
                             hasSummonedAi = false;
-                            Toast.makeText(MainActivity.this, "召唤失败，请查看日志", Toast.LENGTH_SHORT).show();
+                            if (tutoringCall) autoSummonAfterJoin = false;
+                            Toast.makeText(MainActivity.this, "暂时无法连接 AI 老师，请重试", Toast.LENGTH_SHORT).show();
                             updateCallToggleUi();
                         }
                     });
@@ -2237,6 +2235,10 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception e) {
             aiStartPending = false;
             Log.e(TAG, "summon payload build failed: " + e.getMessage());
+            if (tutoringCall) {
+                autoSummonAfterJoin = false;
+                updateCallToggleUi();
+            }
         }
     }
 
@@ -3371,7 +3373,8 @@ public class MainActivity extends AppCompatActivity {
     private void updateTutoringControls() {
         if (tutoringStatus == null) return;
         boolean connecting = selectedCoursePending || guestBootstrapPending
-                || (isJoiningOrJoined && !hasSummonedAi);
+                || (isJoiningOrJoined && !isInRoom)
+                || (isInRoom && autoSummonAfterJoin && !hasSummonedAi);
         boolean connected = isInRoom && hasSummonedAi;
         String status;
         if (connecting) status = "正在连接老师";
@@ -5311,6 +5314,7 @@ public class MainActivity extends AppCompatActivity {
 
         if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             Toast.makeText(this, "请先授权麦克风权限", Toast.LENGTH_SHORT).show();
+            if (tutoringCall) selectedCoursePending = true;
             requestPermission();
             return;
         }
@@ -5472,8 +5476,8 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
         } catch (Exception e) {
-            backendSessionPending = false;
             Log.e(TAG, "sessions/start build failed: " + e.getMessage());
+            completeBackendSession(attempt, null, onReady);
         }
     }
 
@@ -5482,8 +5486,10 @@ public class MainActivity extends AppCompatActivity {
         backendSessionPending = false;
         String sessionId = data == null ? "" : data.optString("session_id").trim();
         if (sessionId.isEmpty()) {
-            if (tutoringCall && isInRoom) {
+            if (tutoringCall) {
+                autoSummonAfterJoin = false;
                 Toast.makeText(this, "暂时无法创建陪练会话，请重试", Toast.LENGTH_SHORT).show();
+                updateCallToggleUi();
             }
             return;
         }
