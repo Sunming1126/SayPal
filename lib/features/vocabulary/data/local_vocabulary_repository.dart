@@ -11,17 +11,22 @@ final class LocalVocabularyRepository implements VocabularyRepository {
   static const String _storageKey = 'saypal.vocabulary.words';
 
   final LocalStore _store;
+  Future<void> _pendingWrite = Future<void>.value();
 
   @override
   Future<List<VocabWord>> loadWords() async {
+    await _pendingWrite;
+    return _readWords();
+  }
+
+  Future<List<VocabWord>> _readWords() async {
     final List<dynamic>? raw = await _store.getJsonList(_storageKey);
     if (raw == null) {
       return const <VocabWord>[];
     }
     final List<VocabWord> words = raw
         .map(
-          (dynamic item) =>
-              VocabWord.fromJson((item as Map<String, dynamic>)),
+          (dynamic item) => VocabWord.fromJson((item as Map<String, dynamic>)),
         )
         .toList();
     words.sort((VocabWord a, VocabWord b) => b.addedAt.compareTo(a.addedAt));
@@ -29,27 +34,26 @@ final class LocalVocabularyRepository implements VocabularyRepository {
   }
 
   @override
-  Future<bool> saveWord(VocabWord word) async {
-    final List<VocabWord> words = await loadWords();
+  Future<bool> saveWord(VocabWord word) => _queueWrite(() async {
+    final List<VocabWord> words = await _readWords();
     final bool existed = words.any(
       (VocabWord w) => w.word.toLowerCase() == word.word.toLowerCase(),
     );
     final List<VocabWord> next = existed
         ? words
-            .map(
-              (VocabWord w) => w.word.toLowerCase() == word.word.toLowerCase()
-                  ? word
-                  : w,
-            )
-            .toList()
+              .map(
+                (VocabWord w) =>
+                    w.word.toLowerCase() == word.word.toLowerCase() ? word : w,
+              )
+              .toList()
         : [...words, word];
     await _writeAll(next);
     return !existed;
-  }
+  });
 
   @override
-  Future<void> removeWord(String word) async {
-    final List<VocabWord> words = await loadWords();
+  Future<void> removeWord(String word) => _queueWrite(() async {
+    final List<VocabWord> words = await _readWords();
     await _writeAll(
       words
           .where(
@@ -57,6 +61,15 @@ final class LocalVocabularyRepository implements VocabularyRepository {
           )
           .toList(),
     );
+  });
+
+  Future<T> _queueWrite<T>(Future<T> Function() operation) {
+    final write = _pendingWrite.then((_) => operation());
+    _pendingWrite = write.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return write;
   }
 
   @override

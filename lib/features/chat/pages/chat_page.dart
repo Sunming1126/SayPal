@@ -10,8 +10,6 @@ import '../../realtime/domain/realtime_tutor_repository.dart';
 import '../../realtime/session_controller.dart';
 import '../../realtime/widgets/session_stage.dart';
 import '../../statistics/providers/statistics_providers.dart';
-import '../../vocabulary/providers/vocabulary_providers.dart';
-import '../../vocabulary/widgets/word_lookup_sheet.dart';
 import '../data/seed_personas.dart';
 import '../models/chat_persona.dart';
 import '../providers/chat_providers.dart';
@@ -106,23 +104,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               child: SessionStage(
                 state: state,
                 showTranslations: _showTranslations,
-                onWordTap: (String word) async {
-                  final bool saved =
-                      await ref.read(vocabularyRepositoryProvider).isSaved(word);
-                  if (!context.mounted) {
-                    return;
-                  }
-                  await showWordLookupSheet(
-                    context,
-                    rawWord: word,
-                    sheetRef: ref,
-                    alreadySaved: saved,
-                    source: '聊一聊',
-                    wordLookup: (String w) => ref
-                        .read(wordLookupServiceProvider)
-                        .lookup(w),
-                  );
-                },
+                wordLookupSource: '自由对话',
                 onSubmitReply: (String text) =>
                     ref
                         .read(realtimeSessionControllerProvider(request).notifier)

@@ -8,6 +8,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../../../scenario/data/roleplay_suggestion_repository.dart';
 import '../../../scenario/providers/practice_providers.dart';
 import '../../../scenario/providers/recent_practice_provider.dart';
+import '../../../vocabulary/widgets/word_lookup_text.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/adventure_widgets.dart';
@@ -744,8 +745,9 @@ class _RoleplayMessageBubble extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               if (message.isProvisional) const VoiceTranscribingLabel(),
-              Text(
+              WordLookupText(
                 message.text,
+                source: '情景扮演',
                 style: const TextStyle(
                   fontSize: 19,
                   height: 1.35,

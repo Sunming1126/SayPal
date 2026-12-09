@@ -10,7 +10,7 @@ import '../../../core/widgets/adventure_widgets.dart'
     show ChildFriendlyErrorCard;
 import '../../realtime/voice/widgets/hold_to_talk.dart';
 import '../../realtime/voice/widgets/voice_feedback_widgets.dart';
-import '../../vocabulary/models/vocab_models.dart';
+import '../../vocabulary/widgets/word_lookup_text.dart';
 import '../models/chat_session.dart';
 import '../providers/chat_session_providers.dart';
 import '../voice/voice_chat_controller.dart';
@@ -127,10 +127,8 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
                   _AnimatedMessageBubble(
                     key: ValueKey<String>('animated-${message.displayId}'),
                     message: message,
-                    ready: ready,
                     canReplay: ready && !state.isMuted,
                     translated: _translatedMessageIds.contains(message.id),
-                    onWordTap: _lookup,
                     onReplay: () => controller.replay(message),
                     onTranslation: () => setState(() {
                       controller.requestTranslation(message);
@@ -343,76 +341,13 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
     unawaited(controller.sendText(_input.text));
     _input.clear();
   }
-
-  Future<void> _lookup(String raw) async {
-    final String word = raw.replaceAll(RegExp("[^a-zA-Z'-]"), '').toLowerCase();
-    if (word.isEmpty) return;
-    final result = ref.read(voiceWordLookupProvider).lookup(word);
-    final repository = ref.read(voiceVocabularyProvider);
-    bool saved = await repository.isSaved(word);
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (BuildContext context) => StatefulBuilder(
-        builder: (BuildContext context, StateSetter update) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(word, style: Theme.of(context).textTheme.headlineSmall),
-                const SizedBox(height: 12),
-                Text(
-                  result?.meaningZh ?? '本地词典暂未收录，可以在对话中询问这个词的意思。',
-                ),
-                if (result != null)
-                  FilledButton(
-                    onPressed: saved
-                        ? null
-                        : () async {
-                            try {
-                              await repository.saveWord(VocabWord(
-                                word: word,
-                                meaningZh: result.meaningZh,
-                                phonetic: result.phonetic,
-                                exampleEn: result.exampleEn,
-                                exampleZh: result.exampleZh,
-                                addedAt: DateTime.now(),
-                                source: '聊一聊',
-                              ));
-                              if (context.mounted) {
-                                update(() => saved = true);
-                              }
-                            } catch (_) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('保存失败，请重试。'),
-                                  ),
-                                );
-                              }
-                            }
-                          },
-                    child: Text(saved ? '已加入生词本' : '加入生词本'),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _AnimatedMessageBubble extends StatefulWidget {
   const _AnimatedMessageBubble({
     required this.message,
-    required this.ready,
     required this.canReplay,
     required this.translated,
-    required this.onWordTap,
     required this.onReplay,
     required this.onTranslation,
     super.key,
@@ -420,13 +355,9 @@ class _AnimatedMessageBubble extends StatefulWidget {
 
   final VoiceMessage message;
 
-  /// Session ready: gates word-tap lookups.
-  final bool ready;
-
   /// Replay needs the session ready AND sound not muted.
   final bool canReplay;
   final bool translated;
-  final ValueChanged<String> onWordTap;
   final VoidCallback onReplay;
   final VoidCallback onTranslation;
 
@@ -498,32 +429,15 @@ class _AnimatedMessageBubbleState extends State<_AnimatedMessageBubble>
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   if (message.isProvisional) const VoiceTranscribingLabel(),
-                  Wrap(
-                    children: <Widget>[
-                      for (final String word
-                          in message.text.split(RegExp(r'\s+')))
-                        InkWell(
-                          onTap: widget.ready && !message.child
-                              ? () => widget.onWordTap(word)
-                              : null,
-                          borderRadius: BorderRadius.circular(6),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 2,
-                              vertical: 3,
-                            ),
-                            child: Text(
-                              word,
-                              style: const TextStyle(
-                                fontSize: 19,
-                                height: 1.35,
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+                  WordLookupText(
+                    message.text,
+                    source: '自由对话',
+                    style: const TextStyle(
+                      fontSize: 19,
+                      height: 1.35,
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   if (widget.translated && message.translation.isNotEmpty)
                     Padding(

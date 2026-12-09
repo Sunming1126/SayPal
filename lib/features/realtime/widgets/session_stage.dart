@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common_widgets.dart';
+import '../../vocabulary/widgets/word_lookup_text.dart';
 import '../domain/realtime_models.dart';
 import '../domain/realtime_session_state.dart';
 
@@ -15,6 +16,7 @@ class SessionStage extends StatelessWidget {
     required this.onSubmitReply,
     required this.onEndSession,
     this.onWordTap,
+    this.wordLookupSource,
     this.header,
     this.inputPlaceholder = '也可以自己说一句哦',
     this.supportsTextInput = true,
@@ -28,6 +30,7 @@ class SessionStage extends StatelessWidget {
 
   /// 点击字幕中的单词（演示词典查词）。
   final void Function(String word)? onWordTap;
+  final String? wordLookupSource;
 
   /// 顶部自定义内容（如情景任务进度、课程步骤提示）。
   final Widget? header;
@@ -72,10 +75,7 @@ class SessionStage extends StatelessWidget {
         case RealtimeFailureReason.networkError:
         case RealtimeFailureReason.unknown:
         case null:
-          return ErrorStateView(
-            title: '会话出了点问题',
-            message: state.failureZhText,
-          );
+          return ErrorStateView(title: '会话出了点问题', message: state.failureZhText);
       }
     }
     if (state.phase == RealtimeSessionPhase.preparing ||
@@ -85,6 +85,7 @@ class SessionStage extends StatelessWidget {
     return _TranscriptListView(
       state: state,
       onWordTap: onWordTap,
+      wordLookupSource: wordLookupSource,
       showTranslations: showTranslations,
     );
   }
@@ -235,8 +236,10 @@ class _FreeTextInputState extends State<_FreeTextInput> {
         hintStyle: const TextStyle(color: AppColors.textSecondary),
         filled: true,
         fillColor: AppColors.surface,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(24),
           borderSide: const BorderSide(color: AppColors.outline),
@@ -258,11 +261,13 @@ class _TranscriptListView extends StatelessWidget {
   const _TranscriptListView({
     required this.state,
     this.onWordTap,
+    this.wordLookupSource,
     this.showTranslations = true,
   });
 
   final RealtimeSessionState state;
   final void Function(String word)? onWordTap;
+  final String? wordLookupSource;
   final bool showTranslations;
 
   @override
@@ -281,6 +286,7 @@ class _TranscriptListView extends StatelessWidget {
         return _Bubble(
           entry: state.transcripts[index],
           onWordTap: onWordTap,
+          wordLookupSource: wordLookupSource,
           showTranslation: showTranslations,
         );
       },
@@ -292,11 +298,13 @@ class _Bubble extends StatelessWidget {
   const _Bubble({
     required this.entry,
     this.onWordTap,
+    this.wordLookupSource,
     this.showTranslation = true,
   });
 
   final TranscriptEntry entry;
   final void Function(String word)? onWordTap;
+  final String? wordLookupSource;
   final bool showTranslation;
 
   bool get _isAi => entry.speaker == TranscriptSpeaker.ai;
@@ -324,11 +332,22 @@ class _Bubble extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _TappableText(
-              text: entry.text,
-              color: _isAi ? AppColors.textPrimary : Colors.white,
-              onWordTap: onWordTap,
-            ),
+            if (wordLookupSource case final String source)
+              WordLookupText(
+                entry.text,
+                source: source,
+                style: TextStyle(
+                  fontSize: 17,
+                  height: 1.5,
+                  color: _isAi ? AppColors.textPrimary : Colors.white,
+                ),
+              )
+            else
+              _TappableText(
+                text: entry.text,
+                color: _isAi ? AppColors.textPrimary : Colors.white,
+                onWordTap: onWordTap,
+              ),
             if (entry.zhHint != null && showTranslation) ...[
               const SizedBox(height: 6),
               Text(
@@ -349,8 +368,11 @@ class _Bubble extends StatelessWidget {
 
 /// 可点词的英文文本：把连续字母切成"词"，点击回调查词。
 class _TappableText extends StatelessWidget {
-  const _TappableText(
-      {required this.text, required this.color, this.onWordTap});
+  const _TappableText({
+    required this.text,
+    required this.color,
+    this.onWordTap,
+  });
 
   final String text;
   final Color color;
@@ -407,8 +429,6 @@ class _TappableText extends StatelessWidget {
         ),
       );
     }
-    return RichText(
-      text: TextSpan(children: spans),
-    );
+    return RichText(text: TextSpan(children: spans));
   }
 }

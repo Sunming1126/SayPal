@@ -10,7 +10,6 @@ import '../features/realtime/voice/rtc_voice_transport.dart';
 import '../features/realtime/voice/voice_conversation_providers.dart'
     show nativeVoiceRecordingProvider;
 import '../features/realtime/voice/websocket_voice_transport.dart';
-import '../features/vocabulary/providers/vocabulary_providers.dart';
 import '../features/statistics/providers/statistics_providers.dart';
 import '../features/statistics/models/learning_stats.dart';
 
@@ -64,10 +63,6 @@ final voiceFeatureOverrides = [
       // recorder's buffered frames when the timer fires.
       () => BufferedPcmRecorder(maxDuration: const Duration(seconds: 29)),
     ),
-  voiceWordLookupProvider
-      .overrideWith((ref) => ref.watch(wordLookupServiceProvider)),
-  voiceVocabularyProvider
-      .overrideWith((ref) => ref.watch(vocabularyRepositoryProvider)),
   voicePracticeSinkProvider.overrideWith((ref) {
     final repository = ref.watch(learningRecordRepositoryProvider);
     return (ConversationContext context, int seconds, int turns) async {

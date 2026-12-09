@@ -5,6 +5,7 @@ import 'package:app_membership/app_membership.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -26,6 +27,12 @@ import 'features/vocabulary/providers/vocabulary_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    final license = await rootBundle.loadString(
+      'assets/content/ecdict-LICENSE.txt',
+    );
+    yield LicenseEntryWithLineBreaks(<String>['ECDICT'], license);
+  });
 
   // 预热液态玻璃着色器（仅导航与控制层使用玻璃）。
   await LiquidGlassWidgets.initialize();
