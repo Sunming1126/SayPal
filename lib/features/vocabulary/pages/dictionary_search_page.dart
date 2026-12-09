@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -70,62 +71,72 @@ class _DictionarySearchPageState extends ConsumerState<DictionarySearchPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('查单词')),
-    body: PageBackground(
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
-          child: Column(
-            children: [
-              TextField(
-                key: const ValueKey('dictionary-search-field'),
-                autofocus: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                textInputAction: TextInputAction.search,
-                focusNode: _focus,
-                controller: _input,
-                onChanged: _search,
-                onSubmitted: _submit,
-                decoration: InputDecoration(
-                  hintText: '输入英文单词',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: _input.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: '清空搜索',
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: () {
-                            _input.clear();
-                            _search('');
-                            _focus.requestFocus();
-                          },
-                        ),
-                  filled: true,
-                  fillColor: AppColors.surface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(18),
+  Widget build(BuildContext context) {
+    final palette =
+        ref.watch(pagePaletteProvider).valueOrNull ?? PagePalette.mist;
+    return Scaffold(
+      backgroundColor: palette.top,
+      appBar: AppBar(
+        backgroundColor: palette.top,
+        scrolledUnderElevation: 0,
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
+        title: const Text('查单词'),
+      ),
+      body: PageBackground(
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+            child: Column(
+              children: [
+                TextField(
+                  key: const ValueKey('dictionary-search-field'),
+                  autofocus: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textInputAction: TextInputAction.search,
+                  focusNode: _focus,
+                  controller: _input,
+                  onChanged: _search,
+                  onSubmitted: _submit,
+                  decoration: InputDecoration(
+                    hintText: '输入英文单词',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _input.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: '清空搜索',
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () {
+                              _input.clear();
+                              _search('');
+                              _focus.requestFocus();
+                            },
+                          ),
+                    filled: true,
+                    fillColor: AppColors.surface,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Expanded(
-                child: switch (_selected) {
-                  final String word => _DictionaryEntry(
-                    key: ValueKey(word),
-                    word: word,
-                  ),
-                  null => _buildSuggestions(),
-                },
-              ),
-            ],
+                const SizedBox(height: 10),
+                Expanded(
+                  child: switch (_selected) {
+                    final String word => _DictionaryEntry(
+                      key: ValueKey(word),
+                      word: word,
+                    ),
+                    null => _buildSuggestions(),
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _buildSuggestions() {
     if (_suggestions == null) return const SizedBox.shrink();
