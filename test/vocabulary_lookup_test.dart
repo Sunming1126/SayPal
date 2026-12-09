@@ -7,12 +7,61 @@ import 'package:saypal/core/services/local_store.dart';
 import 'package:saypal/features/vocabulary/data/local_vocabulary_repository.dart';
 import 'package:saypal/features/vocabulary/data/offline_word_dictionary.dart';
 import 'package:saypal/features/vocabulary/models/vocab_models.dart';
+import 'package:saypal/features/vocabulary/pages/dictionary_search_page.dart';
 import 'package:saypal/features/vocabulary/pages/vocabulary_page.dart';
 import 'package:saypal/features/vocabulary/providers/vocabulary_providers.dart';
 import 'package:saypal/features/vocabulary/widgets/word_lookup_text.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'prefix index finds local matches and ranks exact matches first',
+    () async {
+      final dictionary = OfflineWordDictionary();
+      final suggestions = await dictionary.suggest(' ReSeRvAtI ', limit: 6);
+      expect(suggestions, contains('reservation'));
+      expect(suggestions, everyElement(startsWith('reservati')));
+      final exact = await dictionary.suggest('reservation');
+      expect(exact.first, 'reservation');
+      expect(await dictionary.lookup(exact.first), isNotNull);
+      expect(await dictionary.suggest('zzzzqqq'), isEmpty);
+      expect(await dictionary.suggest(''), isEmpty);
+    },
+  );
+
+  testWidgets('search updates as the prefix changes and opens a local entry', (
+    tester,
+  ) async {
+    final dictionary = OfflineWordDictionary();
+    await tester.runAsync(() async {
+      await dictionary.suggest('reservati');
+      await dictionary.lookup('reservation');
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          offlineWordDictionaryProvider.overrideWithValue(dictionary),
+        ],
+        child: const MaterialApp(home: DictionarySearchPage()),
+      ),
+    );
+    final field = find.byKey(const ValueKey('dictionary-search-field'));
+    await tester.enterText(field, 're');
+    await tester.pumpAndSettle();
+    expect(find.text('reservation'), findsNothing);
+    await tester.enterText(field, 'reservati');
+    await tester.pumpAndSettle();
+    expect(find.text('reservation'), findsOneWidget);
+    await tester.tap(find.text('reservation'));
+    await tester.pumpAndSettle();
+    expect(find.text('名词'), findsWidgets);
+    expect(find.byTooltip('播放 reservation 的发音'), findsOneWidget);
+    expect(find.text('加入生词本'), findsOneWidget);
+    await tester.tap(find.byTooltip('清空搜索'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('播放 reservation 的发音'), findsNothing);
+  });
 
   test('bundled ECDICT looks up words, parts of speech and misses', () async {
     final dictionary = OfflineWordDictionary();

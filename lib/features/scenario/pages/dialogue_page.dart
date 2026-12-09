@@ -308,9 +308,13 @@ class _DialogueTools extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
-                      onTap: item.icon == Icons.translate_rounded
-                          ? () => context.push('/scenario/translate')
-                          : null,
+                      onTap: switch (item.icon) {
+                        Icons.translate_rounded =>
+                          () => context.push('/scenario/translate'),
+                        Icons.search_rounded =>
+                          () => context.push('/scenario/dictionary'),
+                        _ => null,
+                      },
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Column(

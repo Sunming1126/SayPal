@@ -30,6 +30,7 @@ import '../../features/scenario/pages/tutoring_theme_page.dart';
 import '../../features/scenario/pages/translation_page.dart';
 import '../../features/scenario/pages/video_roleplay_page.dart';
 import '../../features/statistics/pages/statistics_page.dart';
+import '../../features/vocabulary/pages/dictionary_search_page.dart';
 import '../../features/vocabulary/pages/vocabulary_page.dart';
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>(
@@ -71,6 +72,11 @@ GoRouter buildAppRouter(Ref ref) {
                     path: 'free-chat',
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) => const _FreeChatEntry(),
+                  ),
+                  GoRoute(
+                    path: 'dictionary',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const DictionarySearchPage(),
                   ),
                 ],
               ),
