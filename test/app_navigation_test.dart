@@ -232,6 +232,26 @@ void main() {
     await tester.pump();
     expect(find.byType(chatPage), findsOneWidget);
     if (websocketChatEnabled) {
+      addTearDown(tester.view.resetViewInsets);
+      await tester.tap(find.byKey(const ValueKey('voice-switch-text-button')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Hello keyboard');
+      final chatInput = tester.widget<TextField>(find.byType(TextField));
+      expect(chatInput.focusNode!.hasFocus, isTrue);
+      // Opening the system keyboard removes the topic chips above the input.
+      // The composer must keep its state and focus when its sibling index moves.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+      expect(tester.widget<TextField>(find.byType(TextField)).focusNode,
+          same(chatInput.focusNode));
+      expect(chatInput.focusNode!.hasFocus, isTrue);
+      expect(find.text('Hello keyboard'), findsOneWidget);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(chatInput.focusNode!.hasFocus, isTrue);
+      await tester.tap(find.byKey(const ValueKey('voice-switch-mic-button')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('选择话题'));
       await tester.pumpAndSettle();
       expect(find.text('最爱的美食'), findsOneWidget);

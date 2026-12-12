@@ -191,6 +191,7 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
               ]),
             ),
           _ChatComposer(
+            key: const ValueKey<String>('free-chat-composer'),
             ready: canStart,
             recording: recording,
             input: _input,
@@ -650,6 +651,7 @@ enum _ChatComposerMode { voice, text }
 /// mockup. Practice screens continue using their existing compact composer.
 class _ChatComposer extends StatefulWidget {
   const _ChatComposer({
+    super.key,
     required this.ready,
     required this.recording,
     required this.onMicStart,
