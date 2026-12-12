@@ -5,22 +5,20 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common_widgets.dart';
-import '../../learning_mode/models/learning_mode.dart';
 import '../../learning_mode/providers/learning_mode_providers.dart';
 import '../domain/practice_recommendations.dart';
 import '../models/practice_catalog.dart';
 import '../providers/practice_providers.dart';
 import '../widgets/roleplay_artwork.dart';
-import '../widgets/learning_mode_filter.dart';
 import '../widgets/roleplay_scenario_card.dart';
 
 class RoleplayCollectionPage extends ConsumerStatefulWidget {
   const RoleplayCollectionPage.category({required this.categoryId, super.key})
-      : recommendedOnly = false;
+    : recommendedOnly = false;
 
   const RoleplayCollectionPage.recommended({super.key})
-      : categoryId = null,
-        recommendedOnly = true;
+    : categoryId = null,
+      recommendedOnly = true;
 
   final String? categoryId;
   final bool recommendedOnly;
@@ -34,7 +32,6 @@ class _RoleplayCollectionPageState
     extends ConsumerState<RoleplayCollectionPage> {
   late final PageController _controller;
   int _currentPage = 0;
-  LearningMode? _filter;
 
   @override
   void initState() {
@@ -50,8 +47,9 @@ class _RoleplayCollectionPageState
 
   @override
   Widget build(BuildContext context) {
-    final AsyncValue<RoleplayCatalog> value =
-        ref.watch(roleplayCollectionProvider);
+    final AsyncValue<RoleplayCatalog> value = ref.watch(
+      roleplayCollectionProvider,
+    );
     return value.when(
       loading: () => const Scaffold(body: LoadingView()),
       error: (_, __) => const Scaffold(
@@ -77,19 +75,19 @@ class _RoleplayCollectionPageState
             featuredOnly: true,
           )
         : catalog.scenarios
-            .where((item) => item.categoryId == category?.id)
-            .map((item) => _filter == null
-                ? item.forLevel(currentMode) ?? item.forLevel(null)
-                : item.forLevel(_filter))
-            .whereType<RoleplayScenario>()
-            .toList();
+              .where((item) => item.categoryId == category?.id)
+              .map((item) => item.forLevel(currentMode) ?? item.forLevel(null))
+              .whereType<RoleplayScenario>()
+              .toList();
     final Color start = widget.recommendedOnly
         ? const Color(0xFFE8EEFF)
         : roleplayHexColor(category?.startColor ?? '#E8EEFF');
     final Color end = widget.recommendedOnly
         ? const Color(0xFFF5DDE5)
         : roleplayHexColor(category?.endColor ?? '#F5DDE5');
-    final String title = widget.recommendedOnly ? '为你推荐' : category?.title ?? '';
+    final String title = widget.recommendedOnly
+        ? '为你推荐'
+        : category?.title ?? '';
     return Scaffold(
       body: DecoratedBox(
         decoration: BoxDecoration(
@@ -103,25 +101,11 @@ class _RoleplayCollectionPageState
           child: Column(
             children: <Widget>[
               _CollectionHeader(title: title),
-              if (!widget.recommendedOnly)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: LearningModeFilter(
-                    value: _filter,
-                    onChanged: (mode) {
-                      if (_controller.hasClients) _controller.jumpToPage(0);
-                      setState(() {
-                        _filter = mode;
-                        _currentPage = 0;
-                      });
-                    },
-                  ),
-                ),
               if (scenarios.isEmpty)
                 const Expanded(
                   child: ErrorStateView(
-                    title: '没有符合条件的场景',
-                    message: '试试其他难度。',
+                    title: '这里还没有场景',
+                    message: '可以返回浏览其他分类。',
                   ),
                 )
               else ...<Widget>[
@@ -132,15 +116,12 @@ class _RoleplayCollectionPageState
                     itemCount: scenarios.length,
                     onPageChanged: (int index) =>
                         setState(() => _currentPage = index),
-                    itemBuilder: (BuildContext context, int index) =>
-                        Padding(
+                    itemBuilder: (BuildContext context, int index) => Padding(
                       padding: const EdgeInsets.fromLTRB(7, 28, 7, 18),
                       child: RoleplayScenarioCard(
                         key: ValueKey(scenarios[index].practiceRoute),
                         initialScenario: scenarios[index],
-                        variants: !widget.recommendedOnly && _filter == null
-                            ? themes[scenarios[index].id]!.variants
-                            : const {},
+                        variants: themes[scenarios[index].id]!.variants,
                       ),
                     ),
                   ),
@@ -182,34 +163,31 @@ class _CollectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 64,
-        child: Stack(
-          alignment: Alignment.center,
-          children: <Widget>[
-            Positioned(
-              left: 18,
-              child: GlassIconButton(
-                key: const ValueKey<String>('roleplay-collection-back'),
-                size: 44,
-                iconSize: 23,
-                useOwnLayer: true,
-                onPressed: () => context.pop(),
-                icon: const Icon(Icons.arrow_back_ios_new_rounded),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 76),
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 23,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ),
-          ],
+    height: 64,
+    child: Stack(
+      alignment: Alignment.center,
+      children: <Widget>[
+        Positioned(
+          left: 18,
+          child: GlassIconButton(
+            key: const ValueKey<String>('roleplay-collection-back'),
+            size: 44,
+            iconSize: 23,
+            useOwnLayer: true,
+            onPressed: () => context.pop(),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded),
+          ),
         ),
-      );
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 76),
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900),
+          ),
+        ),
+      ],
+    ),
+  );
 }

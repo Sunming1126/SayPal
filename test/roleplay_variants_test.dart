@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:saypal/features/learning_mode/models/learning_mode.dart';
 import 'package:saypal/features/scenario/data/practice_catalog_repository.dart';
 import 'package:saypal/features/scenario/domain/practice_recommendations.dart';
+import 'package:saypal/features/scenario/pages/roleplay_collection_page.dart';
+import 'package:saypal/features/scenario/providers/practice_providers.dart';
+import 'package:saypal/features/scenario/widgets/learning_mode_filter.dart';
 import 'package:saypal/features/scenario/widgets/roleplay_artwork.dart';
-import 'package:saypal/features/scenario/widgets/roleplay_scenario_card.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -75,30 +77,17 @@ void main() {
   );
 
   testWidgets(
-    'switching a café card changes its cover and opens the chosen level',
+    'only the café card selects levels, updating its cover and practice route',
     (tester) async {
       final catalog = (await tester.runAsync(
         PracticeCatalogRepository().catalog,
       ))!;
-      final theme = catalog.scenarios.firstWhere(
-        (item) => item.id == 'cafe-order',
-      );
       final router = GoRouter(
         routes: [
           GoRoute(
             path: '/',
-            builder: (_, _) => Scaffold(
-              body: Center(
-                child: SizedBox(
-                  width: 325,
-                  height: 490,
-                  child: RoleplayScenarioCard(
-                    initialScenario: theme.forLevel(LearningMode.beginner)!,
-                    variants: theme.variants,
-                  ),
-                ),
-              ),
-            ),
+            builder: (_, _) =>
+                const RoleplayCollectionPage.category(categoryId: 'life'),
           ),
           GoRoute(
             path: '/scenario/roleplay/:id',
@@ -110,10 +99,14 @@ void main() {
       );
       addTearDown(router.dispose);
       await tester.pumpWidget(
-        ProviderScope(child: MaterialApp.router(routerConfig: router)),
+        ProviderScope(
+          overrides: [roleplayCollectionProvider.overrideWith((_) => catalog)],
+          child: MaterialApp.router(routerConfig: router),
+        ),
       );
       await tester.pumpAndSettle();
-      final artwork = find.byType(RoleplayArtwork);
+      expect(find.byType(LearningModeFilter), findsNothing);
+      final artwork = find.byType(RoleplayArtwork).first;
       expect(
         tester.widget<RoleplayArtwork>(artwork).asset,
         endsWith('cafe-order-beginner.webp'),
@@ -124,7 +117,7 @@ void main() {
         tester.widget<RoleplayArtwork>(artwork).asset,
         endsWith('cafe-order-advanced.webp'),
       );
-      await tester.tap(find.text('开始练习'));
+      await tester.tap(find.byKey(const ValueKey('start-roleplay-cafe-order')));
       await tester.pumpAndSettle();
       expect(find.text('level: advanced'), findsOneWidget);
     },
