@@ -5,10 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../learning_mode/models/learning_mode.dart';
 import '../data/tutoring_catalog.dart';
 import '../providers/recent_practice_provider.dart';
 import '../widgets/roleplay_artwork.dart';
 import '../widgets/roleplay_theme_card.dart';
+import '../widgets/learning_mode_filter.dart';
 import 'oral_practice_entry_page.dart';
 
 class TutoringThemePage extends ConsumerStatefulWidget {
@@ -27,6 +29,7 @@ class TutoringThemePage extends ConsumerStatefulWidget {
 
 class _TutoringThemePageState extends ConsumerState<TutoringThemePage> {
   bool _openingLesson = false;
+  LearningMode? _filter;
 
   @override
   void initState() {
@@ -82,7 +85,9 @@ class _TutoringThemePageState extends ConsumerState<TutoringThemePage> {
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme;
-    final lessons = theme.lessons;
+    final lessons = theme.lessons.where(
+      (lesson) => _filter == null || lesson.learningMode == _filter,
+    ).toList();
     final color = Color(theme.color);
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FC),
@@ -95,10 +100,17 @@ class _TutoringThemePageState extends ConsumerState<TutoringThemePage> {
         child: ListView.separated(
           key: const ValueKey('tutoring-lesson-list'),
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          itemCount: lessons.length,
+          itemCount: lessons.isEmpty ? 2 : lessons.length + 1,
           separatorBuilder: (_, _) => const SizedBox(height: 14),
           itemBuilder: (context, index) {
-            final lesson = lessons[index];
+            if (index == 0) {
+              return LearningModeFilter(
+                value: _filter,
+                onChanged: (mode) => setState(() => _filter = mode),
+              );
+            }
+            if (lessons.isEmpty) return const Text('暂无该难度的课程。');
+            final lesson = lessons[index - 1];
             return SizedBox(
               height: 178,
               child: Align(
@@ -106,7 +118,7 @@ class _TutoringThemePageState extends ConsumerState<TutoringThemePage> {
                   key: ValueKey('tutoring-lesson-${lesson.id}'),
                   maxWidth: 500,
                   title: lesson.title,
-                  subtitle: '${lesson.englishTitle}\n难度 ${lesson.difficulty}',
+                  subtitle: '${lesson.englishTitle}\n${lesson.learningMode.label}',
                   color: color,
                   artwork: FractionallySizedBox(
                     widthFactor: 0.70,

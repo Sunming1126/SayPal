@@ -10,6 +10,7 @@ import 'package:volc_engine_rtc/volc_engine_rtc.dart';
 import 'package:volc_engine_rtc/codegen/pack/keytype.dart' as rtc_types;
 
 import '../../../core/config/service_endpoint.dart';
+import '../../learning_mode/models/learning_mode.dart';
 import 'conversation_context.dart';
 import 'voice_transport.dart';
 import 'volc_external_audio.dart';
@@ -441,13 +442,15 @@ class RtcVoiceSessionApi {
   final String token;
   final http.Client _client;
   Future<RtcSessionCredentials?>? _prefetched;
+  LearningMode? _prefetchedMode;
   bool _closed = false;
 
-  void prefetchFreeChat() {
-    if (_closed || _prefetched != null) return;
+  void prefetchFreeChat([LearningMode? mode]) {
+    if (_closed || (_prefetched != null && _prefetchedMode == mode)) return;
+    _prefetchedMode = mode;
     final pending = _prefetched =
         _bootstrap(
-          const ConversationContext.freeChat(),
+          const ConversationContext.freeChat().withLearningMode(mode),
         ).then<RtcSessionCredentials?>(
           (value) => value,
           onError: (Object _) => null,
@@ -462,7 +465,8 @@ class RtcVoiceSessionApi {
   }
 
   Future<RtcSessionCredentials> take(ConversationContext context) async {
-    if (context.kind == ConversationKind.freeChat) {
+    if (context.kind == ConversationKind.freeChat &&
+        context.learningMode == _prefetchedMode) {
       final pending = _prefetched;
       _prefetched = null;
       final credentials = await pending;

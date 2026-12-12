@@ -31,6 +31,7 @@ class RoleplaySessionPage extends ConsumerWidget {
                     situation: s.situation,
                     objectives: s.objectives),
                 welcome: s.opening,
+                beginnerWelcome: s.beginnerOpening,
                 objectives: s.objectives,
                 finishedLabel: '情景练习结束');
           });

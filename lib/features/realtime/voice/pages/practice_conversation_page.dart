@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import '../../../learning_mode/models/learning_mode.dart';
 import '../../../scenario/data/roleplay_suggestion_repository.dart';
 import '../../../scenario/providers/practice_providers.dart';
 import '../../../scenario/providers/recent_practice_provider.dart';
@@ -22,6 +23,7 @@ class PracticeConversationPage extends ConsumerStatefulWidget {
   const PracticeConversationPage({
     required this.context,
     required this.welcome,
+    this.beginnerWelcome,
     required this.objectives,
     required this.finishedLabel,
     this.nextRoute,
@@ -32,6 +34,7 @@ class PracticeConversationPage extends ConsumerStatefulWidget {
 
   final ConversationContext context;
   final String welcome;
+  final String? beginnerWelcome;
   final List<String> objectives;
   final String finishedLabel;
   final String? nextRoute;
@@ -171,7 +174,9 @@ class _PracticeConversationPageState
     final List<VoiceMessage> messages = <VoiceMessage>[
       VoiceMessage(
         id: 'welcome-${widget.context.title}',
-        text: widget.welcome,
+        text: controller.sessionContext.learningMode == LearningMode.beginner
+            ? widget.beginnerWelcome ?? widget.welcome
+            : widget.welcome,
         child: false,
       ),
       ...state.displayMessages,
@@ -470,7 +475,9 @@ class _PracticeConversationPageState
     try {
       final RoleplaySuggestion suggestion =
           await ref.read(roleplaySuggestionRepositoryProvider).generate(
-                context: widget.context,
+                context: ref
+                    .read(voiceConversationProvider(widget.context).notifier)
+                    .sessionContext,
                 messages: ref
                     .read(voiceConversationProvider(widget.context))
                     .messages,

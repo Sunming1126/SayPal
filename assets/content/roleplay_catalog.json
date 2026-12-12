@@ -35,6 +35,15 @@
       "startColor": "#DDF1EE",
       "endColor": "#EED6B8",
       "order": 4
+    },
+    {
+      "id": "family",
+      "title": "亲子与启蒙",
+      "subtitle": "跟家人和玩偶一起练习简单英语",
+      "imageAsset": "assets/images/tutoring/theme-life.webp",
+      "startColor": "#FFF1D9",
+      "endColor": "#F6D5C2",
+      "order": 5
     }
   ],
   "scenarios": [
@@ -74,12 +83,13 @@
       "title": "酒店入住",
       "icon": "hotel",
       "imageAsset": "assets/images/roleplay/scenarios/hotel-checkin.webp",
-      "difficulty": "初级",
+      "difficulty": "中级",
       "featuredOrder": 2,
       "learnerRole": "住客",
       "aiRole": "前台接待员",
       "situation": "抵达酒店后确认预订并询问入住信息。",
       "opening": "Welcome! Do you have a reservation with us?",
+      "beginnerOpening": "Hello! Do you have a booking?",
       "objectives": ["说明已有预订", "确认入住信息", "询问一项酒店服务"]
     },
     {
@@ -93,7 +103,7 @@
       "learnerRole": "旅客",
       "aiRole": "值机柜台工作人员",
       "situation": "在机场办理值机并确认行李与登机口信息。",
-      "opening": "Good morning. May I see your passport and ticket?",
+      "opening": "Good morning. Where are you flying today?",
       "objectives": ["说明目的地", "确认行李安排", "询问登机口"]
     },
     {
@@ -109,6 +119,7 @@
       "aiRole": "同事",
       "situation": "在简短会议中同步进度、问题与下一步计划。",
       "opening": "Could you give us a quick update on your progress?",
+      "beginnerOpening": "Hi! What did you finish?",
       "objectives": ["概括当前进度", "说明一个问题", "确认下一步计划"]
     },
     {
@@ -123,6 +134,7 @@
       "aiRole": "讨论伙伴",
       "situation": "围绕一个熟悉的话题表达观点并回应他人。",
       "opening": "What do you think is the best way to learn a language?",
+      "beginnerOpening": "Do you like learning with songs?",
       "objectives": ["清楚表达观点", "给出一个理由", "回应对方观点"]
     },
     {
@@ -153,6 +165,163 @@
       "situation": "咨询常见银行业务流程，不涉及真实账户信息。",
       "opening": "Good afternoon. What can I help you with?",
       "objectives": ["说明要咨询的业务", "询问所需材料", "确认办理流程"]
+    },
+    {
+      "id": "family-breakfast",
+      "categoryId": "family",
+      "category": "亲子与启蒙",
+      "title": "和家人准备早餐",
+      "icon": "restaurant",
+      "imageAsset": "assets/images/tutoring/lesson-breakfast.webp",
+      "difficulty": "初级",
+      "learnerRole": "孩子",
+      "aiRole": "家长",
+      "situation": "早餐时间，和家人一起挑选食物和饮料。可以用单词或短句回答。",
+      "opening": "Milk or water?",
+      "objectives": ["说出想喝什么", "选一样早餐", "对家人说谢谢"]
+    },
+    {
+      "id": "tidy-up-toys",
+      "categoryId": "family",
+      "category": "亲子与启蒙",
+      "title": "一起收玩具",
+      "icon": "toys",
+      "imageAsset": "assets/images/tutoring/lesson-my-bedroom.webp",
+      "difficulty": "初级",
+      "learnerRole": "孩子",
+      "aiRole": "家人",
+      "situation": "玩完后和家人一起收拾玩具，练习颜色和物品的位置。",
+      "opening": "Where is the car?",
+      "objectives": ["指出一件玩具", "说出玩具的颜色", "说出玩具放在哪里"]
+    },
+    {
+      "id": "bedtime-book",
+      "categoryId": "family",
+      "category": "亲子与启蒙",
+      "title": "睡前选绘本",
+      "icon": "menu_book",
+      "imageAsset": "assets/images/tutoring/lesson-drawing.webp",
+      "difficulty": "初级",
+      "learnerRole": "孩子",
+      "aiRole": "家长",
+      "situation": "睡前从动物绘本和太空绘本里选一本，聊聊封面上看到的东西。",
+      "opening": "Animals or space?",
+      "objectives": ["选择一本绘本", "说出封面上的一样东西", "说晚安"]
+    },
+    {
+      "id": "toy-birthday",
+      "categoryId": "family",
+      "category": "亲子与启蒙",
+      "title": "给玩偶过生日",
+      "icon": "cake",
+      "imageAsset": "assets/images/tutoring/lesson-dragon-boat.webp",
+      "difficulty": "初级",
+      "learnerRole": "小小派对主人",
+      "aiRole": "来做客的玩偶",
+      "situation": "在玩偶的生日聚会上问好、数蜡烛并分享蛋糕。",
+      "opening": "Hi! How many candles?",
+      "objectives": ["和玩偶打招呼", "说出蜡烛数量", "请玩偶吃蛋糕"]
+    },
+    {
+      "id": "fruit-stall",
+      "categoryId": "family",
+      "category": "亲子与启蒙",
+      "title": "小小水果摊",
+      "icon": "storefront",
+      "imageAsset": "assets/images/tutoring/lesson-breakfast.webp",
+      "difficulty": "初级",
+      "learnerRole": "小顾客",
+      "aiRole": "水果摊主",
+      "situation": "用虚构的钱买水果。摊主可以给出两种水果供选择。",
+      "opening": "Apples or bananas?",
+      "objectives": ["选一种水果", "说出需要几个", "说谢谢并告别"]
+    },
+    {
+      "id": "guess-the-animal",
+      "categoryId": "family",
+      "category": "亲子与启蒙",
+      "title": "动物猜猜看",
+      "icon": "pets",
+      "imageAsset": "assets/images/tutoring/lesson-pet-dog.webp",
+      "difficulty": "初级",
+      "learnerRole": "小访客",
+      "aiRole": "动物园向导",
+      "situation": "听简单的颜色和特征线索，猜出动物，再为下一种动物提供线索。",
+      "opening": "It’s black and white. Can you guess?",
+      "objectives": ["说出一种动物", "用一个词描述特征", "给向导一个简单线索"]
+    },
+    {
+      "id": "school-club",
+      "categoryId": "work-study",
+      "category": "职场与学习",
+      "title": "学校社团招新",
+      "icon": "school",
+      "imageAsset": "assets/images/roleplay/scenarios/class-discussion.webp",
+      "difficulty": "中级",
+      "learnerRole": "想加入社团的学生",
+      "aiRole": "社团负责人",
+      "situation": "在学校社团招新时了解活动，说明兴趣，商量适合自己的参与时间。",
+      "opening": "What kind of club would you like to join, and why?",
+      "objectives": ["说明自己的兴趣和原因", "询问活动内容与时间", "在两个活动安排中作出选择"]
+    },
+    {
+      "id": "weekend-outing",
+      "categoryId": "travel",
+      "category": "旅行",
+      "title": "一起规划周末出游",
+      "icon": "map",
+      "imageAsset": "assets/images/roleplay/scenarios/airport-checkin.webp",
+      "difficulty": "中级",
+      "learnerRole": "负责规划的同学",
+      "aiRole": "一起出游的同学",
+      "situation": "考虑天气和交通，比较两个周末去处，和同学约好时间。",
+      "opening": "Should we go to the park or the museum this weekend?",
+      "objectives": ["描述一个出游选项", "对比两个选项并说明原因", "确认集合时间和交通方式"]
+    },
+    {
+      "id": "university-seminar",
+      "categoryId": "work-study",
+      "category": "职场与学习",
+      "title": "大学研讨课讨论",
+      "icon": "school",
+      "imageAsset": "assets/images/roleplay/scenarios/class-discussion.webp",
+      "difficulty": "高级",
+      "learnerRole": "研讨课学生",
+      "aiRole": "讨论伙伴",
+      "situation": "研讨课讨论大学课程是否应允许使用生成式 AI。双方可以用假设案例检视各自的立场。",
+      "opening": "Where would you draw the line between AI assistance and academic misconduct?",
+      "beginnerOpening": "Should students use AI in class?",
+      "objectives": ["提出立场并给出可检验的依据", "回应一个有说服力的反例", "用清楚的条件总结修正后的主张"]
+    },
+    {
+      "id": "project-briefing",
+      "categoryId": "work-study",
+      "category": "职场与学习",
+      "title": "小组项目汇报",
+      "icon": "work",
+      "imageAsset": "assets/images/roleplay/scenarios/work-update.webp",
+      "difficulty": "高级",
+      "learnerRole": "小组项目负责人",
+      "aiRole": "评审老师",
+      "situation": "汇报一个虚构校园项目，在工期缩短和预算有限的情况下解释取舍并回应评审。",
+      "opening": "You have two weeks left and a smaller budget. Which part of the project would you prioritize?",
+      "beginnerOpening": "What must we finish first?",
+      "objectives": ["概括项目成果和关键约束", "比较两种可行方案及取舍", "回应质疑并确认后续行动"]
+    },
+    {
+      "id": "internship-interview",
+      "categoryId": "work-study",
+      "category": "职场与学习",
+      "title": "实习面试",
+      "icon": "work",
+      "imageAsset": "assets/images/roleplay/scenarios/work-update.webp",
+      "difficulty": "高级",
+      "learnerRole": "实习申请者",
+      "aiRole": "面试官",
+      "situation": "用虚构或匿名的经历参加英语实习面试，举例解释如何与团队合作并处理分歧。",
+      "opening": "Tell me about a time your team disagreed on how to solve a problem.",
+      "beginnerOpening": "How did you help your team?",
+      "objectives": ["用具体事例说明背景和自己的行动", "解释如何处理分歧并评估结果", "针对岗位提出一个有价值的问题"]
     }
   ]
 }

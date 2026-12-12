@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../core/theme/app_theme.dart';
+import '../features/learning_mode/providers/learning_mode_providers.dart';
 import 'voice_chat_providers.dart';
 
 final tutoringCallPausedProvider = StateProvider<bool>((ref) => false);
@@ -73,9 +74,11 @@ class _MainShellState extends ConsumerState<MainShell> {
       });
     }
     if (rtcChatEnabled) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) ref.read(rtcVoiceSessionApiProvider).prefetchFreeChat();
-      });
+      ref.listenManual(learningModeProvider, (_, next) {
+        if (!next.isLoading && !next.hasError) {
+          ref.read(rtcVoiceSessionApiProvider).prefetchFreeChat(next.valueOrNull);
+        }
+      }, fireImmediately: true);
     }
   }
 

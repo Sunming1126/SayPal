@@ -18,6 +18,7 @@ class AuthSession {
     required this.displayName,
     required this.email,
     this.isMock = false,
+    this.isNewUser = false,
     this.provider = AuthProviderType.password,
   });
 
@@ -25,6 +26,7 @@ class AuthSession {
   final String displayName;
   final String email;
   final bool isMock;
+  final bool isNewUser;
   final AuthProviderType provider;
 
   String get accountLabel => email.isEmpty ? displayName : email;

@@ -1,3 +1,5 @@
+import '../../learning_mode/models/learning_mode.dart';
+
 part 'tutoring_catalog_lessons.dart';
 
 class TutoringTheme {
@@ -44,6 +46,9 @@ class TutoringLesson {
   final int difficulty;
   final bool videoCover;
   final bool standaloneVideo;
+
+  LearningMode get learningMode =>
+      difficulty <= 2 ? LearningMode.beginner : LearningMode.intermediate;
 
   String get artwork => videoCover
       ? 'assets/images/tutoring/cover-$id.jpg'

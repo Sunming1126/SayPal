@@ -59,6 +59,7 @@ class FirebaseAuthService implements AuthService {
       return _sessionFromUser(
         _firebaseAuth.currentUser ?? user,
         preferredProvider: AuthProviderType.password,
+        isNewUser: true,
       );
     } on FirebaseAuthException catch (error) {
       throw _failureFromFirebase(error);
@@ -104,6 +105,7 @@ class FirebaseAuthService implements AuthService {
         _firebaseAuth.currentUser ?? user,
         preferredProvider: AuthProviderType.password,
         preferredDisplayName: requestedDisplayName,
+        isNewUser: true,
       );
     } on AuthFailure {
       rethrow;
@@ -221,6 +223,7 @@ class FirebaseAuthService implements AuthService {
       return _sessionFromUser(
         _requireUser(credential),
         preferredProvider: AuthProviderType.google,
+        isNewUser: credential.additionalUserInfo?.isNewUser ?? false,
       );
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled) {
@@ -242,6 +245,7 @@ class FirebaseAuthService implements AuthService {
       return _sessionFromUser(
         _requireUser(credential),
         preferredProvider: AuthProviderType.apple,
+        isNewUser: credential.additionalUserInfo?.isNewUser ?? false,
       );
     } on FirebaseAuthException catch (error) {
       throw _failureFromFirebase(error);
@@ -336,6 +340,7 @@ class FirebaseAuthService implements AuthService {
     User user, {
     AuthProviderType? preferredProvider,
     String? preferredDisplayName,
+    bool isNewUser = false,
   }) {
     final email = user.email?.trim() ?? '';
     final displayName = user.displayName?.trim();
@@ -348,6 +353,7 @@ class FirebaseAuthService implements AuthService {
                 : (email.isEmpty ? fallbackDisplayName : email.split('@').first)
           : displayName,
       email: email,
+      isNewUser: isNewUser,
       provider: preferredProvider ?? _providerFromUser(user),
     );
   }

@@ -9,7 +9,9 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/page_background.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/widgets/all_items_button.dart';
+import '../../learning_mode/providers/learning_mode_providers.dart';
 import '../data/tutoring_catalog.dart';
+import '../domain/practice_recommendations.dart';
 import '../providers/practice_providers.dart';
 import '../widgets/practice_catalog_cards.dart';
 import '../widgets/practice_theme_deck.dart';
@@ -26,6 +28,7 @@ class PracticeLibraryPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette =
         ref.watch(pagePaletteProvider).valueOrNull ?? PagePalette.mist;
+    final mode = ref.watch(learningModeProvider).valueOrNull;
     return Scaffold(
       backgroundColor: palette.top,
       appBar: AppBar(
@@ -38,8 +41,8 @@ class PracticeLibraryPage extends ConsumerWidget {
             ? _LibraryBody(
                 tutoring: true,
                 recommendations: [
-                  for (final theme in tutoringThemes)
-                    tutoringCard(theme, theme.lessons.first),
+                  for (final item in recommendedTutoring(mode, onePerTheme: true))
+                    tutoringCard(item.theme, item.lesson),
                 ],
                 themes: [
                   for (final theme in tutoringThemes)
@@ -63,18 +66,10 @@ class PracticeLibraryPage extends ConsumerWidget {
                       onRetry: () => ref.invalidate(roleplayCollectionProvider),
                     ),
                     data: (catalog) {
-                      final featured =
-                          catalog.scenarios
-                              .where((item) => item.featuredOrder != null)
-                              .toList()
-                            ..sort(
-                              (a, b) =>
-                                  a.featuredOrder!.compareTo(b.featuredOrder!),
-                            );
                       return _LibraryBody(
                         tutoring: false,
                         recommendations:
-                            (featured.isEmpty ? catalog.scenarios : featured)
+                            recommendedRoleplays(catalog.scenarios, mode, featuredOnly: true)
                                 .map(roleplayCard)
                                 .toList(),
                         themes: [

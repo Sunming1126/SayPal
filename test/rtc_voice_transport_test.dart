@@ -5,10 +5,39 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:saypal/features/learning_mode/models/learning_mode.dart';
 import 'package:saypal/features/realtime/voice/conversation_context.dart';
 import 'package:saypal/features/realtime/voice/rtc_voice_transport.dart';
 
 void main() {
+  test('RTC takes prefetched credentials only for the matching learning mode', () async {
+    final modes = <Object?>[];
+    final api = RtcVoiceSessionApi('https://example.test', client: MockClient((request) async {
+      final context = (jsonDecode(request.body) as Map)['context'] as Map;
+      modes.add(context['learningMode']);
+      return http.Response(jsonEncode({
+        'sessionId': 'session-${modes.length}',
+        'appId': 'app',
+        'roomId': 'room',
+        'userId': 'learner',
+        'botUserId': 'teacher',
+        'token': 'room-token',
+        'expiresAt': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 900,
+      }), 200);
+    }));
+    addTearDown(api.close);
+
+    const freeChat = ConversationContext.freeChat();
+    api.prefetchFreeChat(LearningMode.beginner);
+    final advanced = await api.take(freeChat.withLearningMode(LearningMode.advanced));
+    expect(advanced.sessionId, 'session-2');
+
+    api.prefetchFreeChat(LearningMode.intermediate);
+    final intermediate = await api.take(freeChat.withLearningMode(LearningMode.intermediate));
+    expect(intermediate.sessionId, 'session-3');
+    expect(modes, ['beginner', 'advanced', 'intermediate']);
+  });
+
   test('decodes only RTC answerFinish with a valid round and envelope', () {
     Uint8List event(int code) {
       final json = utf8.encode(jsonEncode({

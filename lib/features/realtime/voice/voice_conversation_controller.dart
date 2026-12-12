@@ -5,8 +5,9 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'conversation_context.dart';
+import '../../learning_mode/models/learning_mode.dart';
 import 'buffered_pcm_recorder.dart';
+import 'conversation_context.dart';
 import 'voice_transport.dart';
 
 enum VoicePhase { offline, connecting, ready, recording, waiting, playing }
@@ -193,6 +194,7 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
   VoiceConversationController(
     this.factory, {
     this.context = const ConversationContext.freeChat(),
+    this.loadLearningMode,
     this.savePractice,
     PcmRecorderFactory? recorderFactory,
     this.useTransportRecording = false,
@@ -202,6 +204,9 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
 
   final VoiceTransport Function() factory;
   final ConversationContext context;
+  final Future<LearningMode?> Function()? loadLearningMode;
+  ConversationContext? _connectedContext;
+  ConversationContext get sessionContext => _connectedContext ?? context;
   final VoicePracticeSink? savePractice;
   final Duration idleTimeout;
   final bool useTransportRecording;
@@ -269,6 +274,17 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
 
   Future<void> _connectWithRetries() async {
     final int epoch = _epoch;
+    final loadMode = loadLearningMode;
+    if (loadMode != null) {
+      LearningMode? mode;
+      try {
+        mode = await loadMode();
+      } catch (_) {
+        // A local preference failure must not prevent practice.
+      }
+      if (!mounted || epoch != _epoch) return;
+      _connectedContext = context.withLearningMode(mode);
+    }
     const delays = <Duration>[
       Duration.zero,
       Duration(milliseconds: 800),
@@ -305,7 +321,7 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
       try {
         if (state.isMuted) await transport.setPlaybackMuted(true);
         if (!mounted || epoch != _epoch) return;
-        await transport.connect(context: context);
+        await transport.connect(context: sessionContext);
         if (!mounted || epoch != _epoch) {
           await transport.close();
           return;
@@ -381,11 +397,11 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
             isReconnecting: false,
             botReady: true,
           );
-          if (context.needsConfiguration) {
+          if (sessionContext.needsConfiguration) {
             unawaited(
               _transport?.send(<String, dynamic>{
                     'type': 'configure',
-                    'context': context.toJson(),
+                    'context': sessionContext.toJson(),
                   }) ??
                   Future<void>.value(),
             );

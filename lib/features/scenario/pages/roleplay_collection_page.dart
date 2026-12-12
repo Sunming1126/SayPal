@@ -5,9 +5,13 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common_widgets.dart';
+import '../../learning_mode/models/learning_mode.dart';
+import '../../learning_mode/providers/learning_mode_providers.dart';
+import '../domain/practice_recommendations.dart';
 import '../models/practice_catalog.dart';
 import '../providers/practice_providers.dart';
 import '../widgets/roleplay_artwork.dart';
+import '../widgets/learning_mode_filter.dart';
 
 class RoleplayCollectionPage extends ConsumerStatefulWidget {
   const RoleplayCollectionPage.category({required this.categoryId, super.key})
@@ -29,6 +33,7 @@ class _RoleplayCollectionPageState
     extends ConsumerState<RoleplayCollectionPage> {
   late final PageController _controller;
   int _currentPage = 0;
+  LearningMode? _filter;
 
   @override
   void initState() {
@@ -63,13 +68,14 @@ class _RoleplayCollectionPageState
       }
     }
     final List<RoleplayScenario> scenarios = widget.recommendedOnly
-        ? (catalog.scenarios
-            .where((RoleplayScenario item) => item.featuredOrder != null)
-            .toList()
-          ..sort((RoleplayScenario a, RoleplayScenario b) =>
-              a.featuredOrder!.compareTo(b.featuredOrder!)))
+        ? recommendedRoleplays(
+            catalog.scenarios,
+            ref.watch(learningModeProvider).valueOrNull,
+            featuredOnly: true,
+          )
         : catalog.scenarios
-            .where((RoleplayScenario item) => item.categoryId == category?.id)
+            .where((item) => item.categoryId == category?.id &&
+                (_filter == null || item.learningMode == _filter))
             .toList();
     final Color start = widget.recommendedOnly
         ? const Color(0xFFE8EEFF)
@@ -91,11 +97,25 @@ class _RoleplayCollectionPageState
           child: Column(
             children: <Widget>[
               _CollectionHeader(title: title),
+              if (!widget.recommendedOnly)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: LearningModeFilter(
+                    value: _filter,
+                    onChanged: (mode) {
+                      if (_controller.hasClients) _controller.jumpToPage(0);
+                      setState(() {
+                        _filter = mode;
+                        _currentPage = 0;
+                      });
+                    },
+                  ),
+                ),
               if (scenarios.isEmpty)
                 const Expanded(
                   child: ErrorStateView(
-                    title: '这个合集还在整理中',
-                    message: '稍后再来看看。',
+                    title: '没有符合条件的场景',
+                    message: '试试其他难度。',
                   ),
                 )
               else ...<Widget>[

@@ -7,7 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/page_background.dart';
 import '../../core/widgets/all_items_button.dart';
-import '../scenario/data/tutoring_catalog.dart';
+import '../learning_mode/providers/learning_mode_providers.dart';
+import '../scenario/domain/practice_recommendations.dart';
 import '../scenario/providers/practice_providers.dart';
 import '../scenario/providers/recent_practice_provider.dart';
 import '../scenario/widgets/practice_catalog_cards.dart';
@@ -50,12 +51,15 @@ class _HomePageState extends ConsumerState<HomePage>
     final checkIn = ref.watch(activityStreakProvider);
     final recent = ref.watch(allRecentPracticeProvider).firstOrNull;
     final catalog = ref.watch(roleplayCollectionProvider).valueOrNull;
+    final mode = ref.watch(learningModeProvider).valueOrNull;
     final recommendations = [
-      for (final theme in tutoringThemes)
-        for (final lesson in theme.lessons) tutoringCard(theme, lesson),
-      ...?catalog?.scenarios.map(roleplayCard),
+      for (final item in recommendedTutoring(mode, onePerTheme: mode != null))
+        tutoringCard(item.theme, item.lesson),
+      ...recommendedRoleplays(catalog?.scenarios ?? [], mode).map(roleplayCard),
     ];
-    final chosen = recommendations[_selection % recommendations.length];
+    final chosen = recommendations.isEmpty
+        ? null
+        : recommendations[_selection % recommendations.length];
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: PageBackground(
@@ -155,14 +159,19 @@ class _HomePageState extends ConsumerState<HomePage>
               SizedBox(height: compact ? 12 : 20),
               const PracticeSectionTitle('为你推荐'),
               SizedBox(height: compact ? 6 : 10),
-              _HomeRecommendation(
-                item: chosen,
-                compact: compact,
-                onRefresh: () => setState(() {
-                  _selection +=
-                      1 + Random().nextInt(recommendations.length - 1);
-                }),
-              ),
+              if (chosen != null)
+                _HomeRecommendation(
+                  item: chosen,
+                  compact: compact,
+                  onRefresh: recommendations.length < 2
+                      ? null
+                      : () => setState(() {
+                          _selection +=
+                              1 + Random().nextInt(recommendations.length - 1);
+                        }),
+                )
+              else
+                const Text('暂无同档推荐，可在对话页浏览全部练习。'),
             ],
           ),
         ),
@@ -231,7 +240,7 @@ class _HomeRecommendation extends StatelessWidget {
   });
   final PracticeCardData item;
   final bool compact;
-  final VoidCallback onRefresh;
+  final VoidCallback? onRefresh;
 
   @override
   Widget build(BuildContext context) {

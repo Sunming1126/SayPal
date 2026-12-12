@@ -15,6 +15,7 @@ import '../models/chat_session.dart';
 import '../providers/chat_session_providers.dart';
 import '../voice/voice_chat_controller.dart';
 import '../voice/voice_chat_providers.dart';
+import '../data/free_chat_topics.dart';
 import '../widgets/free_chat_topic_picker.dart';
 import '../widgets/free_chat_translation_sheet.dart';
 
@@ -172,7 +173,10 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
                   avatar: const Icon(Icons.forum_outlined, size: 16),
                   label: const Text('选择话题'),
                   onPressed: !state.canStartTurn ? null : () async {
-                    final topic = await pickFreeChatTopic(context);
+                    final topic = await pickFreeChatTopic(
+                      context,
+                      mode: controller.sessionContext.learningMode,
+                    );
                     if (mounted && topic != null) _askTopic(controller, topic);
                   },
                 ),
@@ -180,7 +184,11 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
                   avatar: const Icon(Icons.shuffle_rounded, size: 16),
                   label: const Text('随机话题'),
                   onPressed: !state.canStartTurn ? null : () => _askTopic(
-                    controller, randomFreeChatTopic(excludingQuestion: _lastTopicQuestion),
+                    controller,
+                    randomFreeChatTopic(
+                      mode: controller.sessionContext.learningMode,
+                      excludingQuestion: _lastTopicQuestion,
+                    ),
                   ),
                 ),
                 ActionChip(

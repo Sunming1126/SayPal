@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../learning_mode/providers/learning_mode_providers.dart';
+import '../../learning_mode/widgets/learning_mode_picker.dart';
 import '../auth_strings_zh.dart';
 import '../providers/auth_providers.dart';
 
@@ -50,6 +52,18 @@ class AuthPage extends ConsumerWidget {
                   ),
                   enabledProviders: enabledProviders,
                   onAuthenticated: (AuthSession session) async {
+                    if (session.isNewUser) {
+                      final mode = await ref.read(
+                        accountLearningModeProvider(session.userId).future,
+                      );
+                      if (mode == null && context.mounted) {
+                        await showLearningModePicker(
+                          context,
+                          userId: session.userId,
+                          onboarding: true,
+                        );
+                      }
+                    }
                     if (context.mounted) Navigator.pop(context);
                   },
                   onMessage: (String message) {

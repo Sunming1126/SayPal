@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../learning_mode/providers/learning_mode_providers.dart';
 import 'conversation_context.dart';
 import 'buffered_pcm_recorder.dart';
 import 'voice_conversation_controller.dart';
@@ -23,6 +24,7 @@ final voiceConversationProvider = StateNotifierProvider.autoDispose
   (ref, context) => VoiceConversationController(
     ref.watch(voiceTransportFactoryProvider),
     context: context,
+    loadLearningMode: () => ref.read(learningModeProvider.future),
     savePractice: ref.watch(voicePracticeSinkProvider),
     recorderFactory: ref.watch(pcmRecorderFactoryProvider),
     useTransportRecording: ref.watch(nativeVoiceRecordingProvider),

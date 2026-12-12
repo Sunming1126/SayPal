@@ -1,3 +1,5 @@
+import '../../learning_mode/models/learning_mode.dart';
+
 class RoleplayCatalog {
   const RoleplayCatalog({required this.categories, required this.scenarios});
 
@@ -45,6 +47,7 @@ class RoleplayScenario {
       required this.aiRole,
       required this.situation,
       required this.opening,
+      this.beginnerOpening,
       required this.objectives});
   final String id,
       categoryId,
@@ -58,7 +61,10 @@ class RoleplayScenario {
       situation,
       opening;
   final int? featuredOrder;
+  final String? beginnerOpening;
   final List<String> objectives;
+  LearningMode? get learningMode =>
+      LearningMode.values.where((mode) => mode.label == difficulty).firstOrNull;
   factory RoleplayScenario.fromJson(Map<String, dynamic> json) =>
       RoleplayScenario(
         id: json['id'] as String,
@@ -73,6 +79,7 @@ class RoleplayScenario {
         aiRole: json['aiRole'] as String,
         situation: json['situation'] as String,
         opening: json['opening'] as String,
+        beginnerOpening: json['beginnerOpening'] as String?,
         objectives: (json['objectives'] as List<dynamic>).cast<String>(),
       );
 }
@@ -113,15 +120,18 @@ class SceneDraftSeed {
     required this.learnerRole,
     required this.aiRole,
     required this.situation,
+    this.learningMode,
   });
 
   final String learnerRole;
   final String aiRole;
   final String situation;
+  final LearningMode? learningMode;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'learnerRole': learnerRole,
         'aiRole': aiRole,
         'situation': situation,
+        if (learningMode != null) 'learningMode': learningMode!.name,
       };
 }

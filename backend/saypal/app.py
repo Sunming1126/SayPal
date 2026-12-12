@@ -14,7 +14,8 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 
 from .providers import Providers
-from .practice_catalog import progress_after_turn, prompt_for, validate_context
+from .learning_modes import draft_goals, learning_mode
+from .practice_catalog import conversation_prompt, progress_after_turn, validate_context
 from .rtc_gateway import RtcGateway
 
 logger = logging.getLogger('saypal.voice')
@@ -77,11 +78,7 @@ def create_app(provider=None):
         try:
             if raw_context is not None and not isinstance(raw_context, dict):
                 raise ValueError('invalid_context')
-            context = (
-                None
-                if not raw_context or raw_context.get('kind') == 'freeChat'
-                else validate_context(raw_context)
-            )
+            context = validate_context(raw_context) if raw_context else None
             return rtc.bootstrap(context)
         except ValueError:
             raise HTTPException(status_code=400, detail='invalid_context') from None
@@ -153,7 +150,11 @@ def create_app(provider=None):
         if not isinstance(idea, str) or not 0 < len(idea.strip()) <= 160:
             raise HTTPException(status_code=400, detail='invalid_idea')
         try:
-            generated = await upstream.generate_scene_draft(idea.strip())
+            mode = learning_mode(body.get('learningMode'))
+            generated = (
+                await upstream.generate_scene_draft(idea.strip(), goals_instruction=draft_goals(mode))
+                if mode else await upstream.generate_scene_draft(idea.strip())
+            )
             context = validate_context({**generated, 'kind': 'customRoleplay'})
             item = context['item']
             return {'id': 'draft-' + str(uuid4()), 'title': item['title'], 'learnerRole': item['learnerRole'],
@@ -307,9 +308,9 @@ async def run_session(ws, upstream):
                 await ws.send_json({'type': 'transcript', 'id': turn_id, 'text': text})
             pending = history + [{'role': 'user', 'content': text}]
             buffer = ''
-            context_prompt = prompt_for(context) if context else ''
+            system_prompt = conversation_prompt(context, Providers._tutor_prompt())
             try:
-                stream = (upstream.stream_reply(pending, context_prompt)
+                stream = (upstream.stream_reply(pending, system_prompt)
                           if context else upstream.stream_reply(pending))
                 async for delta in stream:
                     buffer += delta
@@ -324,7 +325,7 @@ async def run_session(ws, upstream):
                 # content and charge for a second complete response.
                 if sentence_ids or not hasattr(upstream, 'reply'):
                     raise
-                fallback = (await upstream.reply(pending, context_prompt)
+                fallback = (await upstream.reply(pending, system_prompt)
                             if context else await upstream.reply(pending))
                 buffer = fallback.get('reply', '') if isinstance(fallback, dict) else ''
             ready, _ = split_ready_sentences(buffer, flush=True)
@@ -333,7 +334,7 @@ async def run_session(ws, upstream):
             if not sentences:
                 raise ValueError('empty_stream_reply')
             history[:] = (pending + [{'role': 'assistant', 'content': ' '.join(sentences)}])[-16:]
-            if context:
+            if context and context['kind'] != 'freeChat':
                 await ws.send_json(progress_after_turn(context, text))
             if len(metadata_jobs) < 2:
                 keys = set(zip(sentence_ids, sentences))
@@ -355,11 +356,12 @@ async def run_session(ws, upstream):
             if show_transcript:
                 await ws.send_json({'type': 'transcript', 'id': turn_id, 'text': text})
             pending = history + [{'role': 'user', 'content': text}]
-            result = await upstream.reply(pending)
+            result = (await upstream.reply(pending, conversation_prompt(context, Providers._tutor_prompt()))
+                      if context else await upstream.reply(pending))
             reply_id = str(uuid4())
             history[:] = (pending + [{'role': 'assistant', 'content': result['reply']}])[-16:]
             await ws.send_json({'type': 'reply', 'id': reply_id, 'userId': turn_id, **result})
-            if context:
+            if context and context['kind'] != 'freeChat':
                 await ws.send_json(progress_after_turn(context, text))
             try:
                 audio = await upstream.speak(result['reply'])

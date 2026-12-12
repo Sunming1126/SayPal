@@ -9,6 +9,7 @@ class DemoAuthService implements AuthService {
       StreamController<AuthSession?>.broadcast();
 
   AuthSession? _session;
+  final Set<String> _knownSocialAccounts = {};
 
   @override
   Stream<AuthSession?> authStateChanges() async* {
@@ -26,7 +27,7 @@ class DemoAuthService implements AuthService {
     required String displayName,
     required String password,
   }) async =>
-      _signIn(email, displayName);
+      _signIn(email, displayName, isNewUser: true);
 
   @override
   Future<AuthSession> registerWithEmailCode({
@@ -36,7 +37,7 @@ class DemoAuthService implements AuthService {
     required String challengeId,
     required String code,
   }) async =>
-      _signIn(email, displayName);
+      _signIn(email, displayName, isNewUser: true);
 
   @override
   Future<AuthSession> login({
@@ -63,11 +64,11 @@ class DemoAuthService implements AuthService {
 
   @override
   Future<AuthSession> signInWithGoogle() async =>
-      _signIn('demo.google@saypal.local', '演示用户');
+      _signInSocial('demo.google@saypal.local');
 
   @override
   Future<AuthSession> signInWithApple() async =>
-      _signIn('demo.apple@saypal.local', '演示用户');
+      _signInSocial('demo.apple@saypal.local');
 
   @override
   Future<void> sendPasswordResetEmail(String email) async {}
@@ -85,12 +86,16 @@ class DemoAuthService implements AuthService {
   @override
   Future<void> deleteAccount() async => logout();
 
-  AuthSession _signIn(String email, String displayName) {
+  AuthSession _signInSocial(String email) =>
+      _signIn(email, '演示用户', isNewUser: _knownSocialAccounts.add(email));
+
+  AuthSession _signIn(String email, String displayName, {bool isNewUser = false}) {
     final session = AuthSession(
-      userId: 'demo-user',
+      userId: 'demo:${email.trim().toLowerCase()}',
       displayName: displayName,
       email: email,
       isMock: true,
+      isNewUser: isNewUser,
     );
     _session = session;
     _controller.add(session);

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import '../../../core/config/app_config.dart';
 import '../../../core/config/service_endpoint.dart';
+import '../../learning_mode/models/learning_mode.dart';
 import '../models/practice_catalog.dart';
 
 abstract interface class SceneDraftRepository {
@@ -19,6 +20,7 @@ class LocalSceneDraftApi implements SceneDraftRepository {
       learnerRole: seed.learnerRole.trim(),
       aiRole: seed.aiRole.trim(),
       situation: seed.situation.trim(),
+      learningMode: seed.learningMode,
     );
     final uri = resolveServiceEndpoint(_baseUrl, 'scene-draft');
     if (uri == null || !uri.hasScheme) return _fallback(trimmed);
@@ -72,7 +74,11 @@ class LocalSceneDraftApi implements SceneDraftRepository {
       learnerRole: learnerRole,
       aiRole: aiRole,
       situation: situation,
-      objectives: ticket
+      objectives: seed.learningMode == LearningMode.advanced
+          ? const ['清楚阐明自己的诉求和依据', '回应对方疑问并比较方案', '用得体的表达总结决定']
+          : seed.learningMode == LearningMode.intermediate
+          ? const ['用完整句子说明需求', '追问一个细节并解释原因', '确认结果并礼貌结束']
+          : ticket
           ? const <String>['礼貌打招呼', '询问票价或时间', '说谢谢并告别']
           : food
               ? const <String>['礼貌打招呼', '说出想要的食物', '确认并感谢对方']

@@ -10,6 +10,7 @@ import '../../../core/theme/page_background.dart';
 import '../../../core/widgets/adventure_widgets.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../learning_mode/widgets/learning_mode_tile.dart';
 import '../../membership/membership_gate.dart';
 import '../../membership/providers/membership_providers.dart';
 import '../../membership/widgets/membership_summary_card.dart';
@@ -66,6 +67,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 ),
                 const SizedBox(height: 16),
                 _ProfileDataStrip(overview: overview),
+                const SizedBox(height: 16),
+                const LearningModeTile(),
                 const SizedBox(height: 16),
                 const PageBackgroundPicker(),
                 const SizedBox(height: 16),

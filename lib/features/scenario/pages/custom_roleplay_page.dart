@@ -4,6 +4,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common_widgets.dart';
+import '../../learning_mode/providers/learning_mode_providers.dart';
 import '../../realtime/voice/conversation_context.dart';
 import '../../realtime/voice/pages/practice_conversation_page.dart';
 import '../models/practice_catalog.dart';
@@ -202,12 +203,15 @@ class _CustomRoleplayPageState extends ConsumerState<CustomRoleplayPage> {
       _localFallback = false;
     });
     try {
+      final mode = await ref.read(learningModeProvider.future);
+      if (!mounted) return;
       final CustomSceneDraft draft =
           await ref.read(sceneDraftRepositoryProvider).generate(
                 SceneDraftSeed(
                   learnerRole: _learner.text,
                   aiRole: _ai.text,
                   situation: _situation.text,
+                  learningMode: mode,
                 ),
               );
       if (!mounted) return;
