@@ -25,6 +25,29 @@ class PromptRecorder:
 
 
 class LearningModeTest(unittest.TestCase):
+    def test_variant_owns_its_prompt_even_if_the_profile_uses_another_level(self):
+        openers = {
+            'beginner': 'Milk or juice?',
+            'intermediate': 'What drink and size',
+            'advanced': 'What matters most in a replacement?',
+        }
+        for level, opener in openers.items():
+            packet = {
+                'kind': 'customRoleplay', 'catalogId': 'cafe-order',
+                'learningMode': 'advanced' if level == 'beginner' else 'beginner',
+                'roleplayLevel': level, 'objectives': ['ignored client goals'],
+            }
+            context = validate_context(packet)
+            self.assertEqual(context['learningMode'], level)
+            self.assertEqual(len(context['item']['objectives']), 3)
+            prompt = conversation_prompt(context, '')
+            self.assertIn(opener, prompt)
+            self.assertNotIn('ignored client goals', prompt)
+        with self.assertRaisesRegex(ValueError, 'unknown_roleplay_level'):
+            validate_context({'kind': 'roleplay', 'catalogId': 'neighbor-chat', 'roleplayLevel': 'advanced'})
+        legacy = validate_context({'kind': 'roleplay', 'catalogId': 'cafe-order'})
+        self.assertEqual(legacy['item']['objectives'][0], '说明想要的饮品')
+
     def test_scene_goals_and_learner_mode_are_independent(self):
         context = validate_context({
             'kind': 'roleplay',

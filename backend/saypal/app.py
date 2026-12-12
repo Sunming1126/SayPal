@@ -334,7 +334,7 @@ async def run_session(ws, upstream):
             if not sentences:
                 raise ValueError('empty_stream_reply')
             history[:] = (pending + [{'role': 'assistant', 'content': ' '.join(sentences)}])[-16:]
-            if context and context['kind'] != 'freeChat':
+            if context and context['kind'] != 'freeChat' and not context.get('roleplayLevel'):
                 await ws.send_json(progress_after_turn(context, text))
             if len(metadata_jobs) < 2:
                 keys = set(zip(sentence_ids, sentences))
@@ -361,7 +361,7 @@ async def run_session(ws, upstream):
             reply_id = str(uuid4())
             history[:] = (pending + [{'role': 'assistant', 'content': result['reply']}])[-16:]
             await ws.send_json({'type': 'reply', 'id': reply_id, 'userId': turn_id, **result})
-            if context and context['kind'] != 'freeChat':
+            if context and context['kind'] != 'freeChat' and not context.get('roleplayLevel'):
                 await ws.send_json(progress_after_turn(context, text))
             try:
                 audio = await upstream.speak(result['reply'])

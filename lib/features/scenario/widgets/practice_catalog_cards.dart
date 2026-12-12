@@ -18,7 +18,7 @@ PracticeCardData roleplayCard(RoleplayScenario scenario) => (
   title: scenario.title,
   subtitle: scenario.difficulty,
   artwork: scenario.imageAsset,
-  route: '/scenario/roleplay/${scenario.id}',
+  route: scenario.practiceRoute,
   tutoring: false,
 );
 

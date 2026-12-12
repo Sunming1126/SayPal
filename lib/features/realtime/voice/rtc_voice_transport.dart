@@ -799,7 +799,8 @@ class RtcVoiceTransport implements VoiceTransport {
   void _finishReply() {
     if (!_awaitingReply || _closed) return;
     _clearReply();
-    if ((_context.kind == ConversationKind.roleplay ||
+    if (_context.goalCriteria == null &&
+        (_context.kind == ConversationKind.roleplay ||
             _context.kind == ConversationKind.customRoleplay) &&
         _completedObjectives < _context.objectives.length) {
       _events.add({

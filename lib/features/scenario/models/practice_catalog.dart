@@ -1,4 +1,5 @@
 import '../../learning_mode/models/learning_mode.dart';
+import 'roleplay_goal_criteria.dart';
 
 class RoleplayCatalog {
   const RoleplayCatalog({required this.categories, required this.scenarios});
@@ -48,6 +49,9 @@ class RoleplayScenario {
       required this.situation,
       required this.opening,
       this.beginnerOpening,
+      this.variantLevel,
+      this.variants = const {},
+      this.goalCriteria,
       required this.objectives});
   final String id,
       categoryId,
@@ -62,11 +66,41 @@ class RoleplayScenario {
       opening;
   final int? featuredOrder;
   final String? beginnerOpening;
+  final LearningMode? variantLevel;
+  final Map<LearningMode, RoleplayScenario> variants;
+  final RoleplayGoalCriteria? goalCriteria;
   final List<String> objectives;
+
   LearningMode? get learningMode =>
       LearningMode.values.where((mode) => mode.label == difficulty).firstOrNull;
-  factory RoleplayScenario.fromJson(Map<String, dynamic> json) =>
-      RoleplayScenario(
+
+  RoleplayScenario? forLevel(LearningMode? level) {
+    if (variants.isEmpty) {
+      return level == null || level == learningMode ? this : null;
+    }
+    return level == null
+        ? variants[learningMode] ?? variants.values.first
+        : variants[level];
+  }
+
+  String get practiceRoute => '/scenario/roleplay/$id'
+      '${variantLevel == null ? '' : '?level=${variantLevel!.name}'}';
+
+  factory RoleplayScenario.fromJson(
+    Map<String, dynamic> json, {
+    LearningMode? variantLevel,
+  }) {
+    final variantData = json['variants'] as Map<String, dynamic>? ?? {};
+    final variants = {
+      for (final mode in LearningMode.values)
+        if (variantData[mode.name] case final Map<String, dynamic> level)
+          mode: RoleplayScenario.fromJson(
+            {...json, ...level, 'variants': null, 'difficulty': mode.label},
+            variantLevel: mode,
+          ),
+    };
+    final criteria = json['goalCriteria'] as List<dynamic>?;
+    return RoleplayScenario(
         id: json['id'] as String,
         categoryId: json['categoryId'] as String,
         category: json['category'] as String,
@@ -80,8 +114,14 @@ class RoleplayScenario {
         situation: json['situation'] as String,
         opening: json['opening'] as String,
         beginnerOpening: json['beginnerOpening'] as String?,
+        variants: Map.unmodifiable(variants),
+        variantLevel: variantLevel,
+        goalCriteria: criteria == null
+            ? null
+            : RoleplayGoalCriteria.fromJson(criteria),
         objectives: (json['objectives'] as List<dynamic>).cast<String>(),
       );
+  }
 }
 
 class CustomSceneDraft {

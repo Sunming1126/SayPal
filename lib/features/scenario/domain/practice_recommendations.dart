@@ -9,16 +9,14 @@ List<RoleplayScenario> recommendedRoleplays(
   LearningMode? mode, {
   bool featuredOnly = false,
 }) {
-  if (mode != null) {
-    return scenarios
-        .where((scenario) => scenario.learningMode == mode)
-        .toList();
-  }
-  if (!featuredOnly) return scenarios;
-  final featured =
-      scenarios.where((item) => item.featuredOrder != null).toList()
-        ..sort((a, b) => a.featuredOrder!.compareTo(b.featuredOrder!));
-  return featured.isEmpty ? scenarios : featured;
+  final matching = scenarios
+      .map((scene) => scene.forLevel(mode))
+      .whereType<RoleplayScenario>()
+      .toList();
+  if (mode != null || !featuredOnly) return matching;
+  final featured = matching.where((item) => item.featuredOrder != null).toList()
+    ..sort((a, b) => a.featuredOrder!.compareTo(b.featuredOrder!));
+  return featured.isEmpty ? matching : featured;
 }
 
 Iterable<TutoringRecommendation> recommendedTutoring(

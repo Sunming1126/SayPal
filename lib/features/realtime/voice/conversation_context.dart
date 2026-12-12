@@ -1,4 +1,5 @@
 import '../../learning_mode/models/learning_mode.dart';
+import '../../scenario/models/roleplay_goal_criteria.dart';
 
 /// A constrained conversation description shared by chat, role play and tutor.
 /// It is data, never a client-supplied system prompt.
@@ -21,6 +22,8 @@ class ConversationContext {
     this.objectives = const <String>[],
     this.stageIndex = 0,
     this.learningMode,
+    this.roleplayLevel,
+    this.goalCriteria,
   });
 
   const ConversationContext.freeChat() : this(kind: ConversationKind.freeChat);
@@ -34,6 +37,12 @@ class ConversationContext {
   final List<String> objectives;
   final int stageIndex;
   final LearningMode? learningMode;
+  final LearningMode? roleplayLevel;
+  final RoleplayGoalCriteria? goalCriteria;
+
+  String get roleplayRoute =>
+      '/scenario/roleplay/$catalogId'
+      '${roleplayLevel == null ? '' : '?level=${roleplayLevel!.name}'}';
 
   bool get needsConfiguration =>
       kind != ConversationKind.freeChat || learningMode != null;
@@ -50,11 +59,16 @@ class ConversationContext {
       objectives: objectives,
       stageIndex: stageIndex,
       learningMode: mode,
+      roleplayLevel: roleplayLevel,
+      goalCriteria: goalCriteria,
     );
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-    'kind': kind.name,
+    // Older backends can use the bounded scene fields on a variant request.
+    'kind': roleplayLevel != null
+        ? ConversationKind.customRoleplay.name
+        : kind.name,
     if (catalogId != null) 'catalogId': catalogId,
     if (title.isNotEmpty) 'title': title,
     if (learnerRole.isNotEmpty) 'learnerRole': learnerRole,
@@ -63,5 +77,6 @@ class ConversationContext {
     if (objectives.isNotEmpty) 'objectives': objectives,
     'stageIndex': stageIndex,
     if (learningMode != null) 'learningMode': learningMode!.name,
+    if (roleplayLevel != null) 'roleplayLevel': roleplayLevel!.name,
   };
 }

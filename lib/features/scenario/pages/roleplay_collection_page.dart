@@ -12,6 +12,7 @@ import '../models/practice_catalog.dart';
 import '../providers/practice_providers.dart';
 import '../widgets/roleplay_artwork.dart';
 import '../widgets/learning_mode_filter.dart';
+import '../widgets/roleplay_scenario_card.dart';
 
 class RoleplayCollectionPage extends ConsumerStatefulWidget {
   const RoleplayCollectionPage.category({required this.categoryId, super.key})
@@ -67,15 +68,20 @@ class _RoleplayCollectionPageState
         if (item.id == widget.categoryId) category = item;
       }
     }
+    final currentMode = ref.watch(learningModeProvider).valueOrNull;
+    final themes = {for (final scene in catalog.scenarios) scene.id: scene};
     final List<RoleplayScenario> scenarios = widget.recommendedOnly
         ? recommendedRoleplays(
             catalog.scenarios,
-            ref.watch(learningModeProvider).valueOrNull,
+            currentMode,
             featuredOnly: true,
           )
         : catalog.scenarios
-            .where((item) => item.categoryId == category?.id &&
-                (_filter == null || item.learningMode == _filter))
+            .where((item) => item.categoryId == category?.id)
+            .map((item) => _filter == null
+                ? item.forLevel(currentMode) ?? item.forLevel(null)
+                : item.forLevel(_filter))
+            .whereType<RoleplayScenario>()
             .toList();
     final Color start = widget.recommendedOnly
         ? const Color(0xFFE8EEFF)
@@ -129,7 +135,13 @@ class _RoleplayCollectionPageState
                     itemBuilder: (BuildContext context, int index) =>
                         Padding(
                       padding: const EdgeInsets.fromLTRB(7, 28, 7, 18),
-                      child: _ScenarioPageCard(item: scenarios[index]),
+                      child: RoleplayScenarioCard(
+                        key: ValueKey(scenarios[index].practiceRoute),
+                        initialScenario: scenarios[index],
+                        variants: !widget.recommendedOnly && _filter == null
+                            ? themes[scenarios[index].id]!.variants
+                            : const {},
+                      ),
                     ),
                   ),
                 ),
@@ -200,124 +212,4 @@ class _CollectionHeader extends StatelessWidget {
           ],
         ),
       );
-}
-
-class _ScenarioPageCard extends ConsumerWidget {
-  const _ScenarioPageCard({required this.item});
-
-  final RoleplayScenario item;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final Set<String> favorites =
-        ref.watch(roleplayFavoritesProvider).valueOrNull ?? const <String>{};
-    final bool favorite = favorites.contains(item.id);
-    return Material(
-      color: Colors.white,
-      elevation: 4,
-      shadowColor: const Color(0x2815213A),
-      borderRadius: BorderRadius.circular(34),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
-        child: Column(
-          children: <Widget>[
-            Stack(
-              children: <Widget>[
-                AspectRatio(
-                  aspectRatio: 1.08,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    child: RoleplayArtwork(
-                      asset: item.imageAsset,
-                      fallback: const Color(0xFFE8EEFA),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 10,
-                  right: 10,
-                  child: Material(
-                    color: Colors.white.withValues(alpha: .86),
-                    shape: const CircleBorder(),
-                    child: IconButton(
-                      key: ValueKey<String>('collection-favorite-${item.id}'),
-                      tooltip: favorite ? '取消收藏' : '收藏',
-                      onPressed: () => ref
-                          .read(roleplayFavoritesProvider.notifier)
-                          .toggle(item.id),
-                      icon: Icon(
-                        favorite
-                            ? Icons.bookmark_rounded
-                            : Icons.bookmark_border_rounded,
-                        color: favorite
-                            ? AppColors.primary
-                            : AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            Text(
-              item.title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 25,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              item.situation,
-              textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 15,
-                height: 1.45,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceMuted,
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: Text(
-                item.difficulty,
-                style: const TextStyle(
-                  color: AppColors.primaryDark,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              height: 56,
-              child: FilledButton(
-                key: ValueKey<String>('start-roleplay-${item.id}'),
-                onPressed: () =>
-                    context.push('/scenario/roleplay/${item.id}'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF172033),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                ),
-                child: const Text(
-                  '开始练习',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

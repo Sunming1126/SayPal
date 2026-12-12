@@ -53,13 +53,94 @@
       "category": "生活",
       "title": "咖啡厅点单",
       "icon": "local_cafe",
-      "imageAsset": "assets/images/roleplay/scenarios/cafe-order.webp",
+      "imageAsset": "assets/images/roleplay/scenarios/cafe-order-beginner.webp",
       "difficulty": "初级",
+      "featuredOrder": 0,
       "learnerRole": "顾客",
       "aiRole": "咖啡师",
       "situation": "在咖啡厅询问饮品并完成点单。",
       "opening": "Hello! What can I get for you today?",
-      "objectives": ["说明想要的饮品", "确认规格或口味", "礼貌完成点单"]
+      "objectives": ["说明想要的饮品", "确认规格或口味", "礼貌完成点单"],
+      "variants": {
+        "beginner": {
+          "imageAsset": "assets/images/roleplay/scenarios/cafe-order-beginner.webp",
+          "learnerRole": "来点饮料的小顾客",
+          "aiRole": "耐心的咖啡店店员",
+          "situation": "从牛奶、果汁或热巧克力中选一种，说出杯型并道谢。店员每次给两个选项，卡住时示范一句。",
+          "opening": "Hi! Milk or juice?",
+          "objectives": [
+            "说出想喝的饮料",
+            "选小杯或大杯",
+            "礼貌地说谢谢"
+          ],
+          "goalCriteria": [
+            [
+              "\\b(?:milk|juice|water|hot chocolate|lemonade)\\b"
+            ],
+            [
+              "\\b(?:small|big|large|little)\\b"
+            ],
+            [
+              "\\b(?:thanks|thank you|thank you very much)\\b"
+            ]
+          ]
+        },
+        "intermediate": {
+          "imageAsset": "assets/images/roleplay/scenarios/cafe-order-intermediate.webp",
+          "learnerRole": "放学后和同学来的学生",
+          "aiRole": "自然有礼的咖啡师",
+          "situation": "用完整句点饮料，说明杯型。接着提出一项口味要求并说出原因，最后确认堂食或带走。",
+          "opening": "Hi there! What drink and size would you like today?",
+          "objectives": [
+            "用完整句点单并说明杯型",
+            "提出一项调整并解释原因",
+            "用完整句确认堂食或带走"
+          ],
+          "goalCriteria": [
+            [
+              "\\b(?:can|could|may) i (?:have|get|order)\\b|\\b(?:i(?:['’]d| would) like|i want|i(?:['’]ll| will) (?:have|take|get))\\b",
+              "\\b(?:small|medium|large|regular|big)\\b",
+              "\\b(?:milk|juice|tea|latte|coffee|chocolate|lemonade|water|mocha|cappuccino|smoothie)\\b"
+            ],
+            [
+              "\\b(?:no|less|more|extra|without|half|swap|instead|decaf|sugar[- ]free|non[- ]dairy|on the side)\\b",
+              "\\b(?:because|since|so that|as i)\\b"
+            ],
+            [
+              "\\b(?:for here|to go|take ?away|eat in|drink (?:it )?here|have (?:it )?here)\\b",
+              "\\b(?:i|we|it|that|please)\\b"
+            ]
+          ]
+        },
+        "advanced": {
+          "imageAsset": "assets/images/roleplay/scenarios/cafe-order-advanced.webp",
+          "learnerRole": "在校园咖啡厅点单的大学生",
+          "aiRole": "熟悉菜单的咖啡师",
+          "situation": "首选燕麦拿铁售罄。说明你的要求，比较店员提出的替代方案，确认最终替换和价格。",
+          "opening": "Sorry, we’re out of oat lattes. What matters most in a replacement?",
+          "objectives": [
+            "礼貌提出替代方案并说明限制",
+            "比较两个选项并解释取舍",
+            "确认最终替换并核对价格"
+          ],
+          "goalCriteria": [
+            [
+              "\\b(?:could|would|can|do you have|is there|please)\\b",
+              "\\b(?:instead|alternative|substitute|replacement|option|swap|recommend)\\b",
+              "\\b(?:dairy|lactose|caffeine|decaf|sugar|allerg\\w*|budget|spend|pay|dollars?|price|under|sweet)\\b"
+            ],
+            [
+              "\\b(?:but|whereas|while|rather|instead of|compared (?:to|with)|than|on the other hand)\\b",
+              "\\b(?:because|since|so|as it|would prefer|i(?:['’]d| would) (?:go|choose|prefer)|better option)\\b",
+              "\\b(?:milk|latte|tea|coffee|chocolate|mocha|cappuccino|decaf|oat|soy|almond|price|sweetness|caffeine|dairy)\\b"
+            ],
+            [
+              "\\b(?:i(?:['’]ll| will) (?:take|have|go with)|i(?:['’]d| would) like|let(?:['’]s| us) go with|that works|please change|could you (?:make|switch|confirm))\\b",
+              "\\b(?:price|cost|total|how much|charge|extra|same price|dollars?)\\b"
+            ]
+          ]
+        }
+      }
     },
     {
       "id": "neighbor-chat",
@@ -67,7 +148,7 @@
       "category": "生活",
       "title": "认识新邻居",
       "icon": "home",
-      "imageAsset": "assets/images/roleplay/scenarios/neighbor-chat.webp",
+      "imageAsset": "assets/images/roleplay/scenarios/neighbor-chat-beginner.webp",
       "difficulty": "初级",
       "featuredOrder": 1,
       "learnerRole": "住户",
@@ -143,7 +224,7 @@
       "category": "公共服务",
       "title": "医院挂号",
       "icon": "medical_services",
-      "imageAsset": "assets/images/roleplay/scenarios/clinic-registration.webp",
+      "imageAsset": "assets/images/roleplay/scenarios/clinic-registration-beginner.webp",
       "difficulty": "初级",
       "featuredOrder": 4,
       "learnerRole": "就诊者",

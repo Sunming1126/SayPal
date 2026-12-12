@@ -275,7 +275,7 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
   Future<void> _connectWithRetries() async {
     final int epoch = _epoch;
     final loadMode = loadLearningMode;
-    if (loadMode != null) {
+    if (loadMode != null && context.roleplayLevel == null) {
       LearningMode? mode;
       try {
         mode = await loadMode();
@@ -413,6 +413,7 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
           );
         case 'tutor_progress':
         case 'practice_progress':
+          if (sessionContext.goalCriteria != null) break;
           state = state.copy(
             progressLabel: event['label'] as String? ?? '继续加油',
             completedObjectives:
@@ -453,13 +454,19 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
             state = state.copy(spokenTurns: _spokenTurns);
           }
           final String transcript = event['text'] as String;
+          final goals = sessionContext.goalCriteria;
           final bool alreadyShown = state.messages.any(
             (VoiceMessage message) =>
                 message.child &&
                 message.text == transcript &&
                 message.id == state.pendingTurnId,
           );
+          final completed = goals?.advance(state.completedObjectives, transcript);
           state = state.copy(
+            completedObjectives: completed ?? state.completedObjectives,
+            progressLabel: completed != null && completed > state.completedObjectives
+                ? '完成了新的表达目标！'
+                : state.progressLabel,
             messages: alreadyShown
                 ? state.messages
                 : _withMessage(

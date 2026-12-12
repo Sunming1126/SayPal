@@ -199,6 +199,7 @@ GoRouter buildAppRouter(Ref ref) {
         builder: (BuildContext context, GoRouterState state) =>
             RoleplaySessionPage(
               scenarioId: state.pathParameters['scenarioId']!,
+              level: state.uri.queryParameters['level'],
             ),
       ),
       GoRoute(

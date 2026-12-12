@@ -29,6 +29,14 @@ def validate_context(raw):
         raise ValueError('invalid_context')
     kind = raw.get('kind')
     mode = learning_mode(raw.get('learningMode'))
+    if kind in ('roleplay', 'customRoleplay') and 'roleplayLevel' in raw:
+        level = learning_mode(raw['roleplayLevel'])
+        scene = roleplays().get(raw.get('catalogId'))
+        variant = scene.get('variants', {}).get(level) if scene else None
+        if not variant:
+            raise ValueError('unknown_roleplay_level')
+        return {'kind': 'roleplay', 'item': {**scene, **variant},
+                'completed': 0, 'learningMode': level, 'roleplayLevel': level}
     if kind == 'freeChat':
         return {'kind': kind, 'learningMode': mode} if mode else None
     if kind == 'roleplay':
@@ -68,8 +76,10 @@ def prompt_for(context):
     if kind in ('roleplay', 'customRoleplay'):
         item = context['item']
         instructions = (
-            'Stay in the named AI role and lead the learner through the goals in order. '
-            'Keep the practice goals at the scene level and use the selected teaching style. '
+            'Stay in the named AI role. Give the learner a chance to show each goal '
+            'in order. When the learner has not shown a goal, ask a simpler question '
+            'or give a helpful example, then let them try again. A greeting or an '
+            'unrelated answer alone does not complete a goal. '
             if context.get('learningMode') else
             'You are Xiaolan, role-playing with a Chinese primary-school child. '
             'Reply in English only, one short sentence at a time, then wait. '
@@ -80,6 +90,7 @@ def prompt_for(context):
             instructions
             + f"Scene: {item['title']}. Learner role: {item['learnerRole']}. AI role: {item['aiRole']}. "
             f"Situation: {item['situation']}. Goals: {'; '.join(item['objectives'])}."
+            + (f"Opening already shown to the learner: {item['opening']}" if context.get('roleplayLevel') else '')
         )
     course = context['course']
     if kind == 'tutorTranslation':

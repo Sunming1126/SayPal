@@ -62,6 +62,13 @@ class _PracticeConversationPageState
 
   bool get _isRoleplay => widget.context.kind == ConversationKind.roleplay ||
       widget.context.kind == ConversationKind.customRoleplay;
+
+  String get _displayTitle {
+    final level = widget.context.roleplayLevel;
+    return level == null
+        ? widget.context.title
+        : '${widget.context.title} · ${level.label}';
+  }
   Timer? _preparingTimer;
   bool _showPreparing = false;
 
@@ -76,9 +83,9 @@ class _PracticeConversationPageState
       if (_isRoleplay && id != null && !id.startsWith('video-')) {
         final route = practice.kind == ConversationKind.customRoleplay
             ? '/scenario/roleplay/custom/saved?scene=${Uri.encodeComponent(id)}'
-            : '/scenario/roleplay/$id';
+            : practice.roleplayRoute;
         unawaited(ref.read(recentPracticeProvider.notifier).record((
-          title: practice.title,
+          title: _displayTitle,
           route: route,
           tutoring: false,
         )));
@@ -338,7 +345,7 @@ class _PracticeConversationPageState
           child: Column(
             children: <Widget>[
               _RoleplayHeader(
-                title: widget.context.title,
+                title: _displayTitle,
                 muted: state.isMuted,
                 onBack: () => unawaited(_confirmExit(controller, state)),
                 onMute: () => unawaited(controller.toggleMute()),
