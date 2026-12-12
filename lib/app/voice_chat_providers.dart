@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/config/app_config.dart';
+import '../core/config/voice_auth.dart';
 import '../features/chat/voice/voice_chat_providers.dart';
 import '../features/realtime/voice/buffered_pcm_recorder.dart';
 import '../features/realtime/voice/conversation_context.dart';
@@ -12,6 +13,8 @@ import '../features/realtime/voice/voice_conversation_providers.dart'
 import '../features/realtime/voice/websocket_voice_transport.dart';
 import '../features/statistics/providers/statistics_providers.dart';
 import '../features/statistics/models/learning_stats.dart';
+
+export '../core/config/voice_auth.dart' show voiceChatTokenProvider;
 
 /// Online builds prefer RTC. WebSocket and demo are explicit build options.
 const effectiveChatTransport = AppConfig.chatTransport;
@@ -23,12 +26,6 @@ final websocketChatEnabled =
 final rtcChatEnabled = effectiveChatTransport == 'rtc';
 
 final _voiceBaseUrl = AppConfig.instance.apiBaseUrl;
-
-/// The shared token is never stored in source. A debug build can receive it
-/// once through --dart-define, then [main] keeps it in platform secure storage
-/// so subsequent runs on the same development device can use plain
-/// `flutter run`. Release builds still require explicit production auth.
-final voiceChatTokenProvider = Provider<String>((ref) => AppConfig.chatToken);
 
 final rtcVoiceSessionApiProvider = Provider<RtcVoiceSessionApi>((ref) {
   final api = RtcVoiceSessionApi(

@@ -21,7 +21,11 @@ python3 tools/fetch_online_config.py
 python3 tools/configure_ios_debug.py
 ```
 
-Windows 使用 `.local/saypal-online.json` 作为 `--dart-define-from-file` 时，旧配置需把 `SAYPAL_CHAT_TRANSPORT` 改为 `rtc`。沿用原有的语音服务地址与客户端测试 Token，无需添加火山云端密钥。`websocket` 仍可显式指定用于兼容检查。
+Windows Android 调试包可直接构建。安装并启动一次后，运行
+`python tools/provision_android_debug_voice.py emulator-5558`，其中设备编号用
+`adb devices` 核对。脚本从本机的 `.local/saypal-online.json` 读取测试访问凭证。
+重新启动 App 后，调试版将凭证导入系统安全存储并清除一次性文件。
+随后重装同签名的调试包可以沿用该凭证，APK 内无需包含 Token。
 
 ## 离线演示与本机后端
 

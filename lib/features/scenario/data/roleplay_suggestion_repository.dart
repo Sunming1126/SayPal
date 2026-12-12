@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/config/service_endpoint.dart';
 import '../../realtime/voice/conversation_context.dart';
 import '../../realtime/voice/voice_conversation_controller.dart';
@@ -27,11 +28,11 @@ abstract interface class RoleplaySuggestionRepository {
 
 class HttpRoleplaySuggestionRepository
     implements RoleplaySuggestionRepository {
-  HttpRoleplaySuggestionRepository({String? baseUrl})
-      : _baseUrl =
-            baseUrl ?? const String.fromEnvironment('SAYPAL_API_BASE_URL');
+  HttpRoleplaySuggestionRepository({String? baseUrl, this.token = AppConfig.chatToken})
+      : _baseUrl = baseUrl ?? AppConfig.instance.apiBaseUrl;
 
   final String _baseUrl;
+  final String token;
 
   String get _resolvedBaseUrl => _baseUrl.isNotEmpty
       ? _baseUrl
@@ -52,7 +53,6 @@ class HttpRoleplaySuggestionRepository
       final HttpClientRequest request =
           await client.postUrl(uri).timeout(const Duration(seconds: 10));
       request.headers.contentType = ContentType.json;
-      const String token = String.fromEnvironment('SAYPAL_CHAT_TOKEN');
       if (token.isNotEmpty) {
         request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       }

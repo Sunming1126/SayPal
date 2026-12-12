@@ -12,6 +12,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/saypal_app.dart';
+import 'app/debug_voice_credentials.dart';
 import 'app/profile_overview_repository.dart';
 import 'app/voice_chat_providers.dart';
 import 'core/config/app_config.dart';
@@ -41,25 +42,10 @@ Future<void> main() async {
   final SharedPreferences prefs = await SharedPreferences.getInstance();
   final LocalStore localStore = SharedPreferencesLocalStore(prefs);
   const FlutterSecureStorage secureStorage = FlutterSecureStorage();
-  const String compiledChatToken =
-      String.fromEnvironment('SAYPAL_CHAT_TOKEN');
-  const String debugTokenStorageKey = 'saypal.debug.chat_token';
-  String runtimeChatToken = compiledChatToken;
-  if (kDebugMode) {
-    final launchToken = Platform.environment['SAYPAL_CHAT_TOKEN']?.trim();
-    if (launchToken != null && launchToken.isNotEmpty) {
-      // Xcode can inject a test credential at launch without embedding it.
-      runtimeChatToken = launchToken;
-    } else if (compiledChatToken.isNotEmpty) {
-      await secureStorage.write(
-        key: debugTokenStorageKey,
-        value: compiledChatToken,
-      );
-    } else {
-      runtimeChatToken =
-          await secureStorage.read(key: debugTokenStorageKey) ?? '';
-    }
-  }
+  final runtimeChatToken = await loadVoiceCredential(
+    secureStorage,
+    AppConfig.chatToken,
+  );
 
   final List<Override> overrides = <Override>[
     localStoreProvider.overrideWithValue(localStore),

@@ -10,10 +10,11 @@ abstract interface class SceneDraftRepository {
 }
 
 class LocalSceneDraftApi implements SceneDraftRepository {
-  LocalSceneDraftApi({String? baseUrl})
+  LocalSceneDraftApi({String? baseUrl, this.token = AppConfig.chatToken})
       : _baseUrl =
             baseUrl ?? AppConfig.instance.apiBaseUrl;
   final String _baseUrl;
+  final String token;
   @override
   Future<CustomSceneDraft> generate(SceneDraftSeed seed) async {
     final SceneDraftSeed trimmed = SceneDraftSeed(
@@ -29,7 +30,6 @@ class LocalSceneDraftApi implements SceneDraftRepository {
       final request =
           await client.postUrl(uri).timeout(const Duration(seconds: 10));
       request.headers.contentType = ContentType.json;
-      const token = AppConfig.chatToken;
       if (token.isNotEmpty) {
         request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       }

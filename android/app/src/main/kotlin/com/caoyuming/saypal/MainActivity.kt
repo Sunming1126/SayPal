@@ -70,6 +70,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        DebugVoiceCredentials.register(this, flutterEngine.dartExecutor.binaryMessenger)
         tutoringNavigation = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "saypal/tutoring_navigation",
