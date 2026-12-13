@@ -8,6 +8,11 @@ const _beginnerTopics = <FreeChatTopicCategory, List<FreeChatTopic>>{
   ],
   FreeChatTopicCategory.daily: [
     (
+      title: '我现在的心情',
+      question: 'Are you happy or tired today?',
+      artwork: 'beginner-curated-2',
+    ),
+    (
       title: '我的玩具',
       question: 'What color is your toy?',
       artwork: 'beginner-daily-1',
@@ -25,6 +30,11 @@ const _beginnerTopics = <FreeChatTopicCategory, List<FreeChatTopic>>{
   ],
   FreeChatTopicCategory.family: [
     (
+      title: '一起找东西',
+      question: 'Is your book on the table or under it?',
+      artwork: 'beginner-curated-3',
+    ),
+    (
       title: '和家人做饭',
       question: 'Do you help make dinner?',
       artwork: 'beginner-family-1',
@@ -38,6 +48,11 @@ const _beginnerTopics = <FreeChatTopicCategory, List<FreeChatTopic>>{
       title: '睡前故事',
       question: 'Which story do you like?',
       artwork: 'beginner-family-3',
+    ),
+    (
+      title: '视频打招呼',
+      question: 'Can you wave in a video call?',
+      artwork: 'beginner-technology-2',
     ),
   ],
   FreeChatTopicCategory.school: [
@@ -112,8 +127,23 @@ const _beginnerTopics = <FreeChatTopicCategory, List<FreeChatTopic>>{
       question: 'What game do you like?',
       artwork: 'beginner-sports-3',
     ),
+    (
+      title: '家里的小机器人',
+      question: 'What can a toy robot do?',
+      artwork: 'beginner-technology-1',
+    ),
+    (
+      title: '听一首歌',
+      question: 'Can you clap to this song?',
+      artwork: 'beginner-technology-3',
+    ),
   ],
   FreeChatTopicCategory.communication: [
+    (
+      title: '第一次打招呼',
+      question: 'What do you say to a new friend?',
+      artwork: 'beginner-curated-1',
+    ),
     (
       title: '借一支铅笔',
       question: 'How do you ask for a pencil?',
@@ -147,24 +177,12 @@ const _beginnerTopics = <FreeChatTopicCategory, List<FreeChatTopic>>{
       artwork: 'beginner-observations-3',
     ),
   ],
-  FreeChatTopicCategory.technology: [
+  FreeChatTopicCategory.community: [
     (
-      title: '家里的小机器人',
-      question: 'What can a toy robot do?',
-      artwork: 'beginner-technology-1',
+      title: '在文具店买东西',
+      question: 'A pencil or an eraser?',
+      artwork: 'beginner-curated-4',
     ),
-    (
-      title: '视频打招呼',
-      question: 'Can you wave in a video call?',
-      artwork: 'beginner-technology-2',
-    ),
-    (
-      title: '听一首歌',
-      question: 'Can you clap to this song?',
-      artwork: 'beginner-technology-3',
-    ),
-  ],
-  FreeChatTopicCategory.culture: [
     (
       title: '家里的节日',
       question: 'What do you eat at a festival?',

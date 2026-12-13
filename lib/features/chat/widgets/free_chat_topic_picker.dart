@@ -52,8 +52,7 @@ class _TopicPickerState extends State<_TopicPicker> {
   late final _tabs = <String, List<FreeChatTopic>>{
     _all: _catalog.values.expand((group) => group).toList(growable: false),
     _recommended: recommendedFreeChatTopics(widget.mode),
-    for (final category in FreeChatTopicCategory.values)
-      category.label: _catalog[category]!,
+    for (final entry in _catalog.entries) entry.key.label: entry.value,
   };
 
   @override

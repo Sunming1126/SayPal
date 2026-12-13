@@ -63,14 +63,29 @@ void main() {
   );
 
   test(
-    'all levels share categories and every distinct prompt has bundled art',
+    'levels expose relevant categories and every distinct prompt has bundled art',
     () async {
       final questions = <String>{};
       final illustrations = <String>{};
+      expect(
+        freeChatTopics(LearningMode.beginner).keys,
+        contains(FreeChatTopicCategory.observations),
+      );
+      expect(
+        freeChatTopics(LearningMode.intermediate).keys,
+        contains(FreeChatTopicCategory.expression),
+      );
+      final advanced = freeChatTopics(LearningMode.advanced);
+      expect(advanced.keys, contains(FreeChatTopicCategory.evidence));
+      expect(advanced.keys, contains(FreeChatTopicCategory.career));
+      expect(
+        advanced.keys,
+        isNot(contains(FreeChatTopicCategory.observations)),
+      );
+      expect(advanced.keys, isNot(contains(FreeChatTopicCategory.weather)));
       for (final mode in LearningMode.values) {
         final topics = freeChatTopics(mode);
-        expect(topics.keys, orderedEquals(FreeChatTopicCategory.values));
-        expect(topics.values.every((group) => group.length == 3), isTrue);
+        expect(topics.values.every((group) => group.isNotEmpty), isTrue);
         final available = topics.values.expand((group) => group).toSet();
         final recommendations = recommendedFreeChatTopics(mode);
         expect(recommendations.toSet(), hasLength(6));
@@ -84,8 +99,13 @@ void main() {
           expect(image.lengthInBytes, greaterThan(1000), reason: topic.title);
         }
       }
-      expect(questions, hasLength(108));
-      expect(illustrations, hasLength(108));
+      expect(illustrations.length, questions.length);
+      expect(
+        recommendedFreeChatTopics(
+          LearningMode.advanced,
+        ).map((topic) => topic.title),
+        containsAll(['两份实习怎么选', '摘要里怎样写结果']),
+      );
       expect(freeChatTopics(null), freeChatTopics(LearningMode.intermediate));
     },
   );

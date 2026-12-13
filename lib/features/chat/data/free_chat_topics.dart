@@ -16,9 +16,16 @@ enum FreeChatTopicCategory {
   travel('旅行与出行'),
   sports('游戏与运动'),
   communication('礼貌与沟通'),
-  observations('颜色与观察'),
+  observations('颜色和数字'),
+  expression('描述与表达'),
   technology('科技与媒体'),
-  culture('文化与社会');
+  community('节日与社区'),
+  culture('文化与社会'),
+  university('大学与科研'),
+  career('实习与协商'),
+  evidence('数据与证据'),
+  digitalEthics('科技与伦理'),
+  publicIssues('公共议题');
 
   const FreeChatTopicCategory(this.label);
 
@@ -41,16 +48,16 @@ List<FreeChatTopic> recommendedFreeChatTopics(LearningMode? mode) {
       FreeChatTopicCategory.family,
       FreeChatTopicCategory.nature,
       FreeChatTopicCategory.school,
-      FreeChatTopicCategory.weather,
+      FreeChatTopicCategory.communication,
       FreeChatTopicCategory.sports,
     ],
     LearningMode.advanced => const [
-      FreeChatTopicCategory.technology,
-      FreeChatTopicCategory.school,
+      FreeChatTopicCategory.career,
+      FreeChatTopicCategory.evidence,
+      FreeChatTopicCategory.digitalEthics,
+      FreeChatTopicCategory.university,
       FreeChatTopicCategory.communication,
-      FreeChatTopicCategory.observations,
-      FreeChatTopicCategory.culture,
-      FreeChatTopicCategory.travel,
+      FreeChatTopicCategory.publicIssues,
     ],
     LearningMode.intermediate || null => const [
       FreeChatTopicCategory.school,

@@ -20,6 +20,12 @@ const _intermediateTopics = <FreeChatTopicCategory, List<FreeChatTopic>>{
   ],
   FreeChatTopicCategory.daily: [
     (
+      title: '说说一次小失误',
+      question:
+          'Tell me about a mistake you made while learning something new. What would you do differently?',
+      artwork: 'intermediate-curated-4',
+    ),
+    (
       title: '忙碌的一周',
       question: 'What would you change this week to get more sleep?',
       artwork: 'intermediate-daily-1',
@@ -55,6 +61,18 @@ const _intermediateTopics = <FreeChatTopicCategory, List<FreeChatTopic>>{
     ),
   ],
   FreeChatTopicCategory.school: [
+    (
+      title: '接待交换生',
+      question:
+          'How would you help an exchange student feel welcome on their first school day?',
+      artwork: 'intermediate-curated-2',
+    ),
+    (
+      title: '班费怎么用',
+      question:
+          'How would you choose between spending the class budget on an activity or on shared supplies?',
+      artwork: 'intermediate-curated-3',
+    ),
     (
       title: '推荐一个社团',
       question:
@@ -92,24 +110,6 @@ const _intermediateTopics = <FreeChatTopicCategory, List<FreeChatTopic>>{
       artwork: 'intermediate-nature-3',
     ),
   ],
-  FreeChatTopicCategory.weather: [
-    (
-      title: '下雨了怎么办',
-      question: 'How would you change an outdoor event if it rained?',
-      artwork: 'intermediate-weather-1',
-    ),
-    (
-      title: '冬天怎么穿',
-      question: 'What layers would you pack for a cold trip, and why?',
-      artwork: 'intermediate-weather-2',
-    ),
-    (
-      title: '四季里的家乡',
-      question:
-          'Which season is best for visiting your hometown, and what makes it special?',
-      artwork: 'intermediate-weather-3',
-    ),
-  ],
   FreeChatTopicCategory.travel: [
     (
       title: '理想假期',
@@ -127,6 +127,22 @@ const _intermediateTopics = <FreeChatTopicCategory, List<FreeChatTopic>>{
       question:
           'Would you rather spend a weekend by the sea or in the mountains, and why?',
       artwork: 'intermediate-travel-3',
+    ),
+    (
+      title: '下雨了怎么办',
+      question: 'How would you change an outdoor event if it rained?',
+      artwork: 'intermediate-weather-1',
+    ),
+    (
+      title: '冬天怎么穿',
+      question: 'What layers would you pack for a cold trip, and why?',
+      artwork: 'intermediate-weather-2',
+    ),
+    (
+      title: '四季里的家乡',
+      question:
+          'Which season is best for visiting your hometown, and what makes it special?',
+      artwork: 'intermediate-weather-3',
     ),
   ],
   FreeChatTopicCategory.sports: [
@@ -149,6 +165,12 @@ const _intermediateTopics = <FreeChatTopicCategory, List<FreeChatTopic>>{
   ],
   FreeChatTopicCategory.communication: [
     (
+      title: '请同学准时到',
+      question:
+          'What would you say to a teammate who often arrives late for group practice?',
+      artwork: 'intermediate-curated-1',
+    ),
+    (
       title: '礼貌地提出请求',
       question:
           'How would you ask a library desk to extend a book loan politely?',
@@ -165,25 +187,6 @@ const _intermediateTopics = <FreeChatTopicCategory, List<FreeChatTopic>>{
       question:
           'How would you clear up a misunderstanding with a classmate without blaming anyone?',
       artwork: 'intermediate-communication-3',
-    ),
-  ],
-  FreeChatTopicCategory.observations: [
-    (
-      title: '选一张海报',
-      question: 'What makes one poster easier to understand than another?',
-      artwork: 'intermediate-observations-1',
-    ),
-    (
-      title: '观察教室',
-      question:
-          'How would you describe a room so a friend could sketch it without seeing it?',
-      artwork: 'intermediate-observations-2',
-    ),
-    (
-      title: '数字说明',
-      question:
-          'How would you show a classmate the difference between two sets of scores?',
-      artwork: 'intermediate-observations-3',
     ),
   ],
   FreeChatTopicCategory.technology: [
@@ -222,6 +225,25 @@ const _intermediateTopics = <FreeChatTopicCategory, List<FreeChatTopic>>{
       question:
           'How would you introduce a festival you celebrate to a visiting student?',
       artwork: 'intermediate-culture-3',
+    ),
+  ],
+  FreeChatTopicCategory.expression: [
+    (
+      title: '选一张海报',
+      question: 'What makes one poster easier to understand than another?',
+      artwork: 'intermediate-observations-1',
+    ),
+    (
+      title: '观察教室',
+      question:
+          'How would you describe a room so a friend could sketch it without seeing it?',
+      artwork: 'intermediate-observations-2',
+    ),
+    (
+      title: '数字说明',
+      question:
+          'How would you show a classmate the difference between two sets of scores?',
+      artwork: 'intermediate-observations-3',
     ),
   ],
 };
