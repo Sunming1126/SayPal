@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../data/ielts_speaking_bank.dart';
+import '../models/ielts_speaking_mock.dart';
+import '../widgets/ielts_speaking_bank_cards.dart';
 import 'ielts_speaking_practice_page.dart';
 
 class IeltsSpeakingBankPage extends ConsumerWidget {
@@ -12,7 +14,12 @@ class IeltsSpeakingBankPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     backgroundColor: const Color(0xFFF7FAFF),
-    appBar: AppBar(title: const Text('雅思口语')),
+    appBar: AppBar(
+      title: const Text('雅思口语'),
+      centerTitle: false,
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+    ),
     body: ref
         .watch(ieltsSpeakingBankProvider)
         .when(
@@ -23,41 +30,63 @@ class IeltsSpeakingBankPage extends ConsumerWidget {
               child: const Text('题库加载失败，点击重试'),
             ),
           ),
-          data: (sets) => ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-            itemCount: sets.length + 1,
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
-                  child: Text(
-                    '模拟题 · ${sets.length} 套\n$ieltsSpeakingSourceName',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      height: 1.6,
-                    ),
-                  ),
-                );
-              }
-              final mock = sets[index - 1];
-              return Card(
-                child: ListTile(
-                  leading: const Icon(Icons.record_voice_over_outlined),
-                  title: Text(mock.title),
-                  subtitle: Text(
-                    mock.cue,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () =>
-                      context.push('/scenario/ielts-speaking/${mock.id}'),
-                ),
-              );
-            },
-          ),
+          data: (sets) => _BankOverview(sets: sets),
         ),
   );
+}
+
+class _BankOverview extends StatelessWidget {
+  const _BankOverview({required this.sets});
+
+  final List<IeltsSpeakingMock> sets;
+
+  @override
+  Widget build(BuildContext context) {
+    final byId = {for (final mock in sets) mock.id: mock};
+    final featured = byId[ieltsFeaturedSetId];
+    final preview = <IeltsSpeakingMock>[
+      for (final id in ieltsPreviewTitles.keys) ?byId[id],
+    ];
+    return SafeArea(
+      top: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        children: [
+          if (featured != null) ...[
+            const IeltsBankSectionTitle('推荐练习'),
+            IeltsFeaturedMockCard(
+              onTap: () =>
+                  context.push('/scenario/ielts-speaking/${featured.id}'),
+            ),
+            const SizedBox(height: 19),
+          ],
+          const IeltsBankSectionTitle('历年真题'),
+          const IeltsPastPapersNotice(),
+          const SizedBox(height: 16),
+          IeltsBankSectionTitle(
+            '模拟题库',
+            action: TextButton(
+              onPressed: sets.isEmpty
+                  ? null
+                  : () => context.push('/scenario/ielts-speaking/mocks'),
+              child: Text('查看全部 ${sets.length} 套 ›'),
+            ),
+          ),
+          for (final mock in preview.isEmpty ? sets.take(3) : preview)
+            IeltsMockTile(
+              mock: mock,
+              onTap: () => context.push('/scenario/ielts-speaking/${mock.id}'),
+            ),
+          const SizedBox(height: 8),
+          const Text(
+            '原创模拟题 · $ieltsSpeakingSourceName',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class IeltsSpeakingMockEntry extends ConsumerWidget {

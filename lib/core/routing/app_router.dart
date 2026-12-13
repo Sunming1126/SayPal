@@ -9,6 +9,7 @@ import '../../features/chat/pages/voice_chat_page.dart';
 import '../../features/chat/pages/chat_page.dart';
 import '../../features/home/home_page.dart';
 import '../../features/ielts_speaking/pages/ielts_speaking_bank_page.dart';
+import '../../features/ielts_speaking/pages/ielts_speaking_mocks_page.dart';
 import '../../features/home/recent_practice_page.dart';
 import '../../features/learning/pages/lesson_cover_page.dart';
 import '../../features/learning/pages/lesson_play_page.dart';
@@ -79,6 +80,11 @@ GoRouter buildAppRouter(Ref ref) {
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (_, _) => const IeltsSpeakingBankPage(),
                     routes: [
+                      GoRoute(
+                        path: 'mocks',
+                        parentNavigatorKey: rootNavigatorKey,
+                        builder: (_, _) => const IeltsSpeakingMocksPage(),
+                      ),
                       GoRoute(
                         path: ':mockId',
                         parentNavigatorKey: rootNavigatorKey,
