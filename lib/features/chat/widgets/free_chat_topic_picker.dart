@@ -31,24 +31,34 @@ Future<FreeChatTopic?> pickFreeChatTopic(
   backgroundColor: Colors.transparent,
   barrierColor: const Color(0x66141E32),
   elevation: 0,
-  builder: (_) => _TopicPicker(topics: freeChatTopics(mode)),
+  builder: (_) => _TopicPicker(mode: mode ?? LearningMode.intermediate),
 );
 
 class _TopicPicker extends StatefulWidget {
-  const _TopicPicker({required this.topics});
+  const _TopicPicker({required this.mode});
 
-  final Map<String, List<FreeChatTopic>> topics;
+  final LearningMode mode;
   @override
   State<_TopicPicker> createState() => _TopicPickerState();
 }
 
 class _TopicPickerState extends State<_TopicPicker> {
   static const _corners = BorderRadius.vertical(top: Radius.circular(28));
-  late String _category = widget.topics.keys.first;
+  static const _all = '全部';
+  static const _recommended = '推荐';
+  String _category = _all;
+
+  late final _catalog = freeChatTopics(widget.mode);
+  late final _tabs = <String, List<FreeChatTopic>>{
+    _all: _catalog.values.expand((group) => group).toList(growable: false),
+    _recommended: recommendedFreeChatTopics(widget.mode),
+    for (final category in FreeChatTopicCategory.values)
+      category.label: _catalog[category]!,
+  };
 
   @override
   Widget build(BuildContext context) {
-    final topics = widget.topics[_category]!;
+    final topics = _tabs[_category]!;
     return FractionallySizedBox(
       heightFactor: .70,
       child: ClipRRect(
@@ -111,7 +121,7 @@ class _TopicPickerState extends State<_TopicPicker> {
                     ),
                     const SizedBox(height: 4),
                     FreeChatTopicCategoryBar(
-                      categories: widget.topics.keys.toList(growable: false),
+                      categories: _tabs.keys.toList(growable: false),
                       selected: _category,
                       onSelected: (category) =>
                           setState(() => _category = category),
@@ -130,6 +140,7 @@ class _TopicPickerState extends State<_TopicPicker> {
                         itemCount: topics.length,
                         itemBuilder: (context, index) => FreeChatTopicCard(
                           topic: topics[index],
+                          mode: widget.mode,
                           index: index,
                           onTap: () => Navigator.pop(context, topics[index]),
                         ),

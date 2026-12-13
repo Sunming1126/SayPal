@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:saypal/features/chat/data/free_chat_topics.dart';
 import 'package:saypal/features/chat/widgets/free_chat_topic_picker.dart';
 import 'package:saypal/features/learning_mode/models/learning_mode.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   testWidgets(
     'B2 tabs reveal later categories and the card returns its topic',
     (tester) async {
@@ -34,10 +37,22 @@ void main() {
       await tester.tap(find.text('打开'));
       await tester.pumpAndSettle();
       expect(find.byType(ChoiceChip), findsNothing);
+      expect(find.text('全部'), findsOneWidget);
+      expect(find.text('推荐'), findsOneWidget);
       expect(find.text('我喜欢的水果'), findsOneWidget);
-      expect(find.byType(Image), findsNWidgets(4));
-      await tester.tap(find.byTooltip('查看更多话题分类'));
+      expect(find.byType(Image), findsWidgets);
+      await tester.tap(find.text('推荐'));
       await tester.pumpAndSettle();
+      expect(find.text('我喜欢的水果'), findsOneWidget);
+      expect(find.text('喝点什么'), findsNothing);
+      for (
+        var index = 0;
+        index < 4 && find.text('天气与穿衣').hitTestable().evaluate().isEmpty;
+        index++
+      ) {
+        await tester.tap(find.byTooltip('查看更多话题分类'));
+        await tester.pumpAndSettle();
+      }
       expect(find.text('天气与穿衣').hitTestable(), findsOneWidget);
       await tester.tap(find.text('天气与穿衣').hitTestable());
       await tester.pumpAndSettle();
@@ -48,28 +63,30 @@ void main() {
   );
 
   test(
-    'each level has its own representative categories and unique prompts',
-    () {
-      final categories = {
-        LearningMode.beginner: ['动物', '学校', '出门与礼貌'],
-        LearningMode.intermediate: ['校园与学习', '健康与习惯', '合作与选择'],
-        LearningMode.advanced: ['大学与科研', '实习与职业', '数据与证据'],
-      };
+    'all levels share categories and every distinct prompt has bundled art',
+    () async {
       final questions = <String>{};
+      final illustrations = <String>{};
       for (final mode in LearningMode.values) {
         final topics = freeChatTopics(mode);
-        expect(topics, hasLength(9));
-        expect(topics.keys, containsAll(categories[mode]!));
-        expect(topics.values.every((group) => group.length == 4), isTrue);
+        expect(topics.keys, orderedEquals(FreeChatTopicCategory.values));
+        expect(topics.values.every((group) => group.length == 3), isTrue);
+        final available = topics.values.expand((group) => group).toSet();
+        final recommendations = recommendedFreeChatTopics(mode);
+        expect(recommendations.toSet(), hasLength(6));
+        expect(available, containsAll(recommendations));
         for (final topic in topics.values.expand((group) => group)) {
           expect(questions.add(topic.question), isTrue, reason: topic.title);
+          expect(illustrations.add(topic.artwork), isTrue, reason: topic.title);
+          final image = await rootBundle.load(
+            'assets/images/topics/${topic.artwork}.webp',
+          );
+          expect(image.lengthInBytes, greaterThan(1000), reason: topic.title);
         }
       }
       expect(questions, hasLength(108));
-      expect(
-        freeChatTopics(null).values.expand((group) => group),
-        hasLength(20),
-      );
+      expect(illustrations, hasLength(108));
+      expect(freeChatTopics(null), freeChatTopics(LearningMode.intermediate));
     },
   );
 

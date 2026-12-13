@@ -255,7 +255,12 @@ void main() {
       await tester.tap(find.text('选择话题'));
       await tester.pumpAndSettle();
       expect(find.text('最爱的美食'), findsOneWidget);
-      await tester.tap(find.text('旅行'));
+      final travelTab = find.text('旅行与出行').hitTestable();
+      for (var index = 0; index < 4 && travelTab.evaluate().isEmpty; index++) {
+        await tester.tap(find.byTooltip('查看更多话题分类'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(travelTab);
       await tester.pumpAndSettle();
       expect(find.text('理想假期'), findsOneWidget);
       await tester.tapAt(const Offset(10, 10));

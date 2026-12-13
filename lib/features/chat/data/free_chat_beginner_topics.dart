@@ -1,174 +1,184 @@
 part of 'free_chat_topics.dart';
 
-const _beginnerTopics = <String, List<FreeChatTopic>>{
-  '美食': [
-    (
-      title: '我喜欢的水果',
-      question: 'Apples or bananas?',
-      icon: Icons.restaurant_rounded,
-    ),
-    (
-      title: '喝点什么',
-      question: 'Milk or water?',
-      icon: Icons.local_drink_outlined,
-    ),
-    (
-      title: '我的早餐',
-      question: 'Do you like eggs?',
-      icon: Icons.restaurant_rounded,
-    ),
-    (
-      title: '野餐带什么',
-      question: 'What snack would you bring?',
-      icon: Icons.park_outlined,
-    ),
+const _beginnerTopics = <FreeChatTopicCategory, List<FreeChatTopic>>{
+  FreeChatTopicCategory.food: [
+    (title: '我喜欢的水果', question: 'Apples or bananas?', artwork: 'fruit'),
+    (title: '喝点什么', question: 'Milk or water?', artwork: 'drinks'),
+    (title: '我的早餐', question: 'Do you like eggs?', artwork: 'breakfast'),
   ],
-  '生活': [
+  FreeChatTopicCategory.daily: [
     (
       title: '我的玩具',
       question: 'What color is your toy?',
-      icon: Icons.toys_outlined,
+      artwork: 'beginner-daily-1',
     ),
-    (title: '周末去哪儿', question: 'Park or zoo?', icon: Icons.park_outlined),
-    (title: '起床啦', question: 'What do you do first?', icon: Icons.sunny),
+    (
+      title: '起床啦',
+      question: 'What do you do first in the morning?',
+      artwork: 'beginner-daily-2',
+    ),
     (
       title: '收拾房间',
       question: 'Where is your teddy bear?',
-      icon: Icons.home_outlined,
+      artwork: 'beginner-daily-3',
     ),
   ],
-  '动物': [
-    (
-      title: '我喜欢的动物',
-      question: 'Do you like pandas?',
-      icon: Icons.pets_rounded,
-    ),
-    (
-      title: '猜猜我是谁',
-      question: 'What animal says meow?',
-      icon: Icons.psychology_outlined,
-    ),
-    (
-      title: '农场里的声音',
-      question: 'What sound does a cow make?',
-      icon: Icons.pets_rounded,
-    ),
-    (title: '小动物会做什么', question: 'Can a duck swim?', icon: Icons.pets_rounded),
-  ],
-  '学校': [
-    (
-      title: '我的书包',
-      question: 'What is in your bag?',
-      icon: Icons.school_rounded,
-    ),
-    (
-      title: '一起画画',
-      question: 'Can you draw a cat?',
-      icon: Icons.palette_rounded,
-    ),
-    (title: '最喜欢的课', question: 'Art or music?', icon: Icons.school_rounded),
-    (
-      title: '操场上玩什么',
-      question: 'Do you play tag at school?',
-      icon: Icons.sports_basketball_rounded,
-    ),
-  ],
-  '家庭': [
+  FreeChatTopicCategory.family: [
     (
       title: '和家人做饭',
       question: 'Do you help make dinner?',
-      icon: Icons.restaurant_rounded,
-    ),
-    (
-      title: '家人喜欢的活动',
-      question: 'Do you play games together?',
-      icon: Icons.people_alt_rounded,
+      artwork: 'beginner-family-1',
     ),
     (
       title: '给家人帮忙',
       question: 'Can you set the table?',
-      icon: Icons.home_outlined,
+      artwork: 'beginner-family-2',
     ),
     (
       title: '睡前故事',
       question: 'Which story do you like?',
-      icon: Icons.menu_book_rounded,
+      artwork: 'beginner-family-3',
     ),
   ],
-  '天气与穿衣': [
-    (title: '今天的天气', question: 'Is it sunny or rainy?', icon: Icons.sunny),
+  FreeChatTopicCategory.school: [
+    (
+      title: '我的书包',
+      question: 'What is in your bag?',
+      artwork: 'beginner-school-1',
+    ),
+    (
+      title: '一起画画',
+      question: 'Can you draw a cat?',
+      artwork: 'beginner-school-2',
+    ),
+    (title: '最喜欢的课', question: 'Art or music?', artwork: 'beginner-school-3'),
+  ],
+  FreeChatTopicCategory.nature: [
+    (
+      title: '我喜欢的动物',
+      question: 'Do you like pandas?',
+      artwork: 'beginner-nature-1',
+    ),
+    (
+      title: '农场里的声音',
+      question: 'What sound does a cow make?',
+      artwork: 'beginner-nature-2',
+    ),
+    (
+      title: '小动物会做什么',
+      question: 'Can a duck swim?',
+      artwork: 'beginner-nature-3',
+    ),
+  ],
+  FreeChatTopicCategory.weather: [
+    (
+      title: '今天的天气',
+      question: 'Is it sunny or rainy?',
+      artwork: 'beginner-weather-1',
+    ),
     (
       title: '冷天穿什么',
       question: 'What do you wear when it’s cold?',
-      icon: Icons.checkroom,
+      artwork: 'beginner-weather-2',
     ),
     (
       title: '雨伞是什么颜色',
       question: 'What color is your umbrella?',
-      icon: Icons.umbrella_outlined,
-    ),
-    (
-      title: '喜欢的季节',
-      question: 'Summer or winter?',
-      icon: Icons.wb_sunny_outlined,
+      artwork: 'beginner-weather-3',
     ),
   ],
-  '游戏与运动': [
+  FreeChatTopicCategory.travel: [
+    (title: '周末去哪儿', question: 'Park or zoo?', artwork: 'beginner-travel-1'),
+    (title: '怎么去公园', question: 'Bus or bike?', artwork: 'beginner-travel-2'),
+    (
+      title: '野餐带什么',
+      question: 'What snack would you bring?',
+      artwork: 'picnic',
+    ),
+  ],
+  FreeChatTopicCategory.sports: [
     (
       title: '我会的运动',
       question: 'Can you ride a bike?',
-      icon: Icons.directions_bike,
+      artwork: 'beginner-sports-1',
     ),
     (
-      title: '操场游戏',
-      question: 'Jump or run?',
-      icon: Icons.sports_basketball_rounded,
+      title: '周末动一动',
+      question: 'Do you like swimming?',
+      artwork: 'beginner-sports-2',
     ),
-    (title: '周末动一动', question: 'Do you like swimming?', icon: Icons.pool),
     (
       title: '一起玩游戏',
       question: 'What game do you like?',
-      icon: Icons.sports_esports_outlined,
+      artwork: 'beginner-sports-3',
     ),
   ],
-  '出门与礼貌': [
-    (
-      title: '怎么去公园',
-      question: 'Bus or bike?',
-      icon: Icons.directions_bus_outlined,
-    ),
+  FreeChatTopicCategory.communication: [
     (
       title: '借一支铅笔',
       question: 'How do you ask for a pencil?',
-      icon: Icons.edit_outlined,
+      artwork: 'beginner-communication-1',
     ),
     (
       title: '别人帮忙后',
       question: 'What do you say when someone helps?',
-      icon: Icons.favorite_border,
+      artwork: 'beginner-communication-2',
     ),
     (
       title: '过生日',
       question: 'What do you say on a birthday?',
-      icon: Icons.cake_outlined,
+      artwork: 'beginner-communication-3',
     ),
   ],
-  '颜色和数字': [
+  FreeChatTopicCategory.observations: [
     (
       title: '数数积木',
       question: 'How many blocks do you have?',
-      icon: Icons.toys_outlined,
+      artwork: 'beginner-observations-1',
     ),
-    (title: '选一个气球', question: 'Red or blue?', icon: Icons.palette_rounded),
     (
-      title: '给家人分水果',
-      question: 'Can you share three apples?',
-      icon: Icons.restaurant_rounded,
+      title: '选一个气球',
+      question: 'Red or blue?',
+      artwork: 'beginner-observations-2',
     ),
     (
       title: '找不同',
       question: 'Which one is bigger?',
-      icon: Icons.search_rounded,
+      artwork: 'beginner-observations-3',
+    ),
+  ],
+  FreeChatTopicCategory.technology: [
+    (
+      title: '家里的小机器人',
+      question: 'What can a toy robot do?',
+      artwork: 'beginner-technology-1',
+    ),
+    (
+      title: '视频打招呼',
+      question: 'Can you wave in a video call?',
+      artwork: 'beginner-technology-2',
+    ),
+    (
+      title: '听一首歌',
+      question: 'Can you clap to this song?',
+      artwork: 'beginner-technology-3',
+    ),
+  ],
+  FreeChatTopicCategory.culture: [
+    (
+      title: '家里的节日',
+      question: 'What do you eat at a festival?',
+      artwork: 'beginner-culture-1',
+    ),
+    (
+      title: '图书馆',
+      question: 'What book do you want to borrow?',
+      artwork: 'beginner-culture-2',
+    ),
+    (
+      title: '爱护公园',
+      question: 'Where does the rubbish go?',
+      artwork: 'beginner-culture-3',
     ),
   ],
 };

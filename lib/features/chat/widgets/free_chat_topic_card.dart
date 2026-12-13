@@ -1,37 +1,50 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../learning_mode/models/learning_mode.dart';
 import '../data/free_chat_topics.dart';
 
 class FreeChatTopicCard extends StatelessWidget {
   const FreeChatTopicCard({
     required this.topic,
+    required this.mode,
     required this.index,
     required this.onTap,
     super.key,
   });
 
   final FreeChatTopic topic;
+  final LearningMode mode;
   final int index;
   final VoidCallback onTap;
 
-  static const _artwork = {
-    'Apples or bananas?': 'fruit',
-    'Milk or water?': 'drinks',
-    'Do you like eggs?': 'breakfast',
-    'What snack would you bring?': 'picnic',
-  };
-  static const _colors = [
+  static const _beginnerColors = [
     (Color(0xFFDFECFA), Color(0xFF567DAA)),
     (Color(0xFFF8EED7), Color(0xFF97713C)),
     (Color(0xFFF8E5DC), Color(0xFFA1614B)),
     (Color(0xFFE3EEDC), Color(0xFF5A785C)),
   ];
+  static const _intermediateColors = [
+    (Color(0xFFE6EAF0), Color(0xFF53657B)),
+    (Color(0xFFF2E7D6), Color(0xFF8C6D45)),
+    (Color(0xFFE5EBE2), Color(0xFF63745D)),
+    (Color(0xFFF2E3DD), Color(0xFF98675B)),
+  ];
+  static const _advancedColors = [
+    (Color(0xFFDBE4EE), Color(0xFF40566E)),
+    (Color(0xFFE8E6DB), Color(0xFF62644A)),
+    (Color(0xFFEDE0D7), Color(0xFF775A47)),
+    (Color(0xFFE5E0EB), Color(0xFF665575)),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final (tint, ink) = _colors[index % _colors.length];
-    final artwork = _artwork[topic.question];
+    final colors = switch (mode) {
+      LearningMode.beginner => _beginnerColors,
+      LearningMode.intermediate => _intermediateColors,
+      LearningMode.advanced => _advancedColors,
+    };
+    final (tint, ink) = colors[index % colors.length];
     return Material(
       color: tint,
       shape: RoundedRectangleBorder(
@@ -61,14 +74,12 @@ class FreeChatTopicCard extends StatelessWidget {
                 width: constraints.maxWidth * .52,
                 height: constraints.maxHeight * .55,
                 child: ExcludeSemantics(
-                  child: artwork == null
-                      ? _TopicGlyph(icon: topic.icon, color: ink)
-                      : Image.asset(
-                          'assets/images/topics/$artwork.webp',
-                          fit: BoxFit.contain,
-                          alignment: Alignment.bottomRight,
-                          cacheWidth: 300,
-                        ),
+                  child: Image.asset(
+                    'assets/images/topics/${topic.artwork}.webp',
+                    fit: BoxFit.contain,
+                    alignment: Alignment.bottomRight,
+                    cacheWidth: 300,
+                  ),
                 ),
               ),
               PositionedDirectional(
@@ -93,33 +104,4 @@ class FreeChatTopicCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _TopicGlyph extends StatelessWidget {
-  const _TopicGlyph({required this.icon, required this.color});
-
-  final IconData icon;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.bottomRight,
-    child: AspectRatio(
-      aspectRatio: 1.18,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: [
-              Colors.white.withValues(alpha: .68),
-              Colors.white.withValues(alpha: 0),
-            ],
-          ),
-        ),
-        child: Center(
-          child: Icon(icon, color: color.withValues(alpha: .82), size: 32),
-        ),
-      ),
-    ),
-  );
 }
