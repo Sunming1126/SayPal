@@ -1,9 +1,52 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:saypal/features/chat/data/free_chat_topics.dart';
 import 'package:saypal/features/chat/widgets/free_chat_topic_picker.dart';
 import 'package:saypal/features/learning_mode/models/learning_mode.dart';
 
 void main() {
+  testWidgets(
+    'B2 tabs reveal later categories and the card returns its topic',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      FreeChatTopic? selected;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async {
+                  selected = await pickFreeChatTopic(
+                    context,
+                    mode: LearningMode.beginner,
+                  );
+                },
+                child: const Text('打开'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChoiceChip), findsNothing);
+      expect(find.text('我喜欢的水果'), findsOneWidget);
+      expect(find.byType(Image), findsNWidgets(4));
+      await tester.tap(find.byTooltip('查看更多话题分类'));
+      await tester.pumpAndSettle();
+      expect(find.text('天气与穿衣').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('天气与穿衣').hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('今天的天气'));
+      await tester.pumpAndSettle();
+      expect(selected?.question, 'Is it sunny or rainy?');
+    },
+  );
+
   test(
     'each level has its own representative categories and unique prompts',
     () {
