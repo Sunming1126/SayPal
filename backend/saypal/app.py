@@ -15,6 +15,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 
 from .providers import Providers
 from .ielts_speaking import register_ielts_speaking
+from .practice_hints import register_practice_hints
 from .learning_modes import draft_goals, learning_mode
 from .practice_catalog import conversation_prompt, progress_after_turn, validate_context
 from .rtc_gateway import RtcGateway
@@ -70,6 +71,7 @@ def create_app(provider=None):
             raise HTTPException(status_code=403, detail='forbidden')
 
     register_ielts_speaking(api, upstream, require_native_client)
+    register_practice_hints(api, upstream, require_native_client)
 
     @api.post('/rtc/session/bootstrap')
     async def rtc_bootstrap(request: Request):

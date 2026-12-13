@@ -22,6 +22,8 @@ _FEEDBACK_PROMPT = (
     'grammar based on the actual answers. Quote exact English evidence where possible. '
     'Give one improved English example and one concrete next exercise. '
     'Analyze only answered parts. You have transcripts, not audio. '
+    'An answer with input=text was typed. Treat it as written answer planning and '
+    'mention that the feedback evaluates wording and organization, not spoken delivery. '
     'Do not rate pronunciation, acoustic fluency, or give a band score. Use plain text.'
 )
 
@@ -144,7 +146,10 @@ def register_ielts_speaking(api, upstream, require_native_client):
                 raise HTTPException(400, 'invalid_answers')
             if not isinstance(answer, str) or not 0 < len(answer.strip()) <= 4000:
                 raise HTTPException(400, 'invalid_answers')
-            clean.append({'part': item['part'], 'question': question.strip(), 'answer': answer.strip()})
+            entry = {'part': item['part'], 'question': question.strip(), 'answer': answer.strip()}
+            if item.get('input') == 'text':
+                entry['input'] = 'text'
+            clean.append(entry)
         if slots.locked():
             raise HTTPException(429, 'feedback_busy')
         async with slots:

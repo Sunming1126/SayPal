@@ -8,7 +8,8 @@ import '../../../app/voice_chat_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/adventure_widgets.dart'
     show ChildFriendlyErrorCard;
-import '../../realtime/voice/widgets/hold_to_talk.dart';
+import '../../learning_mode/providers/learning_mode_providers.dart';
+import '../widgets/chat_composer.dart';
 import '../../realtime/voice/widgets/voice_feedback_widgets.dart';
 import '../widgets/chat_message_bubble.dart';
 import '../models/chat_session.dart';
@@ -16,8 +17,10 @@ import '../providers/chat_session_providers.dart';
 import '../voice/voice_chat_controller.dart';
 import '../voice/voice_chat_providers.dart';
 import '../data/free_chat_topics.dart';
+import '../data/practice_hint_repository.dart';
 import '../widgets/free_chat_topic_picker.dart';
 import '../widgets/free_chat_translation_sheet.dart';
+import '../widgets/practice_hint_sheet.dart';
 
 class VoiceChatPage extends ConsumerStatefulWidget {
   const VoiceChatPage({super.key});
@@ -198,13 +201,17 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
                 ),
               ]),
             ),
-          _ChatComposer(
+          ChatComposer(
             key: const ValueKey<String>('free-chat-composer'),
             ready: canStart,
             recording: recording,
             input: _input,
             maxTextLength: 1000,
             onInputIntent: controller.warmUp,
+            onHint: state.capturePhase == VoiceCapturePhase.idle &&
+                    !state.isAwaitingFirstReply
+                ? () => _showHint(state)
+                : null,
             onMicStart: () => unawaited(controller.startRecording()),
             onMicRelease: () => unawaited(controller.endRecording()),
             onMicCancel: () => unawaited(controller.cancelRecording()),
@@ -217,7 +224,32 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
     );
   }
 
+  void _showHint(VoiceChatState state) {
+    FocusScope.of(context).unfocus();
+    final repository = ref.read(practiceHintRepositoryProvider);
+    final mode = ref.read(learningModeProvider).valueOrNull;
+    final transcript = state.messages.reversed
+        .where((message) => !message.isProvisional).take(6).toList();
+    final question = transcript
+        .where((message) => !message.child).firstOrNull?.text
+        ?? _lastTopicQuestion ?? '';
+    final dialogue = transcript.reversed.map((message) {
+      final role = message.child ? 'Learner' : 'Assistant';
+      return '$role: ${_limitHintText(message.text, 380)}';
+    }).join('\n');
+    unawaited(showPracticeHint(context, load: () => repository.generate({
+      'mode': 'chat',
+      if (mode != null) 'learningMode': mode.name,
+      'question': _limitHintText(question, 600),
+      'dialogue': dialogue,
+    })));
+  }
+
+  String _limitHintText(String text, int limit) =>
+      text.length <= limit ? text : text.substring(0, limit);
+
   void _beginLocalSession() {
+    _lastTopicQuestion = null;
     final DateTime now = DateTime.now();
     _sessionCreatedAt = now;
     _currentSessionId = 'chat-${now.microsecondsSinceEpoch}';
@@ -307,6 +339,7 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
   }
 
   Future<void> _openSession(ChatSession session) async {
+    _lastTopicQuestion = null;
     _currentSessionId = session.id;
     _sessionCreatedAt = session.createdAt;
     _translatedMessageIds
@@ -439,260 +472,6 @@ class _TeacherIdentity extends StatelessWidget {
               color: AppColors.textPrimary,
               fontSize: 17,
               fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      );
-}
-
-enum _ChatComposerMode { voice, text }
-
-/// Free-chat-only composer matching the three-control layout of the approved
-/// mockup. Practice screens continue using their existing compact composer.
-class _ChatComposer extends StatefulWidget {
-  const _ChatComposer({
-    super.key,
-    required this.ready,
-    required this.recording,
-    required this.onMicStart,
-    required this.onMicRelease,
-    required this.onMicCancel,
-    required this.onSendText,
-    required this.input,
-    required this.maxTextLength,
-    this.onInputIntent,
-  });
-
-  final bool ready;
-  final bool recording;
-  final VoidCallback onMicStart;
-  final VoidCallback onMicRelease;
-  final VoidCallback onMicCancel;
-  final ValueChanged<String> onSendText;
-  final TextEditingController input;
-  final int maxTextLength;
-  final VoidCallback? onInputIntent;
-
-  @override
-  State<_ChatComposer> createState() => _ChatComposerState();
-}
-
-class _ChatComposerState extends State<_ChatComposer> {
-  _ChatComposerMode _mode = _ChatComposerMode.voice;
-  final FocusNode _focusNode = FocusNode();
-
-  @override
-  void initState() {
-    super.initState();
-    widget.input.addListener(_refresh);
-  }
-
-  @override
-  void didUpdateWidget(_ChatComposer oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.input != widget.input) {
-      oldWidget.input.removeListener(_refresh);
-      widget.input.addListener(_refresh);
-    }
-  }
-
-  void _refresh() {
-    if (mounted) setState(() {});
-  }
-
-  void _openKeyboard() {
-    widget.onInputIntent?.call();
-    setState(() => _mode = _ChatComposerMode.text);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focusNode.requestFocus();
-    });
-  }
-
-  void _send() {
-    final String text = widget.input.text.trim();
-    if (!widget.ready || text.isEmpty) return;
-    widget.onSendText(text);
-  }
-
-  @override
-  void dispose() {
-    widget.input.removeListener(_refresh);
-    _focusNode.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-        child: AnimatedSwitcher(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 200),
-          child: _mode == _ChatComposerMode.text
-              ? _buildTextMode()
-              : _buildVoiceMode(),
-        ),
-      );
-
-  Widget _buildVoiceMode() {
-    final bool enabled = widget.ready || widget.recording;
-    return Container(
-      key: const ValueKey<String>('chat-voice-composer'),
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: AppColors.softShadow,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: <Widget>[
-          _ComposerRoundAction(
-            buttonKey: const ValueKey<String>('voice-switch-text-button'),
-            icon: Icons.keyboard_alt_outlined,
-            label: '键盘',
-            onPressed: widget.recording ? null : _openKeyboard,
-          ),
-          HoldToTalk(
-            key: const ValueKey<String>('voice-mic-button'),
-            enabled: enabled,
-            onStart: widget.onMicStart,
-            onRelease: widget.onMicRelease,
-            onCancel: widget.onMicCancel,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: 74,
-                  height: 74,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: !enabled
-                        ? AppColors.surfaceMuted
-                        : widget.recording
-                        ? AppColors.coral
-                        : AppColors.primary,
-                    boxShadow: AppColors.softShadow,
-                  ),
-                  child: Icon(
-                    widget.recording ? Icons.stop_rounded : Icons.mic_rounded,
-                    size: 34,
-                    color: enabled ? Colors.white : AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  widget.recording ? '松手发送' : '按住说英语',
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _ComposerRoundAction(
-            buttonKey: const ValueKey<String>('chat-hint-button'),
-            icon: Icons.lightbulb_outline_rounded,
-            label: '提示',
-            onPressed: widget.ready
-                ? () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('AI 提示将在下一步接入。')),
-                    )
-                : null,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTextMode() => Container(
-        key: const ValueKey<String>('chat-text-composer'),
-        padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: AppColors.outline),
-          boxShadow: AppColors.softShadow,
-        ),
-        child: Row(
-          children: <Widget>[
-            IconButton(
-              key: const ValueKey<String>('voice-switch-mic-button'),
-              tooltip: '切换到语音输入',
-              onPressed: () {
-                _focusNode.unfocus();
-                setState(() => _mode = _ChatComposerMode.voice);
-              },
-              icon: const Icon(Icons.mic_none_rounded),
-            ),
-            Expanded(
-              child: TextField(
-                controller: widget.input,
-                focusNode: _focusNode,
-                enabled: widget.ready,
-                onTap: widget.onInputIntent,
-                maxLength: widget.maxTextLength,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _send(),
-                decoration: const InputDecoration(
-                  hintText: '输入英语或中文',
-                  counterText: '',
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  filled: false,
-                ),
-              ),
-            ),
-            IconButton.filled(
-              key: const ValueKey<String>('voice-send-button'),
-              tooltip: '发送',
-              onPressed: widget.ready && widget.input.text.trim().isNotEmpty
-                  ? _send
-                  : null,
-              icon: const Icon(Icons.arrow_upward_rounded),
-            ),
-          ],
-        ),
-      );
-}
-
-class _ComposerRoundAction extends StatelessWidget {
-  const _ComposerRoundAction({
-    required this.buttonKey,
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-  });
-
-  final Key buttonKey;
-  final IconData icon;
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          IconButton.filledTonal(
-            key: buttonKey,
-            onPressed: onPressed,
-            icon: Icon(icon),
-            style: IconButton.styleFrom(
-              minimumSize: const Size(52, 52),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
             ),
           ),
         ],

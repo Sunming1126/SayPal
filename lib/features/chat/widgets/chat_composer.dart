@@ -1,0 +1,282 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/app_theme.dart';
+import '../../realtime/voice/widgets/hold_to_talk.dart';
+
+enum _ChatComposerMode { voice, text }
+
+class ChatComposer extends StatefulWidget {
+  const ChatComposer({
+    super.key,
+    required this.ready,
+    required this.recording,
+    required this.onMicStart,
+    required this.onMicRelease,
+    required this.onMicCancel,
+    required this.onSendText,
+    required this.input,
+    required this.maxTextLength,
+    this.onInputIntent,
+    this.onHint,
+    this.tapToRecord = false,
+    this.cancelBySlidingUp = false,
+    this.canOpenKeyboard = true,
+    this.placeholder = '输入英语或中文',
+  });
+
+  final bool ready;
+  final bool recording;
+  final VoidCallback onMicStart;
+  final VoidCallback onMicRelease;
+  final VoidCallback onMicCancel;
+  final ValueChanged<String> onSendText;
+  final TextEditingController input;
+  final int maxTextLength;
+  final VoidCallback? onInputIntent;
+  final VoidCallback? onHint;
+  final bool tapToRecord;
+  final bool cancelBySlidingUp;
+  final bool canOpenKeyboard;
+  final String placeholder;
+
+  @override
+  State<ChatComposer> createState() => _ChatComposerState();
+}
+
+class _ChatComposerState extends State<ChatComposer> {
+  _ChatComposerMode _mode = _ChatComposerMode.voice;
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.input.addListener(_refresh);
+  }
+
+  @override
+  void didUpdateWidget(ChatComposer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.input != widget.input) {
+      oldWidget.input.removeListener(_refresh);
+      widget.input.addListener(_refresh);
+    }
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  void _openKeyboard() {
+    widget.onInputIntent?.call();
+    setState(() => _mode = _ChatComposerMode.text);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
+    });
+  }
+
+  void _send() {
+    final String text = widget.input.text.trim();
+    if (!widget.ready || text.isEmpty) return;
+    widget.onSendText(text);
+  }
+
+  @override
+  void dispose() {
+    widget.input.removeListener(_refresh);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+    child: AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
+      child: _mode == _ChatComposerMode.text
+          ? _buildTextMode()
+          : _buildVoiceMode(),
+    ),
+  );
+
+  Widget _buildVoiceMode() {
+    final bool enabled = widget.ready || widget.recording;
+    final mic = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: 74,
+          height: 74,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: !enabled
+                ? AppColors.surfaceMuted
+                : widget.recording
+                ? AppColors.coral
+                : AppColors.primary,
+            boxShadow: AppColors.softShadow,
+          ),
+          child: Icon(
+            widget.recording ? Icons.stop_rounded : Icons.mic_rounded,
+            size: 34,
+            color: enabled ? Colors.white : AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          widget.tapToRecord
+              ? (widget.recording ? '点击结束陈述' : '点击开始陈述')
+              : (widget.recording ? '松手发送' : '按住说英语'),
+          style: const TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+    return Container(
+      key: const ValueKey<String>('chat-voice-composer'),
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: AppColors.softShadow,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: <Widget>[
+          _ComposerRoundAction(
+            buttonKey: const ValueKey<String>('voice-switch-text-button'),
+            icon: Icons.keyboard_alt_outlined,
+            label: '键盘',
+            onPressed: widget.recording || !widget.canOpenKeyboard
+                ? null
+                : _openKeyboard,
+          ),
+          if (widget.tapToRecord)
+            InkWell(
+              borderRadius: BorderRadius.circular(22),
+              onTap: !enabled
+                  ? null
+                  : widget.recording
+                  ? widget.onMicRelease
+                  : widget.onMicStart,
+              child: mic,
+            )
+          else
+            HoldToTalk(
+              key: const ValueKey<String>('voice-mic-button'),
+              enabled: enabled,
+              cancelBySlidingUp: widget.cancelBySlidingUp,
+              onStart: widget.onMicStart,
+              onRelease: widget.onMicRelease,
+              onCancel: widget.onMicCancel,
+              child: mic,
+            ),
+          _ComposerRoundAction(
+            buttonKey: const ValueKey<String>('chat-hint-button'),
+            icon: Icons.lightbulb_outline_rounded,
+            label: '提示',
+            onPressed: widget.recording ? null : widget.onHint,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTextMode() => Container(
+    key: const ValueKey<String>('chat-text-composer'),
+    padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
+    decoration: BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(26),
+      border: Border.all(color: AppColors.outline),
+      boxShadow: AppColors.softShadow,
+    ),
+    child: Row(
+      children: <Widget>[
+        IconButton(
+          key: const ValueKey<String>('voice-switch-mic-button'),
+          tooltip: '切换到语音输入',
+          onPressed: () {
+            _focusNode.unfocus();
+            setState(() => _mode = _ChatComposerMode.voice);
+          },
+          icon: const Icon(Icons.mic_none_rounded),
+        ),
+        Expanded(
+          child: TextField(
+            controller: widget.input,
+            focusNode: _focusNode,
+            enabled: widget.ready,
+            onTap: widget.onInputIntent,
+            maxLength: widget.maxTextLength,
+            textInputAction: TextInputAction.send,
+            onSubmitted: (_) => _send(),
+            decoration: InputDecoration(
+              hintText: widget.placeholder,
+              counterText: '',
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'AI 提示',
+          onPressed: widget.onHint,
+          icon: const Icon(Icons.lightbulb_outline_rounded),
+        ),
+        IconButton.filled(
+          key: const ValueKey<String>('voice-send-button'),
+          tooltip: '发送',
+          onPressed: widget.ready && widget.input.text.trim().isNotEmpty
+              ? _send
+              : null,
+          icon: const Icon(Icons.arrow_upward_rounded),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ComposerRoundAction extends StatelessWidget {
+  const _ComposerRoundAction({
+    required this.buttonKey,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final Key buttonKey;
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: <Widget>[
+      IconButton.filledTonal(
+        key: buttonKey,
+        onPressed: onPressed,
+        icon: Icon(icon),
+        style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
+      ),
+      const SizedBox(height: 4),
+      Text(
+        label,
+        style: const TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ],
+  );
+}

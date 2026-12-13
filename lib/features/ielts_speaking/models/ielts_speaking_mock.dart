@@ -50,7 +50,7 @@ class IeltsSpeakingAttempt {
   IeltsSpeakingAttempt(this.mock);
 
   final IeltsSpeakingMock mock;
-  final _answers = <(IeltsSpeakingPart, int), String>{};
+  final _answers = <(IeltsSpeakingPart, int), ({String text, bool typed})>{};
   IeltsSpeakingPart part = IeltsSpeakingPart.introduction;
   int questionIndex = 0;
   bool finished = false;
@@ -67,11 +67,12 @@ class IeltsSpeakingAttempt {
   List<Map<String, dynamic>> get answers => [
     for (final part in IeltsSpeakingPart.values)
       for (var index = 0; index < mock.questions(part).length; index++)
-        if (_answers[(part, index)] case final String answer)
+        if (_answers[(part, index)] case final answer?)
           {
             'part': part.index + 1,
             'question': mock.questions(part)[index],
-            'answer': answer,
+            'answer': answer.text,
+            if (answer.typed) 'input': 'text',
           },
   ];
 
@@ -88,9 +89,9 @@ class IeltsSpeakingAttempt {
     finished = false;
   }
 
-  void submit(String answer) {
+  void submit(String answer, {bool typed = false}) {
     if (finished || answer.trim().isEmpty) return;
-    _answers[(part, questionIndex)] = answer.trim();
+    _answers[(part, questionIndex)] = (text: answer.trim(), typed: typed);
     if (questionIndex + 1 < questionCount) {
       questionIndex++;
     } else if (singlePart || part == IeltsSpeakingPart.discussion) {

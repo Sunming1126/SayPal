@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -71,6 +73,7 @@ void main() {
 
     final chatPage = websocketChatEnabled ? VoiceChatPage : ChatPage;
     var pronunciationRequests = 0;
+    final hintRequests = <Map<String, dynamic>>[];
     final catalog = (await tester.runAsync(
       PracticeCatalogRepository().catalog,
     ))!;
@@ -88,6 +91,24 @@ void main() {
             final api = RtcVoiceSessionApi(
               'https://example.test/voice',
               client: MockClient((request) async {
+                if (request.url.path.endsWith('/practice/hint')) {
+                  hintRequests.add(
+                    jsonDecode(request.body) as Map<String, dynamic>,
+                  );
+                  return http.Response(
+                    '{"hint":"Start with one detail."}',
+                    200,
+                  );
+                }
+                if (request.url.path.endsWith('/ielts/speaking/feedback')) {
+                  final answers =
+                      (jsonDecode(request.body) as Map)['answers'] as List;
+                  expect(answers.single['input'], 'text');
+                  return http.Response(
+                    '{"feedback":"A useful practice answer."}',
+                    200,
+                  );
+                }
                 if (request.url.path.endsWith('/translate')) {
                   return http.Response(
                     '{"target":"en","translation":"I miss you."}',
@@ -197,6 +218,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('准备好了'), findsOneWidget);
     expect(spokenQuestions, contains(contains('Describe a festival')));
+    await tester.tap(find.byKey(const ValueKey('chat-hint-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('AI 提示'), findsOneWidget);
+    expect(find.text('Start with one detail.'), findsOneWidget);
+    expect(hintRequests.single['part'], 2);
+    expect(hintRequests.single['cue'], contains('celebration'));
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('准备好了'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ActionChip, '翻译'));
@@ -205,6 +234,16 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     expect(find.text('跟读翻译'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('voice-switch-text-button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField),
+      'I joined a festival last year.',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('voice-send-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('A useful practice answer.'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.pageBack();
@@ -298,6 +337,14 @@ void main() {
     await tester.pump();
     expect(find.byType(chatPage), findsOneWidget);
     if (websocketChatEnabled) {
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('chat-hint-button')));
+      await tester.pumpAndSettle();
+      expect(find.text('AI 提示'), findsOneWidget);
+      expect(find.text('Start with one detail.'), findsOneWidget);
+      expect(hintRequests.last['mode'], 'chat');
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
       addTearDown(tester.view.resetViewInsets);
       await tester.tap(find.byKey(const ValueKey('voice-switch-text-button')));
       await tester.pumpAndSettle();

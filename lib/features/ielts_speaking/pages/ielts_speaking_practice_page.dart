@@ -6,9 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../chat/data/practice_hint_repository.dart';
 import '../../chat/voice/voice_chat_controller.dart';
+import '../../chat/widgets/chat_composer.dart';
 import '../../chat/widgets/chat_message_bubble.dart';
 import '../../chat/widgets/free_chat_translation_sheet.dart';
+import '../../chat/widgets/practice_hint_sheet.dart';
 import '../../realtime/voice/device_english_speech.dart';
 import '../data/ielts_speaking_api.dart';
 import '../data/ielts_speaking_capture.dart';
@@ -33,6 +36,7 @@ class _IeltsSpeakingPracticePageState
   static const _shortTurnDuration = Duration(minutes: 1);
   late final _attempt = IeltsSpeakingAttempt(widget.mock);
   final _scroll = ScrollController();
+  final _input = TextEditingController();
   final _messages = <VoiceMessage>[];
   final _showTranslation = <String>{};
   final _translating = <String>{};
@@ -84,6 +88,7 @@ class _IeltsSpeakingPracticePageState
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     _scroll.dispose();
+    _input.dispose();
     final capture = _capture;
     if (capture != null && !_busy) unawaited(capture.dispose());
     final player = _player;
@@ -143,6 +148,7 @@ class _IeltsSpeakingPracticePageState
         mounted && version == _speechVersion && _capture == null;
     try {
       await _deviceSpeech.stop();
+      await _player?.stop();
       if (!isCurrent()) return;
       if (_preferDeviceSpeech) {
         if (await _deviceSpeech.speak(question.text, isCurrent: isCurrent)) {
@@ -226,6 +232,7 @@ class _IeltsSpeakingPracticePageState
 
   void _selectPart(IeltsSpeakingPart part) {
     if (_busy || _capture != null) return;
+    _input.clear();
     _reportVersion++;
     setState(() {
       _pendingAudio = null;
@@ -314,18 +321,7 @@ class _IeltsSpeakingPracticePageState
         setState(() => _error = '没有听清，请再回答一次。');
         return;
       }
-      setState(() {
-        _messages.add(
-          VoiceMessage(
-            id: 'answer-${_messages.length}',
-            text: answer,
-            child: true,
-          ),
-        );
-        _attempt.submit(answer);
-        if (!_attempt.finished) _addQuestion();
-      });
-      _scrollToLatest();
+      _acceptAnswer(answer);
     } on Exception {
       if (mounted) setState(() => _error = '暂时无法转写录音，请重试。');
     } finally {
@@ -342,6 +338,51 @@ class _IeltsSpeakingPracticePageState
         }
       }
     }
+  }
+
+  void _acceptAnswer(String answer, {bool typed = false}) {
+    setState(() {
+      _messages.add(
+        VoiceMessage(
+          id: 'answer-${_messages.length}',
+          text: answer,
+          child: true,
+        ),
+      );
+      _attempt.submit(answer, typed: typed);
+      if (!_attempt.finished) _addQuestion();
+    });
+    if (_preparing || _attempt.finished) FocusScope.of(context).unfocus();
+    _scrollToLatest();
+  }
+
+  void _submitText(String answer) {
+    if (_busy || _capture != null || _preparing || _attempt.finished) return;
+    _input.clear();
+    _pendingAudio = null;
+    _error = '';
+    _acceptAnswer(answer, typed: true);
+    if (_attempt.finished) {
+      unawaited(_stopSpeech());
+      unawaited(_loadReport());
+    } else {
+      unawaited(_playQuestion(_messages.last));
+    }
+  }
+
+  void _showHint() {
+    if (_busy || _capture != null || _attempt.finished) return;
+    FocusScope.of(context).unfocus();
+    final repository = ref.read(practiceHintRepositoryProvider);
+    final payload = <String, dynamic>{
+      'mode': 'ielts',
+      'part': _attempt.part.index + 1,
+      'question': _attempt.question,
+      if (_longTurn) 'cue': widget.mock.bullets.join('\n'),
+    };
+    unawaited(
+      showPracticeHint(context, load: () => repository.generate(payload)),
+    );
   }
 
   Future<void> _loadReport() async {
@@ -386,6 +427,8 @@ class _IeltsSpeakingPracticePageState
   @override
   Widget build(BuildContext context) {
     final recording = _capture != null && !_busy;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final canAnswer = !_attempt.finished && !_preparing && !_busy;
     return Scaffold(
       backgroundColor: const Color(0xFFF7FAFF),
       appBar: AppBar(title: const Text('雅思口语')),
@@ -437,7 +480,7 @@ class _IeltsSpeakingPracticePageState
               ],
             ),
           ),
-          if (_longTurn && !_attempt.finished)
+          if (_longTurn && !_attempt.finished && !keyboardOpen)
             Card(
               margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
               child: Padding(
@@ -480,16 +523,33 @@ class _IeltsSpeakingPracticePageState
             ),
           if (_attempt.finished && !_reportLoading && _feedback.isEmpty)
             TextButton(onPressed: _loadReport, child: const Text('生成练习报告')),
-          IeltsSpeakingControls(
-            part: _attempt.part,
-            canChangePart: !recording && !_busy,
-            canRecord: !_attempt.finished && !_preparing && !_busy,
-            recording: recording,
-            onSelectPart: _selectPart,
-            onTranslate: recording || _busy ? null : _openTranslation,
-            onStart: () => unawaited(_startRecording()),
-            onStop: () => unawaited(_submitRecording()),
-            onCancel: () => unawaited(_cancelRecording()),
+          if (!keyboardOpen)
+            IeltsSpeakingControls(
+              part: _attempt.part,
+              canChangePart: !recording && !_busy,
+              onSelectPart: _selectPart,
+              onTranslate: recording || _busy ? null : _openTranslation,
+            ),
+          SafeArea(
+            top: false,
+            child: ChatComposer(
+              key: const ValueKey('ielts-speaking-composer'),
+              input: _input,
+              maxTextLength: 1500,
+              placeholder: '输入英文回答',
+              ready: canAnswer,
+              canOpenKeyboard: canAnswer,
+              recording: recording,
+              tapToRecord: _longTurn,
+              cancelBySlidingUp: true,
+              onHint: recording || _busy || _attempt.finished
+                  ? null
+                  : _showHint,
+              onMicStart: () => unawaited(_startRecording()),
+              onMicRelease: () => unawaited(_submitRecording()),
+              onMicCancel: () => unawaited(_cancelRecording()),
+              onSendText: _submitText,
+            ),
           ),
         ],
       ),
