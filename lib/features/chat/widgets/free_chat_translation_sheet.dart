@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/voice_chat_providers.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../realtime/voice/device_english_speech.dart';
 import '../../realtime/voice/widgets/hold_to_talk.dart';
 import '../voice/voice_chat_controller.dart';
 import '../voice/voice_chat_providers.dart';
@@ -33,6 +34,7 @@ class _TranslationSheet extends ConsumerStatefulWidget {
 
 class _TranslationSheetState extends ConsumerState<_TranslationSheet> {
   final _input = TextEditingController();
+  final _deviceSpeech = DeviceEnglishSpeech();
   AudioPlayer? _player;
   late final VoiceChatController _chat = ref.read(voiceChatProvider.notifier);
   Uint8List? _pronunciation;
@@ -46,6 +48,7 @@ class _TranslationSheetState extends ConsumerState<_TranslationSheet> {
     if (_holding) unawaited(_chat.cancelRecording());
     final player = _player;
     if (player != null) unawaited(player.dispose());
+    unawaited(_deviceSpeech.stop());
     super.dispose();
   }
 
@@ -58,6 +61,7 @@ class _TranslationSheetState extends ConsumerState<_TranslationSheet> {
     _loadingAudio = false;
     final player = _player;
     if (player != null) unawaited(player.stop());
+    unawaited(_deviceSpeech.stop());
   }
 
   Future<void> _translate() async {
@@ -122,6 +126,14 @@ class _TranslationSheetState extends ConsumerState<_TranslationSheet> {
       await player.play(BytesSource(data, mimeType: 'audio/mpeg'));
     } on Exception {
       if (mounted && version == _version) {
+        if (!widget.allowReadAloud &&
+            await _deviceSpeech.speak(
+              _translation,
+              isCurrent: () => mounted && version == _version,
+            )) {
+          return;
+        }
+        if (!mounted || version != _version) return;
         setState(() => _error = '暂时无法播放发音，可以稍后重试。');
       }
     } finally {

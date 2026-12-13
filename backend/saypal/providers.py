@@ -70,7 +70,7 @@ class Providers:
             headers['X-Api-Access-Key'] = os.environ['OPENSPEECH_ACCESS_TOKEN']
         return headers
 
-    async def recognize(self, queue, partial, *, text_limit=2000):
+    async def recognize(self, queue, partial, *, text_limit=2000, require_final=False):
         # New-console ASR 2.0 credentials use one API key. Never combine this
         # with the legacy App-Key/Access-Key pair.
         headers = self.asr_headers()
@@ -116,13 +116,15 @@ class Providers:
                         cutoff = deadline
                     else:
                         waiting = {receiver}
-                        cutoff = min(deadline, audio_end + (3 if text else 12))
+                        cutoff = deadline if require_final else min(
+                            deadline, audio_end + (3 if text else 12),
+                        )
                     done, _ = await asyncio.wait(
                         waiting, timeout=max(0, cutoff - loop.time()),
                         return_when=asyncio.FIRST_COMPLETED,
                     )
                     if not done:
-                        if audio_end is not None:
+                        if audio_end is not None and not require_final:
                             return text
                         raise RuntimeError('asr_incomplete')
                     if receiver not in done:
@@ -141,7 +143,9 @@ class Providers:
                             await partial(text)
                     if sender.done():
                         sender.result()
-                        if final or (audio_end is not None and is_definite_result(result)):
+                        if final or (
+                            not require_final and audio_end is not None and is_definite_result(result)
+                        ):
                             return text
             finally:
                 tasks = [sender] if receiver is None else [sender, receiver]

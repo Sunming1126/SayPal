@@ -28,7 +28,13 @@ void main() {
   testWidgets('app opens each main tab', (tester) async {
     const oralPracticeChannel = MethodChannel('saypal/oral_practice');
     const tutoringNavigation = MethodChannel('saypal/tutoring_navigation');
+    const speechChannel = MethodChannel('flutter_tts');
     final messenger = tester.binding.defaultBinaryMessenger;
+    final spokenQuestions = <String>[];
+    messenger.setMockMethodCallHandler(speechChannel, (call) async {
+      if (call.method == 'speak') spokenQuestions.add(call.arguments as String);
+      return 1;
+    });
     int? nativeTab;
     var hasPausedCall = false;
     var resumedCall = false;
@@ -58,6 +64,7 @@ void main() {
         null,
       );
       messenger.setMockMethodCallHandler(tutoringNavigation, null);
+      messenger.setMockMethodCallHandler(speechChannel, null);
       await tester.binding.setSurfaceSize(null);
     });
     MainShell.disableGlass = true;
@@ -162,6 +169,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(IeltsSpeakingPracticePage), findsOneWidget);
     expect(find.text('Part 1'), findsOneWidget);
+    expect(spokenQuestions, contains(contains('still studying')));
     final partPicker = find.byKey(const ValueKey('ielts-part-picker'));
     await tester.tap(partPicker);
     await tester.pumpAndSettle();
@@ -170,6 +178,7 @@ void main() {
     await tester.tap(find.text('Part 2 · 题卡陈述'));
     await tester.pumpAndSettle();
     expect(find.text('准备好了'), findsOneWidget);
+    expect(spokenQuestions, contains(contains('Describe a festival')));
     await tester.tap(find.text('准备好了'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ActionChip, '翻译'));

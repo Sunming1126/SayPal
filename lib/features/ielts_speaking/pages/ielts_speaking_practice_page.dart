@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../chat/voice/voice_chat_controller.dart';
 import '../../chat/widgets/chat_message_bubble.dart';
 import '../../chat/widgets/free_chat_translation_sheet.dart';
+import '../../realtime/voice/device_english_speech.dart';
 import '../data/ielts_speaking_api.dart';
 import '../data/ielts_speaking_capture.dart';
 import '../models/ielts_speaking_mock.dart';
@@ -36,12 +37,14 @@ class _IeltsSpeakingPracticePageState
   final _showTranslation = <String>{};
   final _translating = <String>{};
   final _clock = Stopwatch();
+  final _deviceSpeech = DeviceEnglishSpeech();
   AudioPlayer? _player;
   IeltsSpeakingCapture? _capture;
   Timer? _ticker;
   Duration? _timerDuration;
   Uint8List? _pendingAudio;
   bool _busy = false;
+  bool _preferDeviceSpeech = false;
   bool _reportLoading = false;
   int _speechVersion = 0;
   int _reportVersion = 0;
@@ -85,6 +88,7 @@ class _IeltsSpeakingPracticePageState
     if (capture != null && !_busy) unawaited(capture.dispose());
     final player = _player;
     if (player != null) unawaited(player.dispose());
+    unawaited(_deviceSpeech.stop());
     super.dispose();
   }
 
@@ -126,6 +130,7 @@ class _IeltsSpeakingPracticePageState
 
   Future<void> _stopSpeech() async {
     _speechVersion++;
+    await _deviceSpeech.stop();
     await _player?.stop();
   }
 
@@ -134,9 +139,20 @@ class _IeltsSpeakingPracticePageState
     bool manual = false,
   }) async {
     final version = ++_speechVersion;
+    bool isCurrent() =>
+        mounted && version == _speechVersion && _capture == null;
     try {
+      await _deviceSpeech.stop();
+      if (!isCurrent()) return;
+      if (_preferDeviceSpeech) {
+        if (await _deviceSpeech.speak(question.text, isCurrent: isCurrent)) {
+          return;
+        }
+        if (!isCurrent()) return;
+        _preferDeviceSpeech = false;
+      }
       final audio = question.audio ?? await _api.speak(question.text);
-      if (!mounted || version != _speechVersion || _capture != null) return;
+      if (!isCurrent()) return;
       final index = _messages.indexWhere(
         (message) => message.id == question.id,
       );
@@ -147,7 +163,12 @@ class _IeltsSpeakingPracticePageState
       if (!mounted || version != _speechVersion) return;
       await player.play(BytesSource(audio, mimeType: 'audio/mpeg'));
     } on Exception {
-      if (manual && mounted && version == _speechVersion) {
+      if (isCurrent() &&
+          await _deviceSpeech.speak(question.text, isCurrent: isCurrent)) {
+        if (isCurrent()) _preferDeviceSpeech = true;
+        return;
+      }
+      if (manual && isCurrent()) {
         setState(() => _error = '题目音频暂时无法播放，请重试。');
       }
     }

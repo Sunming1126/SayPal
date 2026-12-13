@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:saypal/features/ielts_speaking/data/ielts_speaking_bank.dart';
 import 'package:saypal/features/ielts_speaking/models/ielts_speaking_mock.dart';
+import 'package:saypal/features/realtime/voice/device_english_speech.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -11,6 +12,36 @@ void main() {
     bank = decodeIeltsSpeakingBank(
       await rootBundle.loadString(ieltsSpeakingBankAsset),
     );
+  });
+
+  test('device speech uses English and skips superseded questions', () async {
+    const channel = MethodChannel('flutter_tts');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return 1;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final player = DeviceEnglishSpeech();
+    expect(await player.speak('Old question', isCurrent: () => false), isFalse);
+    expect(await player.speak('New question', isCurrent: () => true), isTrue);
+    expect(
+      calls
+          .where((call) => call.method == 'speak')
+          .map((call) => call.arguments),
+      ['New question'],
+    );
+    expect(
+      calls
+          .where((call) => call.method == 'setLanguage')
+          .map((call) => call.arguments),
+      everyElement('en-US'),
+    );
+    await player.stop();
+    expect(calls.last.method, 'stop');
   });
 
   test('all imported mocks have complete and usable parts', () {

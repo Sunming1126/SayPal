@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,9 +17,13 @@ class IeltsSpeakingApi {
   final RtcVoiceSessionApi _api;
 
   Future<String> transcribe(Uint8List pcm) async {
+    final compressed = gzip.encode(pcm);
     final response = await _api.post('ielts/speaking/transcribe', {
-      'pcm': base64Encode(pcm),
-    }, timeout: const Duration(seconds: 65));
+      if (compressed.length < pcm.length)
+        'pcmGzip': base64Encode(compressed)
+      else
+        'pcm': base64Encode(pcm),
+    }, timeout: const Duration(seconds: 125));
     return (response['text'] as String).trim();
   }
 
