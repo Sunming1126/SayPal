@@ -12,17 +12,21 @@ import '../../realtime/voice/widgets/hold_to_talk.dart';
 import '../voice/voice_chat_controller.dart';
 import '../voice/voice_chat_providers.dart';
 
-Future<void> showFreeChatTranslation(BuildContext context) =>
-    showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => const _TranslationSheet(),
-    );
+Future<void> showFreeChatTranslation(
+  BuildContext context, {
+  bool allowReadAloud = true,
+}) => showModalBottomSheet<void>(
+  context: context,
+  useSafeArea: true,
+  isScrollControlled: true,
+  showDragHandle: true,
+  builder: (_) => _TranslationSheet(allowReadAloud: allowReadAloud),
+);
 
 class _TranslationSheet extends ConsumerStatefulWidget {
-  const _TranslationSheet();
+  const _TranslationSheet({required this.allowReadAloud});
+
+  final bool allowReadAloud;
   @override
   ConsumerState<_TranslationSheet> createState() => _TranslationSheetState();
 }
@@ -107,7 +111,11 @@ class _TranslationSheetState extends ConsumerState<_TranslationSheet> {
       }
       if (!mounted || version != _version) return;
       _pronunciation = data;
-      if (_holding || !ref.read(voiceChatProvider).canStartTurn) return;
+      if (_holding ||
+          (widget.allowReadAloud &&
+              !ref.read(voiceChatProvider).canStartTurn)) {
+        return;
+      }
       final player = _player ??= AudioPlayer();
       await player.stop();
       if (!mounted || version != _version || _holding) return;
@@ -123,7 +131,8 @@ class _TranslationSheetState extends ConsumerState<_TranslationSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final chat = ref.watch(voiceChatProvider);
+    final canStartTurn =
+        !widget.allowReadAloud || ref.watch(voiceChatProvider).canStartTurn;
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
@@ -193,8 +202,7 @@ class _TranslationSheetState extends ConsumerState<_TranslationSheet> {
                                   ),
                                 )
                               : const Icon(Icons.volume_up_rounded),
-                          onPressed:
-                              _loadingAudio || _holding || !chat.canStartTurn
+                          onPressed: _loadingAudio || _holding || !canStartTurn
                               ? null
                               : _speak,
                         ),
@@ -212,45 +220,45 @@ class _TranslationSheetState extends ConsumerState<_TranslationSheet> {
                 ),
               ),
             const SizedBox(height: 14),
-            HoldToTalk(
-              enabled:
-                  _translation.isNotEmpty && (chat.canStartTurn || _holding),
-              cancelBySlidingUp: true,
-              onStart: () {
-                final player = _player;
-                if (player != null) unawaited(player.stop());
-                setState(() => _holding = true);
-                unawaited(_chat.startRecording());
-              },
-              onRelease: () {
-                _holding = false;
-                unawaited(_chat.endRecording());
-                Navigator.of(context).pop();
-              },
-              onCancel: () {
-                setState(() => _holding = false);
-                unawaited(_chat.cancelRecording());
-              },
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 30,
-                    backgroundColor: _holding
-                        ? AppColors.coralSoft
-                        : AppColors.primarySoft,
-                    child: Icon(
-                      _holding ? Icons.mic_rounded : Icons.mic_none_rounded,
-                      color: AppColors.primaryDark,
+            if (widget.allowReadAloud)
+              HoldToTalk(
+                enabled: _translation.isNotEmpty && (canStartTurn || _holding),
+                cancelBySlidingUp: true,
+                onStart: () {
+                  final player = _player;
+                  if (player != null) unawaited(player.stop());
+                  setState(() => _holding = true);
+                  unawaited(_chat.startRecording());
+                },
+                onRelease: () {
+                  _holding = false;
+                  unawaited(_chat.endRecording());
+                  Navigator.of(context).pop();
+                },
+                onCancel: () {
+                  setState(() => _holding = false);
+                  unawaited(_chat.cancelRecording());
+                },
+                child: Column(
+                  children: [
+                    CircleAvatar(
+                      radius: 30,
+                      backgroundColor: _holding
+                          ? AppColors.coralSoft
+                          : AppColors.primarySoft,
+                      child: Icon(
+                        _holding ? Icons.mic_rounded : Icons.mic_none_rounded,
+                        color: AppColors.primaryDark,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    _holding ? '松手发送 · 上滑取消' : '按住跟读 · 上滑取消',
-                    style: const TextStyle(color: AppColors.textSecondary),
-                  ),
-                ],
+                    const SizedBox(height: 5),
+                    Text(
+                      _holding ? '松手发送 · 上滑取消' : '按住跟读 · 上滑取消',
+                      style: const TextStyle(color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),

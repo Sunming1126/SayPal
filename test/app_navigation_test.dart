@@ -10,6 +10,8 @@ import 'package:saypal/app/voice_chat_providers.dart';
 import 'package:saypal/core/theme/page_background.dart';
 import 'package:saypal/features/chat/pages/chat_page.dart';
 import 'package:saypal/features/chat/pages/voice_chat_page.dart';
+import 'package:saypal/features/ielts_speaking/data/ielts_speaking_bank.dart';
+import 'package:saypal/features/ielts_speaking/pages/ielts_speaking_practice_page.dart';
 import 'package:saypal/features/profile/pages/profile_page.dart';
 import 'package:saypal/features/realtime/voice/rtc_voice_transport.dart';
 import 'package:saypal/features/scenario/data/practice_catalog_repository.dart';
@@ -65,10 +67,16 @@ void main() {
     final catalog = (await tester.runAsync(
       PracticeCatalogRepository().catalog,
     ))!;
+    final ieltsBank = (await tester.runAsync(
+      () async => decodeIeltsSpeakingBank(
+        await rootBundle.loadString(ieltsSpeakingBankAsset),
+      ),
+    ))!;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           ...voiceFeatureOverrides,
+          ieltsSpeakingBankProvider.overrideWith((_) async => ieltsBank),
           rtcVoiceSessionApiProvider.overrideWith((ref) {
             final api = RtcVoiceSessionApi(
               'https://example.test/voice',
@@ -145,6 +153,37 @@ void main() {
       find.byKey(const ValueKey('roleplay-favorites-button')),
       findsOneWidget,
     );
+
+    final ielts = find.text('雅思口语');
+    await tester.ensureVisible(ielts);
+    await tester.tap(ielts);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Festivals and celebrations'));
+    await tester.pumpAndSettle();
+    expect(find.byType(IeltsSpeakingPracticePage), findsOneWidget);
+    expect(find.text('Part 1'), findsOneWidget);
+    final partPicker = find.byKey(const ValueKey('ielts-part-picker'));
+    await tester.tap(partPicker);
+    await tester.pumpAndSettle();
+    expect(find.text('Part 1 · 日常问答'), findsOneWidget);
+    expect(find.text('Part 3 · 深入讨论'), findsOneWidget);
+    await tester.tap(find.text('Part 2 · 题卡陈述'));
+    await tester.pumpAndSettle();
+    expect(find.text('准备好了'), findsOneWidget);
+    await tester.tap(find.text('准备好了'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ActionChip, '翻译'));
+    await tester.pumpAndSettle();
+    expect(find.text('跟读翻译'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('跟读翻译'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    pronunciationRequests = 0;
+    await tester.ensureVisible(find.text('角色扮演'));
 
     await tester.tap(find.text('角色扮演'));
     await tester.pumpAndSettle();
@@ -243,8 +282,10 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsOneWidget);
-      expect(tester.widget<TextField>(find.byType(TextField)).focusNode,
-          same(chatInput.focusNode));
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).focusNode,
+        same(chatInput.focusNode),
+      );
       expect(chatInput.focusNode!.hasFocus, isTrue);
       expect(find.text('Hello keyboard'), findsOneWidget);
       tester.view.resetViewInsets();

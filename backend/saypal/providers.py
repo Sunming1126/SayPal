@@ -70,7 +70,7 @@ class Providers:
             headers['X-Api-Access-Key'] = os.environ['OPENSPEECH_ACCESS_TOKEN']
         return headers
 
-    async def recognize(self, queue, partial):
+    async def recognize(self, queue, partial, *, text_limit=2000):
         # New-console ASR 2.0 credentials use one API key. Never combine this
         # with the legacy App-Key/Access-Key pair.
         headers = self.asr_headers()
@@ -135,7 +135,7 @@ class Providers:
                         result = result[-1] if result else {}
                     candidate = result.get('text') if isinstance(result, dict) else None
                     if isinstance(candidate, str) and candidate.strip():
-                        candidate = candidate[:2000].strip()
+                        candidate = candidate[:text_limit].strip()
                         if candidate != text:
                             text = candidate
                             await partial(text)
@@ -188,7 +188,7 @@ class Providers:
                     if isinstance(delta, str) and delta:
                         yield delta
 
-    async def reply(self, history, system_prompt=''):
+    async def reply(self, history, system_prompt='', *, max_tokens=120):
         """Non-streaming fallback for endpoints that reject or drop SSE."""
         async with httpx.AsyncClient(timeout=35) as client:
             response = await client.post(
@@ -197,7 +197,7 @@ class Providers:
                 json={
                     'model': os.environ['ARK_MODEL_ID'],
                     'temperature': 0.3,
-                    'max_tokens': 120,
+                    'max_tokens': max_tokens,
                     'messages': [
                         {'role': 'system',
                          'content': system_prompt or self._tutor_prompt()},

@@ -8,6 +8,7 @@ import '../../features/auth/pages/auth_page.dart';
 import '../../features/chat/pages/voice_chat_page.dart';
 import '../../features/chat/pages/chat_page.dart';
 import '../../features/home/home_page.dart';
+import '../../features/ielts_speaking/pages/ielts_speaking_bank_page.dart';
 import '../../features/home/recent_practice_page.dart';
 import '../../features/learning/pages/lesson_cover_page.dart';
 import '../../features/learning/pages/lesson_play_page.dart';
@@ -72,6 +73,20 @@ GoRouter buildAppRouter(Ref ref) {
                     path: 'free-chat',
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) => const _FreeChatEntry(),
+                  ),
+                  GoRoute(
+                    path: 'ielts-speaking',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (_, _) => const IeltsSpeakingBankPage(),
+                    routes: [
+                      GoRoute(
+                        path: ':mockId',
+                        parentNavigatorKey: rootNavigatorKey,
+                        builder: (_, state) => IeltsSpeakingMockEntry(
+                          mockId: state.pathParameters['mockId']!,
+                        ),
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'dictionary',

@@ -1,0 +1,10 @@
+BandReady Core (English), speaking section
+Publisher: BandReady (Luxshan Thavarasa)
+License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+Source: https://github.com/Luxshan2000/ielts-prep/tree/b0987410f4510d67447daf81fad18f8d31e13c08/content/core-en
+
+Extracted from data/card_sets.jsonl and data/speaking_cards.jsonl at the above
+revision. SayPal retains all 108 sets, with up to three questions per Part 1
+topic frame, the Part 2 cue and prompts, and two questions per Part 3 theme.
+BandReady describes this material as original, AI-assisted and human-reviewed
+practice content. It is independent of the IELTS Partners.
