@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -20,7 +21,11 @@ class _IeltsSpeakingMocksPageState
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFF7FAFF),
-    appBar: AppBar(title: const Text('模拟题库'), centerTitle: false),
+    appBar: AppBar(
+      title: const Text('模拟题库'),
+      centerTitle: false,
+      systemOverlayStyle: SystemUiOverlayStyle.dark,
+    ),
     body: ref
         .watch(ieltsSpeakingBankProvider)
         .when(
