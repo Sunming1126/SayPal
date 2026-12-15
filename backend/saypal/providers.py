@@ -192,8 +192,9 @@ class Providers:
                     if isinstance(delta, str) and delta:
                         yield delta
 
-    async def reply(self, history, system_prompt='', *, max_tokens=120):
-        """Non-streaming fallback for endpoints that reject or drop SSE."""
+    async def reply(self, history, system_prompt='', *, max_tokens=120, thinking=None,
+                    response_format=None):
+        """Non-streaming completion. Structured output is opt-in per endpoint."""
         async with httpx.AsyncClient(timeout=35) as client:
             response = await client.post(
                 self._ark_url,
@@ -202,6 +203,8 @@ class Providers:
                     'model': os.environ['ARK_MODEL_ID'],
                     'temperature': 0.3,
                     'max_tokens': max_tokens,
+                    **({'thinking': {'type': thinking}} if thinking else {}),
+                    **({'response_format': response_format} if response_format else {}),
                     'messages': [
                         {'role': 'system',
                          'content': system_prompt or self._tutor_prompt()},

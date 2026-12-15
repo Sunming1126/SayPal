@@ -10,6 +10,8 @@ from array import array
 
 from fastapi import HTTPException, Request
 
+from .ielts_examiner import register_ielts_examiner
+
 
 _PCM_BYTES_PER_SECOND = 16000 * 2
 _MAX_PCM = 120 * _PCM_BYTES_PER_SECOND
@@ -22,7 +24,10 @@ _FEEDBACK_PROMPT = (
     'grammar based on the actual answers. Quote exact English evidence where possible. '
     'Give one improved English example and one concrete next exercise. '
     'Analyze only answered parts. You have transcripts, not audio. '
-    'For Part 2, use the supplied cue-card bullets to check which details the learner '
+    'An item marked followUp=true is a brief exchange linked to the preceding main answer. '
+    'Use it as context and evidence. A Part 2 follow-up is a short rounding-off question, '
+    'never another long turn: do not assess its length or expect it to cover the cue card. '
+    'For the Part 2 main answer, use the supplied cue-card bullets to check which details the learner '
     'covered. Suggest a concrete way to develop any omitted point without inventing facts. '
     'If no cue is supplied, do not guess its contents. '
     'An answer with input=text was typed. Treat it as written answer planning and '
@@ -39,7 +44,7 @@ async def _bounded_json(request, limit):
         data.extend(chunk)
     try:
         body = json.loads(data)
-    except (ValueError, UnicodeError):
+    except (ValueError, UnicodeError, RecursionError):
         raise HTTPException(400, 'invalid_json') from None
     if not isinstance(body, dict):
         raise HTTPException(400, 'invalid_json')
@@ -114,6 +119,7 @@ def _decode_audio(body):
 
 
 def register_ielts_speaking(api, upstream, require_native_client):
+    register_ielts_examiner(api, upstream, require_native_client, _bounded_json)
     slots = asyncio.Semaphore(2)
 
     @api.post('/ielts/speaking/transcribe')
@@ -138,7 +144,7 @@ def register_ielts_speaking(api, upstream, require_native_client):
         require_native_client(request)
         body = await _bounded_json(request, 128 * 1024)
         answers = body.get('answers')
-        if not isinstance(answers, list) or not 1 <= len(answers) <= 24:
+        if not isinstance(answers, list) or not 1 <= len(answers) <= 32:
             raise HTTPException(400, 'invalid_answers')
         clean = []
         for item in answers:
@@ -150,11 +156,15 @@ def register_ielts_speaking(api, upstream, require_native_client):
             if not isinstance(answer, str) or not 0 < len(answer.strip()) <= 4000:
                 raise HTTPException(400, 'invalid_answers')
             entry = {'part': item['part'], 'question': question.strip(), 'answer': answer.strip()}
+            if 'followUp' in item and type(item['followUp']) is not bool:
+                raise HTTPException(400, 'invalid_answers')
+            if item.get('followUp'):
+                entry['followUp'] = True
             if item['part'] == 2 and 'cue' in item:
                 cue = item['cue']
                 if not isinstance(cue, str) or len(cue) > 1200:
                     raise HTTPException(400, 'invalid_answers')
-                if cue.strip():
+                if cue.strip() and not item.get('followUp'):
                     entry['cue'] = cue.strip()
             if item.get('input') == 'text':
                 entry['input'] = 'text'

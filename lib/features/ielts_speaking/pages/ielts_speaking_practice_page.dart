@@ -16,13 +16,15 @@ import '../../realtime/voice/device_english_speech.dart';
 import '../../realtime/voice/reply_translations.dart';
 import '../../scenario/providers/recent_practice_provider.dart';
 import '../../statistics/providers/statistics_providers.dart';
+import '../data/ielts_examiner.dart';
 import '../data/ielts_practice_store.dart';
 import '../data/ielts_speaking_api.dart';
 import '../data/ielts_speaking_capture.dart';
 import '../models/ielts_practice_progress.dart';
 import '../models/ielts_speaking_mock.dart';
-import '../widgets/ielts_practice_history.dart';
+import '../widgets/ielts_examiner_header.dart';
 import '../widgets/ielts_feedback_text.dart';
+import '../widgets/ielts_practice_history.dart';
 import '../widgets/ielts_speaking_controls.dart';
 
 class IeltsSpeakingPracticePage extends ConsumerWidget {
@@ -52,8 +54,6 @@ class _PracticeSession extends ConsumerStatefulWidget {
 class _PracticeSessionState extends ConsumerState<_PracticeSession>
     with WidgetsBindingObserver {
   static const _prepareDuration = Duration(minutes: 1);
-  static const _longTurnDuration = Duration(minutes: 2);
-  static const _shortTurnDuration = Duration(minutes: 1);
   late final IeltsPracticeProgress _progress;
   IeltsSpeakingAttempt get _attempt => _progress.attempt;
   String get _feedback => _progress.feedback;
@@ -78,6 +78,10 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
   final _retryAudio = <String, Uint8List>{};
   Uint8List? get _pendingAudio => _retryAudio[_attempt.questionId];
   bool _busy = false;
+  bool _examining = false;
+  bool _offline = false;
+  bool _resumePending = false;
+  bool _backgrounded = false;
   bool _preferDeviceSpeech = false;
   bool _reportLoading = false;
   int _speechVersion = 0;
@@ -85,7 +89,8 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
   String _error = '';
 
   IeltsSpeakingApi get _api => ref.read(ieltsSpeakingApiProvider);
-  bool get _longTurn => _attempt.part == IeltsSpeakingPart.longTurn;
+  bool get _longTurn =>
+      _attempt.part == IeltsSpeakingPart.longTurn && !_attempt.isFollowUp;
   bool get _preparing =>
       _longTurn &&
       _timerDuration == _prepareDuration &&
@@ -118,7 +123,9 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
   }
 
   void _draftChanged() {
-    if (_attempt.finished || _attempt.draft == _input.text) return;
+    if (_examining || _attempt.finished || _attempt.draft == _input.text) {
+      return;
+    }
     _attempt.setDraft(_input.text);
     _draftSave?.cancel();
     _draftSave = Timer(const Duration(milliseconds: 400), _save);
@@ -141,6 +148,8 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
     _messages.clear();
     _showTranslation.clear();
     for (final answer in _attempt.reportAnswers) {
+      // A later part can already have answers from a single-part practice.
+      if ((answer['part'] as int) > _attempt.part.index + 1) break;
       _addMessage(answer['question'] as String);
       _addMessage(answer['answer'] as String, child: true);
     }
@@ -175,11 +184,16 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
 
   void _resumeQuestion() {
     _scrollToLatest();
+    _resumePending = false;
     _practiceTime
       ..stop()
       ..reset();
     if (_attempt.finished) {
       unawaited(_stopSpeech());
+      return;
+    }
+    if (_backgrounded) {
+      _resumePending = true;
       return;
     }
     _practiceTime.start();
@@ -196,14 +210,22 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive) return;
+    _backgrounded = state != AppLifecycleState.resumed;
     if (!_loaded) return;
     if (state == AppLifecycleState.resumed && !_attempt.finished && !_busy) {
-      _practiceTime.start();
+      if (_resumePending) {
+        _resumeQuestion();
+      } else {
+        _practiceTime.start();
+        if (_preparing && _ticker != null) _clock.start();
+      }
     }
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
       _practiceTime.stop();
+      if (_preparing) _clock.stop();
       _flushDraft();
       unawaited(_stopSpeech());
       if (_capture != null && !_busy) unawaited(_cancelRecording());
@@ -241,8 +263,9 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
   void _startTimer(Duration duration) {
     _clearTimer();
     _timerDuration = duration;
-    _clock.start();
+    if (!_backgrounded) _clock.start();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (_backgrounded) return;
       if (_clock.elapsed >= duration) {
         if (_capture != null) {
           unawaited(_submitRecording());
@@ -422,6 +445,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
     _reportVersion++;
     setState(() {
       _error = '';
+      _offline = false;
       _clearTimer();
       change();
       _rebuildConversation();
@@ -454,7 +478,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
 
   Future<void> _startRecording() async {
     if (_attempt.finished || _preparing || _busy || _capture != null) return;
-    final duration = _longTurn ? _longTurnDuration : _shortTurnDuration;
+    final duration = _attempt.recordingLimit;
     final capture = IeltsSpeakingCapture(
       duration,
       () => unawaited(_submitRecording()),
@@ -507,7 +531,8 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
     if (_busy || (capture == null && pending == null)) return;
     // Network time spent transcribing an answer is not learner practice.
     _practiceTime.stop();
-    var accepted = false;
+    String answer = '';
+    var audioSeconds = 0;
     setState(() {
       _clearTimer();
       _busy = true;
@@ -521,15 +546,16 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
         return;
       }
       _retryAudio[_attempt.questionId] = pcm;
-      final answer = await _api.transcribe(pcm);
+      // Signed 16-bit mono at 16 kHz. Count the recording once even if
+      // transcription needs a retry or question playback was slow.
+      audioSeconds = (pcm.length / 32000).ceil();
+      answer = (await _api.transcribe(pcm)).trim();
       if (!mounted) return;
       _retryAudio.remove(_attempt.questionId);
       if (answer.isEmpty) {
         setState(() => _error = '没有听清，请再回答一次。');
         return;
       }
-      _acceptAnswer(answer);
-      accepted = true;
     } on Exception {
       if (mounted) setState(() => _error = '暂时无法转写录音，请重试。');
     } finally {
@@ -537,33 +563,61 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
       if (mounted) {
         setState(() {
           _capture = null;
-          _busy = false;
+          _busy = answer.isNotEmpty;
         });
-        if (_attempt.finished) {
-          unawaited(_loadReport());
-        } else if (accepted) {
-          _resumeQuestion();
-        } else if (WidgetsBinding.instance.lifecycleState ==
-            AppLifecycleState.resumed) {
+        if (answer.isEmpty && !_backgrounded) {
           _practiceTime.start();
         }
       }
     }
+    if (mounted && answer.isNotEmpty) {
+      await _acceptAnswer(answer, audioSeconds: audioSeconds);
+    }
   }
 
-  void _acceptAnswer(String answer, {bool typed = false}) {
-    if (answer.trim().isEmpty) return;
+  Future<void> _acceptAnswer(String answer, {int? audioSeconds}) async {
+    final questionId = _attempt.questionId;
+    final part = _attempt.part;
+    _practiceTime.stop();
+    final seconds = _practiceTime.elapsed.inSeconds;
+    final examSeconds = audioSeconds ?? seconds;
+    unawaited(_stopSpeech());
     setState(() {
+      _error = '';
+      _busy = true;
+      _examining = true;
+      _offline = false;
+      // Save a recoverable draft before waiting for the examiner. No audio
+      // needs to leave memory if the user navigates away mid-request.
+      _attempt.setDraft(answer);
+      _input.clear();
       _addMessage(answer, child: true);
-      _retryAudio.remove(_attempt.questionId);
+      _retryAudio.remove(questionId);
+    });
+    _save();
+    _scrollToLatest();
+    final decision = await ref
+        .read(ieltsExaminerProvider)
+        .decide(_attempt, answer, elapsedSeconds: examSeconds);
+    if (!mounted || _attempt.questionId != questionId) return;
+    setState(() {
       _attempt.submit(
         answer,
-        typed: typed,
-        seconds: _practiceTime.elapsed.inSeconds,
+        typed: audioSeconds == null,
+        seconds: seconds,
+        examSeconds: examSeconds,
+        followUp: decision.followUp,
+        nextQuestion: decision.nextQuestion,
       );
-      _practiceTime.stop();
-      if (!_attempt.finished) _addQuestion();
-      _restoreDraft();
+      _busy = false;
+      _examining = false;
+      _offline = decision.offline;
+      if (_attempt.part != part) {
+        _rebuildConversation();
+      } else {
+        if (!_attempt.finished) _addQuestion();
+        _restoreDraft();
+      }
     });
     if (!_recordedRecent) {
       _recordedRecent = true;
@@ -578,7 +632,8 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
     _recordStatistics();
     _save();
     if (_preparing || _attempt.finished) FocusScope.of(context).unfocus();
-    _scrollToLatest();
+    _resumeQuestion();
+    if (_attempt.finished) unawaited(_loadReport());
   }
 
   void _submitText(String answer) {
@@ -589,14 +644,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
         answer.trim().isEmpty) {
       return;
     }
-    _error = '';
-    _acceptAnswer(answer, typed: true);
-    if (_attempt.finished) {
-      unawaited(_stopSpeech());
-      unawaited(_loadReport());
-    } else {
-      _resumeQuestion();
-    }
+    unawaited(_acceptAnswer(answer));
   }
 
   void _showHint() {
@@ -609,6 +657,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
       'part': _attempt.part.index + 1,
       'question': _attempt.question,
       'dialogue': _attempt.hintDialogue,
+      if (_attempt.isFollowUp) 'followUp': true,
       if (_longTurn) 'cue': widget.mock.bullets.join('\n'),
       if (_attempt.part == IeltsSpeakingPart.discussion) 'cue': widget.mock.cue,
     };
@@ -682,7 +731,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
       backgroundColor: const Color(0xFFF7FAFF),
       appBar: AppBar(
         systemOverlayStyle: SystemUiOverlayStyle.dark,
-        title: const Text('雅思口语'),
+        title: const IeltsExaminerTitle(),
         actions: [
           IconButton(
             tooltip: '练习记录',
@@ -693,15 +742,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: Text(
-              '${widget.mock.title} · ${_attempt.singlePart ? '单项' : '整套'} · ${_attempt.part.label}'
-              '${_attempt.finished ? ' · 已完成' : ' · ${_attempt.questionIndex + 1}/${_attempt.questionCount}'}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.textSecondary),
-            ),
-          ),
+          IeltsExaminerHeader(attempt: _attempt),
           Expanded(
             child: SingleChildScrollView(
               controller: _scroll,
@@ -724,8 +765,20 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
                       onTranslation: () =>
                           unawaited(_translateQuestion(message)),
                     ),
-                  if (_longTurn && !_attempt.finished)
+                  if (_longTurn && !_attempt.finished && !_examining)
                     IeltsCueCard(mock: widget.mock),
+                  if (_examining || _offline)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        _examining ? 'AI 考官正在思考…' : 'AI 考官暂时不可用，本轮按题库继续。',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
                   if (_feedback.isNotEmpty)
                     Card(
                       key: _reportTitle,

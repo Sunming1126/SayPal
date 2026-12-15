@@ -15,6 +15,24 @@ class StubProvider:
 
 
 class PracticeHintsTest(unittest.TestCase):
+    def test_part_two_follow_up_uses_the_actual_question_instead_of_the_long_turn(self):
+        provider = StubProvider()
+        with patch.dict('os.environ', SAYPAL_CHAT_TOKEN=''):
+            with TestClient(create_app(provider)) as client:
+                body = {'mode': 'ielts', 'part': 2, 'followUp': True,
+                        'question': 'Would you cook it again?', 'cue': 'Describe a meal.\nWho was there?',
+                        'dialogue': 'Learner: I made dumplings for the first time.'}
+                self.assertEqual(client.post('/practice/hint', json=body).status_code, 200)
+                self.assertIn('rounding-off question', provider.prompt)
+                self.assertIn('one English sentence', provider.prompt)
+                self.assertNotIn('brief speaking outline', provider.prompt)
+                self.assertTrue(provider.context['followUp'])
+                self.assertEqual(provider.context['question'], body['question'])
+                self.assertEqual(provider.context['dialogue'], body['dialogue'])
+                self.assertEqual(provider.context['cue'], '')
+                for field in ({'followUp': 'true'}, {'followUp': 1}, {'cue': 'x' * 1201}):
+                    self.assertEqual(client.post('/practice/hint', json={**body, **field}).status_code, 400)
+
     def test_followups_and_refresh_keep_context_bounded(self):
         provider = StubProvider()
         with patch.dict('os.environ', SAYPAL_CHAT_TOKEN=''):

@@ -17,6 +17,12 @@ _IELTS_PARTS = {
     2: 'Use the cue-card bullets to suggest a brief speaking outline and one English transition.',
     3: 'Suggest a position, a reason, and an example or counterpoint, with one English opener.',
 }
+_PART_TWO_FOLLOW_UP = (
+    'This is the brief Part 2 rounding-off question after the long turn. '
+    'Suggest a short personal response to the actual question, with just one English sentence. '
+    'Use the preceding dialogue only to resolve references and ground details. '
+    'Do not repeat the long turn, give a speech outline, or list cue-card bullets.'
+)
 
 
 def _text(body, key, limit):
@@ -48,11 +54,17 @@ def register_practice_hints(api, upstream, require_native_client):
         mode = body.get('mode')
         if mode == 'ielts':
             part = body.get('part')
-            if type(part) is not int or part not in _IELTS_PARTS or not question:
+            follow_up = body.get('followUp', False)
+            if (type(part) is not int or part not in _IELTS_PARTS or not question
+                    or type(follow_up) is not bool):
                 raise HTTPException(400, 'invalid_hint_context')
-            strategy = _IELTS_PARTS[part]
-            context = {'question': question, 'part': part, 'cue': _text(body, 'cue', 1200),
+            closing = part == 2 and follow_up
+            strategy = _PART_TWO_FOLLOW_UP if closing else _IELTS_PARTS[part]
+            cue = _text(body, 'cue', 1200)
+            context = {'question': question, 'part': part, 'cue': '' if closing else cue,
                        'dialogue': _text(body, 'dialogue', 2500)}
+            if follow_up:
+                context['followUp'] = True
         elif mode == 'chat':
             level = learning_mode(body.get('learningMode')) or 'intermediate'
             strategy = _CHAT_LEVELS[level]
