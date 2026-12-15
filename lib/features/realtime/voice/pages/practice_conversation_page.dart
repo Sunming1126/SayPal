@@ -6,7 +6,10 @@ import 'package:go_router/go_router.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../learning_mode/models/learning_mode.dart';
-import '../../../scenario/data/roleplay_suggestion_repository.dart';
+import '../../../chat/data/practice_hint_repository.dart';
+import '../../../chat/widgets/chat_composer.dart';
+import '../../../chat/widgets/practice_hint_sheet.dart';
+import '../../../scenario/data/roleplay_hint_context.dart';
 import '../../../scenario/providers/practice_providers.dart';
 import '../../../scenario/providers/recent_practice_provider.dart';
 import '../../../vocabulary/widgets/word_lookup_text.dart';
@@ -16,6 +19,7 @@ import '../../../../core/widgets/adventure_widgets.dart';
 import '../conversation_context.dart';
 import '../voice_conversation_controller.dart';
 import '../voice_conversation_providers.dart';
+import '../voice_message_player.dart';
 import '../widgets/hold_to_talk.dart';
 import '../widgets/voice_feedback_widgets.dart';
 
@@ -51,17 +55,15 @@ class _PracticeConversationPageState
     with WidgetsBindingObserver {
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
+  final _messagePlayer = VoiceMessagePlayer();
   final Set<String> _translated = <String>{};
-  final GlobalKey<_RoleplayComposerState> _roleplayComposer =
-      GlobalKey<_RoleplayComposerState>();
-  RoleplaySuggestion? _suggestion;
-  bool _suggestionBusy = false;
-  bool _suggestionTranslated = false;
-  String _suggestionError = '';
+  final _roleplayComposer = GlobalKey<ChatComposerState>();
   bool _allowPop = false;
 
   bool get _isRoleplay => widget.context.kind == ConversationKind.roleplay ||
       widget.context.kind == ConversationKind.customRoleplay;
+
+  bool get _tracksGoals => !_isRoleplay || widget.context.goalCriteria != null;
 
   String get _displayTitle {
     final level = widget.context.roleplayLevel;
@@ -114,7 +116,9 @@ class _PracticeConversationPageState
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _messagePlayer.stop();
       unawaited(
         ref.read(voiceConversationProvider(widget.context).notifier).pause(),
       );
@@ -128,6 +132,7 @@ class _PracticeConversationPageState
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _messagePlayer.stop(clearCache: true);
     _preparingTimer?.cancel();
     _input.dispose();
     _scroll.dispose();
@@ -145,7 +150,7 @@ class _PracticeConversationPageState
         (VoiceChatState value) =>
             (value.messages.length, value.isAwaitingFirstReply),
       ),
-      (_, __) => WidgetsBinding.instance.addPostFrameCallback((_) {
+      (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scroll.hasClients) {
           if (MediaQuery.disableAnimationsOf(context)) {
             _scroll.jumpTo(_scroll.position.maxScrollExtent);
@@ -166,6 +171,10 @@ class _PracticeConversationPageState
         (VoiceChatState value) => value.phase,
       ),
       (_, VoicePhase next) {
+        if (next == VoicePhase.recording || next == VoicePhase.waiting ||
+            next == VoicePhase.offline || next == VoicePhase.playing) {
+          _messagePlayer.stop();
+        }
         if (next != VoicePhase.connecting && _showPreparing) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) setState(() => _showPreparing = false);
@@ -192,7 +201,7 @@ class _PracticeConversationPageState
     if (_isRoleplay) {
       return _buildRoleplay(
         state: state, controller: controller,
-        messages: messages, ready: ready, recording: recording,
+        messages: messages, recording: recording,
         canStart: state.canStartTurn,
       );
     }
@@ -325,7 +334,6 @@ class _PracticeConversationPageState
     required VoiceChatState state,
     required VoiceConversationController controller,
     required List<VoiceMessage> messages,
-    required bool ready,
     required bool recording,
     required bool canStart,
   }) {
@@ -348,7 +356,10 @@ class _PracticeConversationPageState
                 title: _displayTitle,
                 muted: state.isMuted,
                 onBack: () => unawaited(_confirmExit(controller, state)),
-                onMute: () => unawaited(controller.toggleMute()),
+                onMute: () {
+                  _messagePlayer.stop();
+                  unawaited(controller.toggleMute());
+                },
                 onFinish: () => unawaited(_finish(controller, state)),
               ),
               if (state.error.isNotEmpty)
@@ -378,9 +389,11 @@ class _PracticeConversationPageState
                     final VoiceMessage message = messages[index];
                     return _RoleplayMessageBubble(
                       message: message,
-                      canReplay: ready && !state.isMuted,
+                      canReplay: state.canStartTurn && !state.isMuted,
                       translated: _translated.contains(message.id),
-                      onReplay: () => controller.replay(message),
+                      onReplay: () => unawaited(
+                        _messagePlayer.play(context, ref, controller, message),
+                      ),
                       onTranslation: () => setState(() {
                         controller.requestTranslation(message);
                         _translated.contains(message.id)
@@ -393,30 +406,6 @@ class _PracticeConversationPageState
               ),
               if (recording && state.partial.isNotEmpty)
                 VoiceLiveTranscript(text: state.partial),
-              if (_suggestion != null ||
-                  _suggestionBusy ||
-                  _suggestionError.isNotEmpty)
-                _SuggestionCard(
-                  suggestion: _suggestion,
-                  busy: _suggestionBusy,
-                  error: _suggestionError,
-                  translated: _suggestionTranslated,
-                  canPlay: ready && !state.isMuted,
-                  onTranslate: () => setState(
-                    () => _suggestionTranslated = !_suggestionTranslated,
-                  ),
-                  onPlay: () {
-                    final audio = _suggestion?.audio;
-                    if (audio != null) unawaited(controller.playAudio(audio));
-                  },
-                  onRefresh: () => unawaited(_generateSuggestion()),
-                  onUse: () {
-                    final String? text = _suggestion?.text;
-                    if (text == null) return;
-                    _input.text = text;
-                    _roleplayComposer.currentState?.showTextInput();
-                  },
-                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 4, 18, 0),
                 child: Row(
@@ -425,8 +414,9 @@ class _PracticeConversationPageState
                     _GlassPill(
                       key: const ValueKey<String>('roleplay-goals-button'),
                       icon: Icons.flag_outlined,
-                      label:
-                          '目标 ${state.completedObjectives}/${widget.objectives.length}',
+                      label: _tracksGoals
+                          ? '目标 ${state.completedObjectives}/${widget.objectives.length}'
+                          : '练习目标',
                       onTap: () => _showGoals(state),
                     ),
                     if (widget.showFavorite) ...[
@@ -451,20 +441,20 @@ class _PracticeConversationPageState
                   ],
                 ),
               ),
-              _RoleplayComposer(
+              ChatComposer(
                 key: _roleplayComposer,
                 ready: canStart,
                 recording: recording,
                 input: _input,
                 onInputIntent: controller.warmUp,
                 maxTextLength: 300,
-                onHint: ready && !_suggestionBusy
-                    ? () => unawaited(_generateSuggestion())
+                onHint: state.canStartTurn
+                    ? () => _showHint(controller, state, messages)
                     : null,
                 onMicStart: () => unawaited(controller.startRecording()),
                 onMicRelease: () => unawaited(controller.endRecording()),
                 onMicCancel: () => unawaited(controller.cancelRecording()),
-                onSendText: (String text) => controller.sendText(text),
+                onSendText: (_) => _send(controller),
               ),
             ],
           ),
@@ -473,37 +463,32 @@ class _PracticeConversationPageState
     );
   }
 
-  Future<void> _generateSuggestion() async {
-    setState(() {
-      _suggestionBusy = true;
-      _suggestionError = '';
-      _suggestionTranslated = false;
-    });
-    try {
-      final RoleplaySuggestion suggestion =
-          await ref.read(roleplaySuggestionRepositoryProvider).generate(
-                context: ref
-                    .read(voiceConversationProvider(widget.context).notifier)
-                    .sessionContext,
-                messages: ref
-                    .read(voiceConversationProvider(widget.context))
-                    .messages,
-              );
-      if (mounted) setState(() => _suggestion = suggestion);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _suggestionError = '暂时无法生成提示，请稍后重试。');
-      }
-    } finally {
-      if (mounted) setState(() => _suggestionBusy = false);
-    }
+  void _showHint(
+    VoiceConversationController controller,
+    VoiceChatState state,
+    List<VoiceMessage> messages,
+  ) {
+    _messagePlayer.stop();
+    FocusScope.of(context).unfocus();
+    final payload = roleplayHintContext(
+      controller.sessionContext,
+      messages,
+      completed: state.completedObjectives,
+    );
+    unawaited(showPracticeHint(
+      context,
+      load: ref.read(practiceHintRepositoryProvider).loader(payload),
+      input: _input,
+      composerKey: _roleplayComposer,
+    ));
   }
 
   Future<void> _showGoals(VoiceChatState state) => showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
+        isScrollControlled: true,
         builder: (BuildContext context) => SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -518,18 +503,23 @@ class _PracticeConversationPageState
                 const SizedBox(height: 8),
                 Text(widget.context.situation),
                 const SizedBox(height: 18),
+                if (!_tracksGoals)
+                  const Text('下面的目标供你练习后自查。',
+                      style: TextStyle(color: AppColors.textSecondary)),
                 ...List<Widget>.generate(
                   widget.objectives.length,
                   (int index) => ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      index < state.completedObjectives
-                          ? Icons.check_circle_rounded
-                          : Icons.radio_button_unchecked_rounded,
-                      color: index < state.completedObjectives
-                          ? AppColors.success
-                          : AppColors.textSecondary,
-                    ),
+                    leading: !_tracksGoals
+                        ? Text('${index + 1}.')
+                        : Icon(
+                            index < state.completedObjectives
+                                ? Icons.check_circle_rounded
+                                : Icons.radio_button_unchecked_rounded,
+                            color: index < state.completedObjectives
+                                ? AppColors.success
+                                : AppColors.textSecondary,
+                          ),
                     title: Text(widget.objectives[index]),
                   ),
                 ),
@@ -543,6 +533,7 @@ class _PracticeConversationPageState
     VoiceConversationController controller,
     VoiceChatState state,
   ) async {
+    _messagePlayer.stop();
     final bool active = state.botReady || state.messages.isNotEmpty;
     if (active) {
       final bool? leave = await showDialog<bool>(
@@ -589,6 +580,7 @@ class _PracticeConversationPageState
     VoiceConversationController controller,
     VoiceChatState state,
   ) async {
+    _messagePlayer.stop();
     await controller.pause();
     if (!mounted) return;
     final bool? next = await showDialog<bool>(
@@ -596,9 +588,12 @@ class _PracticeConversationPageState
       builder: (BuildContext dialog) => AlertDialog(
         title: Text(widget.finishedLabel),
         content: Text(
-          '这次你开口或发送了 ${state.spokenTurns} 次。\n'
-          '完成目标：${state.completedObjectives}/${widget.objectives.length}\n'
-          '继续保持开口练习吧！',
+          [
+            '这次你开口或发送了 ${state.spokenTurns} 次。',
+            if (_tracksGoals)
+              '完成目标：${state.completedObjectives}/${widget.objectives.length}',
+            '继续保持开口练习吧！',
+          ].join('\n'),
         ),
         actions: <Widget>[
           TextButton(
@@ -614,7 +609,8 @@ class _PracticeConversationPageState
       ),
     );
     if (!mounted) return;
-    if (state.completedObjectives >= widget.objectives.length &&
+    if (_tracksGoals &&
+        state.completedObjectives >= widget.objectives.length &&
         widget.onCompleted != null) {
       await widget.onCompleted!();
       if (!mounted) return;
@@ -797,8 +793,7 @@ class _RoleplayMessageBubble extends StatelessWidget {
                       IconButton.filled(
                         key: ValueKey<String>('practice-replay-${message.id}'),
                         tooltip: '再听一次',
-                        onPressed:
-                            message.audio != null && canReplay ? onReplay : null,
+                        onPressed: canReplay ? onReplay : null,
                         style: IconButton.styleFrom(
                           backgroundColor: Colors.white,
                           foregroundColor: AppColors.textPrimary,
@@ -882,330 +877,6 @@ class _GlassPill extends StatelessWidget {
             ),
           ),
         ),
-      );
-}
-
-class _SuggestionCard extends StatelessWidget {
-  const _SuggestionCard({
-    required this.suggestion,
-    required this.busy,
-    required this.error,
-    required this.translated,
-    required this.canPlay,
-    required this.onTranslate,
-    required this.onPlay,
-    required this.onRefresh,
-    required this.onUse,
-  });
-  final RoleplaySuggestion? suggestion;
-  final bool busy;
-  final String error;
-  final bool translated;
-  final bool canPlay;
-  final VoidCallback onTranslate;
-  final VoidCallback onPlay;
-  final VoidCallback onRefresh;
-  final VoidCallback onUse;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        key: const ValueKey<String>('roleplay-suggestion-card'),
-        margin: const EdgeInsets.fromLTRB(18, 4, 18, 6),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: <Color>[Color(0xFFE9F3FF), Color(0xFFF0ECFF)],
-          ),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: Colors.white),
-        ),
-        child: busy
-            ? const Row(
-                children: <Widget>[
-                  SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  SizedBox(width: 10),
-                  Text('正在根据当前对话生成提示…'),
-                ],
-              )
-            : error.isNotEmpty
-                ? Row(
-                    children: <Widget>[
-                      Expanded(child: Text(error)),
-                      TextButton(onPressed: onRefresh, child: const Text('重试')),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      const Text('试着这样说',
-                          style: TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.w900)),
-                      const SizedBox(height: 7),
-                      Text(suggestion?.text ?? '',
-                          style: const TextStyle(
-                              fontSize: 17, fontWeight: FontWeight.w700)),
-                      if (translated)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 5),
-                          child: Text(suggestion?.translation ?? '',
-                              style: const TextStyle(
-                                  color: AppColors.textSecondary)),
-                        ),
-                      const SizedBox(height: 7),
-                      Wrap(
-                        spacing: 4,
-                        children: <Widget>[
-                          IconButton(
-                            key: const ValueKey<String>('suggestion-translate'),
-                            onPressed: onTranslate,
-                            icon: const Icon(Icons.translate_rounded),
-                          ),
-                          IconButton(
-                            key: const ValueKey<String>('suggestion-play'),
-                            onPressed: canPlay && suggestion?.audio != null
-                                ? onPlay
-                                : null,
-                            icon: const Icon(Icons.volume_up_rounded),
-                          ),
-                          IconButton(
-                            key: const ValueKey<String>('suggestion-refresh'),
-                            onPressed: onRefresh,
-                            icon: const Icon(Icons.refresh_rounded),
-                          ),
-                          FilledButton.tonal(
-                            key: const ValueKey<String>('suggestion-use'),
-                            onPressed: onUse,
-                            child: const Text('使用这句'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-      );
-}
-
-enum _RoleplayComposerMode { voice, text }
-
-class _RoleplayComposer extends StatefulWidget {
-  const _RoleplayComposer({
-    required this.ready,
-    required this.recording,
-    required this.onMicStart,
-    required this.onMicRelease,
-    required this.onMicCancel,
-    required this.onSendText,
-    required this.onHint,
-    required this.input,
-    required this.maxTextLength,
-    this.onInputIntent,
-    super.key,
-  });
-  final bool ready;
-  final bool recording;
-  final VoidCallback onMicStart;
-  final VoidCallback onMicRelease;
-  final VoidCallback onMicCancel;
-  final ValueChanged<String> onSendText;
-  final VoidCallback? onHint;
-  final TextEditingController input;
-  final int maxTextLength;
-  final VoidCallback? onInputIntent;
-
-  @override
-  State<_RoleplayComposer> createState() => _RoleplayComposerState();
-}
-
-class _RoleplayComposerState extends State<_RoleplayComposer> {
-  _RoleplayComposerMode _mode = _RoleplayComposerMode.voice;
-  final FocusNode _focus = FocusNode();
-
-  @override
-  void initState() {
-    super.initState();
-    widget.input.addListener(_refresh);
-  }
-
-  void _refresh() {
-    if (mounted) setState(() {});
-  }
-
-  void showTextInput() {
-    setState(() => _mode = _RoleplayComposerMode.text);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focus.requestFocus();
-    });
-  }
-
-  @override
-  void dispose() {
-    widget.input.removeListener(_refresh);
-    _focus.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-        child: _mode == _RoleplayComposerMode.text
-            ? _textComposer()
-            : _voiceComposer(),
-      );
-
-  Widget _voiceComposer() => Container(
-        key: const ValueKey<String>('roleplay-voice-composer'),
-        padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: AppColors.softShadow,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: <Widget>[
-            _ComposerAction(
-              key: const ValueKey<String>('voice-switch-text-button'),
-              icon: Icons.keyboard_alt_outlined,
-              label: '键盘',
-              onPressed: widget.recording ? null : showTextInput,
-            ),
-            HoldToTalk(
-              key: const ValueKey<String>('voice-mic-button'),
-              enabled: widget.ready || widget.recording,
-              onStart: widget.onMicStart,
-              onRelease: widget.onMicRelease,
-              onCancel: widget.onMicCancel,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Container(
-                    width: 74,
-                    height: 74,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: !widget.ready && !widget.recording
-                          ? AppColors.surfaceMuted
-                          : widget.recording
-                              ? AppColors.coral
-                              : AppColors.primary,
-                      boxShadow: AppColors.softShadow,
-                    ),
-                    child: Icon(
-                      widget.recording ? Icons.stop_rounded : Icons.mic_rounded,
-                      size: 34,
-                      color: !widget.ready && !widget.recording
-                          ? AppColors.textSecondary
-                          : Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    widget.recording ? '松手发送' : '按住说英语',
-                    style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w700),
-                  ),
-                ],
-              ),
-            ),
-            _ComposerAction(
-              key: const ValueKey<String>('roleplay-hint-button'),
-              icon: Icons.lightbulb_outline_rounded,
-              label: '提示',
-              onPressed: widget.onHint,
-            ),
-          ],
-        ),
-      );
-
-  Widget _textComposer() => Container(
-        key: const ValueKey<String>('roleplay-text-composer'),
-        padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: AppColors.outline),
-          boxShadow: AppColors.softShadow,
-        ),
-        child: Row(
-          children: <Widget>[
-            IconButton(
-              key: const ValueKey<String>('roleplay-switch-mic-button'),
-              onPressed: () {
-                _focus.unfocus();
-                setState(() => _mode = _RoleplayComposerMode.voice);
-              },
-              icon: const Icon(Icons.mic_none_rounded),
-            ),
-            Expanded(
-              child: TextField(
-                key: const ValueKey<String>('roleplay-text-field'),
-                controller: widget.input,
-                focusNode: _focus,
-                enabled: widget.ready,
-                onTap: widget.onInputIntent,
-                maxLength: widget.maxTextLength,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _send(),
-                decoration: const InputDecoration(
-                  hintText: '输入英语或中文',
-                  counterText: '',
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  filled: false,
-                ),
-              ),
-            ),
-            IconButton.filled(
-              key: const ValueKey<String>('voice-send-button'),
-              onPressed: widget.ready && widget.input.text.trim().isNotEmpty
-                  ? _send
-                  : null,
-              icon: const Icon(Icons.arrow_upward_rounded),
-            ),
-          ],
-        ),
-      );
-
-  void _send() {
-    final String text = widget.input.text.trim();
-    if (widget.ready && text.isNotEmpty) widget.onSendText(text);
-  }
-}
-
-class _ComposerAction extends StatelessWidget {
-  const _ComposerAction({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-    super.key,
-  });
-  final IconData icon;
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          IconButton.filledTonal(
-            onPressed: onPressed,
-            icon: Icon(icon),
-            style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
-          ),
-          const SizedBox(height: 4),
-          Text(label,
-              style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w700)),
-        ],
       );
 }
 

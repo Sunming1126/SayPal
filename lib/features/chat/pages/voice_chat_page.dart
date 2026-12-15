@@ -10,6 +10,7 @@ import '../../../core/widgets/adventure_widgets.dart'
     show ChildFriendlyErrorCard;
 import '../../learning_mode/providers/learning_mode_providers.dart';
 import '../widgets/chat_composer.dart';
+import '../../realtime/voice/voice_message_player.dart';
 import '../../realtime/voice/widgets/voice_feedback_widgets.dart';
 import '../widgets/chat_message_bubble.dart';
 import '../models/chat_session.dart';
@@ -22,14 +23,22 @@ import '../widgets/free_chat_topic_picker.dart';
 import '../widgets/free_chat_translation_sheet.dart';
 import '../widgets/practice_hint_sheet.dart';
 
-class VoiceChatPage extends ConsumerStatefulWidget {
+class VoiceChatPage extends ConsumerWidget {
   const VoiceChatPage({super.key});
 
   @override
-  ConsumerState<VoiceChatPage> createState() => _VoiceChatPageState();
+  Widget build(BuildContext context, WidgetRef ref) =>
+      _VoiceChatSession(key: ValueKey(ref.watch(chatStorageKeyProvider)));
 }
 
-class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
+class _VoiceChatSession extends ConsumerStatefulWidget {
+  const _VoiceChatSession({required super.key});
+
+  @override
+  ConsumerState<_VoiceChatSession> createState() => _VoiceChatPageState();
+}
+
+class _VoiceChatPageState extends ConsumerState<_VoiceChatSession>
     with WidgetsBindingObserver {
   static const VoiceMessage _welcomeMessage = VoiceMessage(
     id: 'local-welcome',
@@ -38,6 +47,9 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
     child: false,
   );
   final TextEditingController _input = TextEditingController();
+  final _composerKey = GlobalKey<ChatComposerState>();
+  final _messagePlayer = VoiceMessagePlayer();
+  bool _changingSession = false;
   final ScrollController _scroll = ScrollController();
   final Set<String> _translatedMessageIds = <String>{};
   late String _currentSessionId;
@@ -64,6 +76,7 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
+      _messagePlayer.stop();
       ref.read(voiceChatProvider.notifier).setForeground(false);
     }
   }
@@ -71,6 +84,7 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _messagePlayer.stop(clearCache: true);
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -80,20 +94,31 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
   Widget build(BuildContext context) {
     final VoiceChatState state = ref.watch(voiceChatProvider);
     final VoiceChatController controller = ref.read(voiceChatProvider.notifier);
+    final mode = ref.watch(learningModeProvider).valueOrNull;
+    ref.listen(voiceChatProvider.select((value) =>
+        value.isAwaitingFirstReply ? '' : value.unsentText), (_, text) {
+      if (!_changingSession && text.isNotEmpty && _input.text.isEmpty) {
+        _input.value = TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        );
+      }
+    });
     ref.listen(
       voiceChatProvider.select(
         (VoiceChatState value) =>
             (value.messages.length, value.isAwaitingFirstReply),
       ),
-      (_, __) => _scrollToLatest(),
+      (_, _) => _scrollToLatest(),
     );
     ref.listen(
       voiceChatProvider.select((VoiceChatState value) => value.messages),
       (_, List<VoiceMessage> messages) {
-        if (messages.isNotEmpty) unawaited(_saveSession(messages));
+        if (!_changingSession && messages.isNotEmpty) {
+          unawaited(_saveSession(messages));
+        }
       },
     );
-    final bool ready = state.botReady && state.phase == VoicePhase.ready;
     final bool recording = state.capturePhase == VoiceCapturePhase.recording ||
         state.capturePhase == VoiceCapturePhase.paused;
     final bool canStart = recording || state.canStartTurn;
@@ -104,20 +129,30 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
       ...state.displayMessages,
     ];
 
-    return Scaffold(
+    final page = Scaffold(
       backgroundColor: const Color(0xFFF7FAFF),
       body: Column(
         children: <Widget>[
           _ChatHeader(
             onHistory: _showSessionPanel,
             muted: state.isMuted,
-            onMute: () =>
-                ref.read(voiceChatProvider.notifier).toggleMute(),
+            onMute: () {
+              _messagePlayer.stop();
+              unawaited(controller.toggleMute());
+            },
           ),
           if (failed)
             ChildFriendlyErrorCard(
-              message: friendlyVoiceError(state.error),
-              onRetry: () => unawaited(_reconnect(controller)),
+              message: state.unsentText.isEmpty
+                  ? friendlyVoiceError(state.error)
+                  : '暂时没有收到回复，输入的文字已保留。',
+              onRetry: () {
+                if (state.unsentText.isNotEmpty && _input.text.trim().isNotEmpty) {
+                  _send(controller);
+                } else {
+                  unawaited(_reconnect(controller));
+                }
+              },
             ),
           if (!failed && state.notice.isNotEmpty)
             VoiceNoticePill(message: state.notice),
@@ -131,9 +166,12 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
                   ChatMessageBubble(
                     key: ValueKey<String>('animated-${message.displayId}'),
                     message: message,
-                    canReplay: ready && !state.isMuted,
+                    canReplay: state.canStartTurn && !state.isMuted,
+                    canFetchAudio: true,
                     translated: _translatedMessageIds.contains(message.id),
-                    onReplay: () => controller.replay(message),
+                    onReplay: () => unawaited(
+                      _messagePlayer.play(context, ref, controller, message),
+                    ),
                     onTranslation: () => setState(() {
                       controller.requestTranslation(message);
                       if (!_translatedMessageIds.add(message.id)) {
@@ -178,7 +216,7 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
                   onPressed: !state.canStartTurn ? null : () async {
                     final topic = await pickFreeChatTopic(
                       context,
-                      mode: controller.sessionContext.learningMode,
+                      mode: mode ?? controller.sessionContext.learningMode,
                     );
                     if (mounted && topic != null) _askTopic(controller, topic);
                   },
@@ -189,7 +227,7 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
                   onPressed: !state.canStartTurn ? null : () => _askTopic(
                     controller,
                     randomFreeChatTopic(
-                      mode: controller.sessionContext.learningMode,
+                      mode: mode ?? controller.sessionContext.learningMode,
                       excludingQuestion: _lastTopicQuestion,
                     ),
                   ),
@@ -201,30 +239,35 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
                 ),
               ]),
             ),
-          ChatComposer(
+          KeyedSubtree(
             key: const ValueKey<String>('free-chat-composer'),
-            ready: canStart,
-            recording: recording,
-            input: _input,
-            maxTextLength: 1000,
-            onInputIntent: controller.warmUp,
-            onHint: state.capturePhase == VoiceCapturePhase.idle &&
-                    !state.isAwaitingFirstReply
-                ? () => _showHint(state)
-                : null,
-            onMicStart: () => unawaited(controller.startRecording()),
-            onMicRelease: () => unawaited(controller.endRecording()),
-            onMicCancel: () => unawaited(controller.cancelRecording()),
-            onSendText: (String text) => _send(controller),
+            child: ChatComposer(
+              key: _composerKey,
+              ready: canStart,
+              recording: recording,
+              input: _input,
+              maxTextLength: 1000,
+              onInputIntent: controller.warmUp,
+              onHint: state.canStartTurn ? () => _showHint(state) : null,
+              onMicStart: () {
+                _messagePlayer.stop();
+                unawaited(controller.startRecording());
+              },
+              onMicRelease: () => unawaited(controller.endRecording()),
+              onMicCancel: () => unawaited(controller.cancelRecording()),
+              onSendText: (String text) => _send(controller),
+            ),
           ),
           if (!keyboardOpen)
             SizedBox(height: MediaQuery.paddingOf(context).bottom + 12),
         ],
       ),
     );
+    return IgnorePointer(ignoring: _changingSession, child: page);
   }
 
   void _showHint(VoiceChatState state) {
+    _messagePlayer.stop();
     FocusScope.of(context).unfocus();
     final repository = ref.read(practiceHintRepositoryProvider);
     final mode = ref.read(learningModeProvider).valueOrNull;
@@ -237,16 +280,21 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
       final role = message.child ? 'Learner' : 'Assistant';
       return '$role: ${_limitHintText(message.text, 380)}';
     }).join('\n');
-    unawaited(showPracticeHint(context, load: () => repository.generate({
-      'mode': 'chat',
-      if (mode != null) 'learningMode': mode.name,
-      'question': _limitHintText(question, 600),
-      'dialogue': dialogue,
-    })));
+    unawaited(showPracticeHint(
+      context,
+      input: _input,
+      composerKey: _composerKey,
+      load: repository.loader({
+        'mode': 'chat',
+        'learningMode': mode?.name ?? 'intermediate',
+        'question': _limitHintText(question, 600),
+        'dialogue': dialogue,
+      }),
+    ));
   }
 
   String _limitHintText(String text, int limit) =>
-      text.length <= limit ? text : text.substring(0, limit);
+      text.length <= limit ? text : String.fromCharCodes(text.runes.take(limit));
 
   void _beginLocalSession() {
     _lastTopicQuestion = null;
@@ -257,6 +305,7 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
 
   void _askTopic(VoiceChatController controller, FreeChatTopic topic) {
     if (!ref.read(voiceChatProvider).canStartTurn) return;
+    _messagePlayer.stop();
     _lastTopicQuestion = topic.question;
     unawaited(controller.sendText(
       'Start a new English conversation topic. Ask the learner this exact opening '
@@ -317,45 +366,57 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
       orElse: () => messages.first,
     );
     final String normalized = firstUser.text.trim().replaceAll('\n', ' ');
-    final String title = normalized.length > 18
-        ? '${normalized.substring(0, 18)}…'
+    final String title = normalized.characters.length > 18
+        ? '${normalized.characters.take(18)}…'
         : normalized;
-    await ref.read(chatSessionHistoryProvider.notifier).save(
-          ChatSession(
-            id: _currentSessionId,
-            title: title.isEmpty ? '日常交流' : title,
-            createdAt: _sessionCreatedAt,
-            updatedAt: DateTime.now(),
-            messages: stored,
-          ),
+    final repository = ref.read(chatSessionRepositoryProvider);
+    try {
+      await repository.save(ChatSession(
+        id: _currentSessionId,
+        title: title.isEmpty ? '日常交流' : title,
+        createdAt: _sessionCreatedAt,
+        updatedAt: DateTime.now(),
+        messages: stored,
+      ));
+      if (mounted && identical(repository, ref.read(chatSessionRepositoryProvider))) {
+        ref.invalidate(chatSessionHistoryProvider);
+      }
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('本次对话暂时没有保存到本机。')),
         );
+      }
+    }
   }
 
-  Future<void> _newConversation() async {
+  Future<void> _newConversation() => _switchSession(null);
+
+  Future<void> _openSession(ChatSession session) => _switchSession(session);
+
+  Future<void> _switchSession(ChatSession? session) async {
+    if (!mounted || _changingSession) return;
+    setState(() => _changingSession = true);
+    _messagePlayer.stop(clearCache: true);
+    _input.clear();
     _translatedMessageIds.clear();
     _beginLocalSession();
-    await ref.read(voiceChatProvider.notifier).startConversation();
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _openSession(ChatSession session) async {
-    _lastTopicQuestion = null;
-    _currentSessionId = session.id;
-    _sessionCreatedAt = session.createdAt;
-    _translatedMessageIds
-      ..clear()
-      ..addAll(
-        session.messages
-            .where((ChatSessionMessage message) =>
-                message.translation.isNotEmpty)
-            .map((ChatSessionMessage message) => message.id),
+    if (session != null) {
+      _currentSessionId = session.id;
+      _sessionCreatedAt = session.createdAt;
+    }
+    try {
+      await ref.read(voiceChatProvider.notifier).startConversation(
+        messages: session?.messages
+            .map((message) => message.toVoiceMessage())
+            .toList(growable: false) ?? const [],
       );
-    await ref.read(voiceChatProvider.notifier).startConversation(
-          messages: session.messages
-              .map((ChatSessionMessage message) => message.toVoiceMessage())
-              .toList(growable: false),
-        );
-    if (mounted) setState(() {});
+    } finally {
+      if (mounted) {
+        setState(() => _changingSession = false);
+        _scrollToLatest();
+      }
+    }
   }
 
   Future<void> _reconnect(VoiceChatController controller) async {
@@ -379,9 +440,11 @@ class _VoiceChatPageState extends ConsumerState<VoiceChatPage>
   }
 
   void _send(VoiceChatController controller) {
-    if (!ref.read(voiceChatProvider).canStartTurn) return;
-    unawaited(controller.sendText(_input.text));
+    final text = _input.text.trim();
+    if (text.isEmpty || !ref.read(voiceChatProvider).canStartTurn) return;
+    _messagePlayer.stop();
     _input.clear();
+    unawaited(controller.sendText(text));
   }
 }
 
@@ -547,14 +610,14 @@ class _ChatSessionPanel extends StatelessWidget {
                     loading: () => const Center(
                       child: CircularProgressIndicator(strokeWidth: 2),
                     ),
-                    error: (_, __) => const Center(
+                    error: (_, _) => const Center(
                       child: Text('历史会话暂时无法读取'),
                     ),
                     data: (List<ChatSession> items) => items.isEmpty
                         ? const _EmptyChatHistory()
                         : ListView.separated(
                             itemCount: items.length,
-                            separatorBuilder: (_, __) =>
+                            separatorBuilder: (_, _) =>
                                 const SizedBox(height: 6),
                             itemBuilder: (BuildContext context, int index) {
                               final ChatSession session = items[index];
@@ -603,7 +666,7 @@ class _ChatSessionPanel extends StatelessWidget {
                 const Padding(
                   padding: EdgeInsets.only(top: 10),
                   child: Text(
-                    '文字记录仅保存在本机，不保存录音。',
+                    '文字记录保存在本机，不保存录音。选择旧会话时，AI 会参考最近 6 条文字继续对话。',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: AppColors.textSecondary,

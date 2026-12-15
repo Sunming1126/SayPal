@@ -15,6 +15,22 @@ class StubProvider:
 
 
 class PracticeHintsTest(unittest.TestCase):
+    def test_followups_and_refresh_keep_context_bounded(self):
+        provider = StubProvider()
+        with patch.dict('os.environ', SAYPAL_CHAT_TOKEN=''):
+            with TestClient(create_app(provider)) as client:
+                body = {'mode': 'ielts', 'part': 1, 'question': 'How long does that take?',
+                        'dialogue': 'Learner: I study music.', 'previousHint': 'I usually spend ...'}
+                self.assertEqual(client.post('/practice/hint', json=body).status_code, 200)
+                self.assertEqual(provider.context['dialogue'], body['dialogue'])
+                self.assertEqual(provider.context['previousHint'], body['previousHint'])
+                for key, limit in [('dialogue', 2500), ('previousHint', 600)]:
+                    invalid = dict(body, **{key: 'a' * (limit + 1)})
+                    self.assertEqual(client.post('/practice/hint', json=invalid).status_code, 400)
+                self.assertEqual(client.post('/practice/hint', json={'mode': 'chat'}).status_code, 200)
+                self.assertIn('everyday reason', provider.prompt)
+                self.assertNotIn('previousHint', provider.context)
+
     def test_uses_part_specific_guidance_and_cue_card(self):
         provider = StubProvider()
         with patch.dict('os.environ', SAYPAL_CHAT_TOKEN='test-token'):

@@ -22,6 +22,9 @@ _FEEDBACK_PROMPT = (
     'grammar based on the actual answers. Quote exact English evidence where possible. '
     'Give one improved English example and one concrete next exercise. '
     'Analyze only answered parts. You have transcripts, not audio. '
+    'For Part 2, use the supplied cue-card bullets to check which details the learner '
+    'covered. Suggest a concrete way to develop any omitted point without inventing facts. '
+    'If no cue is supplied, do not guess its contents. '
     'An answer with input=text was typed. Treat it as written answer planning and '
     'mention that the feedback evaluates wording and organization, not spoken delivery. '
     'Do not rate pronunciation, acoustic fluency, or give a band score. Use plain text.'
@@ -147,6 +150,12 @@ def register_ielts_speaking(api, upstream, require_native_client):
             if not isinstance(answer, str) or not 0 < len(answer.strip()) <= 4000:
                 raise HTTPException(400, 'invalid_answers')
             entry = {'part': item['part'], 'question': question.strip(), 'answer': answer.strip()}
+            if item['part'] == 2 and 'cue' in item:
+                cue = item['cue']
+                if not isinstance(cue, str) or len(cue) > 1200:
+                    raise HTTPException(400, 'invalid_answers')
+                if cue.strip():
+                    entry['cue'] = cue.strip()
             if item.get('input') == 'text':
                 entry['input'] = 'text'
             clean.append(entry)

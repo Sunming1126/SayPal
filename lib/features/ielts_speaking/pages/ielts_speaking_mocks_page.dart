@@ -38,12 +38,7 @@ class _IeltsSpeakingMocksPageState
           ),
           data: (sets) {
             final matches = sets
-                .where((mock) {
-                  final title = ieltsPreviewTitles[mock.id] ?? '';
-                  return '$title ${mock.title} ${mock.cue}'
-                      .toLowerCase()
-                      .contains(_query);
-                })
+                .where((mock) => matchesIeltsTopic(mock, _query))
                 .toList(growable: false);
             return SafeArea(
               top: false,
@@ -56,7 +51,7 @@ class _IeltsSpeakingMocksPageState
                           setState(() => _query = value.trim().toLowerCase()),
                       decoration: const InputDecoration(
                         prefixIcon: Icon(Icons.search_rounded),
-                        hintText: '搜索套题或话题',
+                        hintText: '搜索中英文话题或英文题目',
                       ),
                     ),
                     const SizedBox(height: 12),

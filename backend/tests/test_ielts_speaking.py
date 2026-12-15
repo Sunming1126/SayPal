@@ -28,10 +28,26 @@ class StubProvider:
         assert 'Do not rate pronunciation' in system_prompt
         assert max_tokens == 750
         assert json.loads(history[0]['content'])[0]['part'] == 2
+        self.report_answers = json.loads(history[0]['content'])
+        self.report_prompt = system_prompt
         return {'reply': '可以补充参观的细节。'}
 
 
 class IeltsSpeakingTest(unittest.TestCase):
+    def test_part_two_feedback_keeps_bounded_cue_and_input_type(self):
+        provider = StubProvider()
+        with patch.dict('os.environ', SAYPAL_CHAT_TOKEN=''):
+            with TestClient(create_app(provider)) as client:
+                url = '/ielts/speaking/feedback'
+                answer = {'part': 2, 'question': 'Describe a museum.', 'answer': 'I went last year.',
+                          'input': 'text', 'cue': 'Where it is\nWhat you saw'}
+                assert client.post(url, json={'answers': [answer]}).status_code == 200
+                assert provider.report_answers == [answer]
+                assert 'omitted point' in provider.report_prompt
+                for invalid in ['a' * 1201, ['raw'], None]:
+                    bad = {**answer, 'cue': invalid}
+                    assert client.post(url, json={'answers': [bad]}).status_code == 400
+
     def test_transcription_reuses_native_auth_and_accepts_full_part_two(self):
         provider = StubProvider()
         with patch.dict('os.environ', SAYPAL_CHAT_TOKEN='test-token'):

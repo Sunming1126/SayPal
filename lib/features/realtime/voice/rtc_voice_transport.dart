@@ -148,7 +148,7 @@ Uint8List encodeRtcControl({
   final value = utf8.encode(jsonEncode({
     'Command': command,
     'InterruptMode': interruptMode,
-    if (message != null) 'Message': message,
+    'Message': ?message,
   }));
   final length = ByteData(4)..setUint32(0, value.length, Endian.big);
   return Uint8List.fromList(<int>[
@@ -191,7 +191,7 @@ class VolcRtcAudioBridge implements RtcAudioBridge {
     engineHandler.onError = (ErrorCode code) {
       if (!_closed && kDebugMode) debugPrint('SayPal RTC SDK error: $code');
     };
-    engineHandler.onFirstRemoteAudioFrame = (_, __) {
+    engineHandler.onFirstRemoteAudioFrame = (_, _) {
       if (!_closed && kDebugMode) debugPrint('SayPal RTC first remote audio frame');
     };
     engineHandler.onConnectionStateChanged = (state, _) {
@@ -223,7 +223,7 @@ class VolcRtcAudioBridge implements RtcAudioBridge {
       if (kDebugMode) debugPrint('SayPal RTC left room: $reason');
       _events.add({'type': 'rtc_failed'});
     };
-    roomHandler.onRoomStateChanged = (_, __, state, ___) {
+    roomHandler.onRoomStateChanged = (_, _, state, _) {
       if (kDebugMode) debugPrint('SayPal RTC room state: $state');
       final pending = _joinCompleter;
       if (pending != null && !pending.isCompleted) {
@@ -466,6 +466,7 @@ class RtcVoiceSessionApi {
 
   Future<RtcSessionCredentials> take(ConversationContext context) async {
     if (context.kind == ConversationKind.freeChat &&
+        context.recentDialogue.isEmpty &&
         context.learningMode == _prefetchedMode) {
       final pending = _prefetched;
       _prefetched = null;
@@ -500,6 +501,20 @@ class RtcVoiceSessionApi {
       'context': payload,
     }, timeout: const Duration(seconds: 8));
     return RtcSessionCredentials.fromJson(response);
+  }
+
+  Future<Uint8List> synthesizeReplay(String text) async {
+    if (text.runes.length > 500) throw const FormatException('Long reply');
+    final response = await post(
+      'speak',
+      {'text': text},
+      timeout: const Duration(seconds: 15),
+    );
+    final audio = response['audio'];
+    if (audio is! String || audio.isEmpty) {
+      throw const FormatException('Missing replay audio');
+    }
+    return base64Decode(audio);
   }
 
   Future<Map<String, dynamic>> post(
@@ -590,11 +605,11 @@ class RtcVoiceTransport implements VoiceTransport {
   Future<void> _captureOperations = Future<void>.value();
   Timer? _recordingLimit;
   final _committed = <String>{};
+  // Round and sequence numbers restart in each room, including resumed chats.
+  final _roomKey = DateTime.now().microsecondsSinceEpoch;
   final _translationJobs = <String, Future<String?>>{};
   final _translations = <String, String>{};
   final Map<String, String> _voiceDraft = <String, String>{};
-  ConversationContext _context = const ConversationContext.freeChat();
-  int _completedObjectives = 0;
   bool _awaitingReply = false;
   int? _replyRound;
   int _lastFinishedRound = -1;
@@ -618,7 +633,6 @@ class RtcVoiceTransport implements VoiceTransport {
 
   @override
   Future<void> connect({required ConversationContext context}) async {
-    _context = context;
     _bridgeSub = _bridge.events.listen(_onBridgeEvent);
     _botReady = Completer<void>();
     final opening = _opening = _open(context);
@@ -764,7 +778,7 @@ class RtcVoiceTransport implements VoiceTransport {
         debugPrint('SayPal RTC reply: first_definite +${clock.elapsedMilliseconds}ms');
         _firstSubtitleClock = null;
       }
-      final id = 'rtc-ai-$round-$sequence';
+      final id = 'rtc-ai-$_roomKey-$round-$sequence';
       _events.add({
         'type': 'reply_segment',
         'id': id,
@@ -799,16 +813,6 @@ class RtcVoiceTransport implements VoiceTransport {
   void _finishReply() {
     if (!_awaitingReply || _closed) return;
     _clearReply();
-    if (_context.goalCriteria == null &&
-        (_context.kind == ConversationKind.roleplay ||
-            _context.kind == ConversationKind.customRoleplay) &&
-        _completedObjectives < _context.objectives.length) {
-      _events.add({
-        'type': 'practice_progress',
-        'completed': ++_completedObjectives,
-        'label': '完成一个表达尝试，继续加油！',
-      });
-    }
     _events.add({'type': 'done'});
   }
 

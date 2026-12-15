@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -13,29 +13,57 @@ import '../../chat/widgets/chat_message_bubble.dart';
 import '../../chat/widgets/free_chat_translation_sheet.dart';
 import '../../chat/widgets/practice_hint_sheet.dart';
 import '../../realtime/voice/device_english_speech.dart';
+import '../../scenario/providers/recent_practice_provider.dart';
+import '../../statistics/providers/statistics_providers.dart';
+import '../data/ielts_practice_store.dart';
 import '../data/ielts_speaking_api.dart';
 import '../data/ielts_speaking_capture.dart';
+import '../models/ielts_practice_progress.dart';
 import '../models/ielts_speaking_mock.dart';
+import '../widgets/ielts_practice_history.dart';
+import '../widgets/ielts_feedback_text.dart';
 import '../widgets/ielts_speaking_controls.dart';
 
-class IeltsSpeakingPracticePage extends ConsumerStatefulWidget {
+class IeltsSpeakingPracticePage extends ConsumerWidget {
   const IeltsSpeakingPracticePage({required this.mock, super.key});
-
   final IeltsSpeakingMock mock;
 
   @override
-  ConsumerState<IeltsSpeakingPracticePage> createState() =>
-      _IeltsSpeakingPracticePageState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final store = ref.watch(ieltsPracticeStoreProvider);
+    return _PracticeSession(
+      key: ValueKey((mock.id, store)),
+      mock: mock,
+      store: store,
+    );
+  }
 }
 
-class _IeltsSpeakingPracticePageState
-    extends ConsumerState<IeltsSpeakingPracticePage>
+class _PracticeSession extends ConsumerStatefulWidget {
+  const _PracticeSession({required this.mock, required this.store, super.key});
+  final IeltsSpeakingMock mock;
+  final IeltsPracticeStore store;
+
+  @override
+  ConsumerState<_PracticeSession> createState() => _PracticeSessionState();
+}
+
+class _PracticeSessionState extends ConsumerState<_PracticeSession>
     with WidgetsBindingObserver {
   static const _prepareDuration = Duration(minutes: 1);
   static const _longTurnDuration = Duration(minutes: 2);
   static const _shortTurnDuration = Duration(minutes: 1);
-  late final _attempt = IeltsSpeakingAttempt(widget.mock);
+  late final IeltsPracticeProgress _progress;
+  IeltsSpeakingAttempt get _attempt => _progress.attempt;
+  String get _feedback => _progress.feedback;
+  bool _loaded = false;
+  bool _recordedRecent = false;
+  final _composerKey = GlobalKey<ChatComposerState>();
+  final _practiceTime = Stopwatch();
+  Timer? _draftSave;
+  int _messageSequence = 0;
   final _scroll = ScrollController();
+  final _reportTitle = GlobalKey();
   final _input = TextEditingController();
   final _messages = <VoiceMessage>[];
   final _showTranslation = <String>{};
@@ -46,14 +74,14 @@ class _IeltsSpeakingPracticePageState
   IeltsSpeakingCapture? _capture;
   Timer? _ticker;
   Duration? _timerDuration;
-  Uint8List? _pendingAudio;
+  final _retryAudio = <String, Uint8List>{};
+  Uint8List? get _pendingAudio => _retryAudio[_attempt.questionId];
   bool _busy = false;
   bool _preferDeviceSpeech = false;
   bool _reportLoading = false;
   int _speechVersion = 0;
   int _reportVersion = 0;
   String _error = '';
-  String _feedback = '';
 
   IeltsSpeakingApi get _api => ref.read(ieltsSpeakingApiProvider);
   bool get _longTurn => _attempt.part == IeltsSpeakingPart.longTurn;
@@ -67,17 +95,115 @@ class _IeltsSpeakingPracticePageState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _addQuestion();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_playQuestion(_messages.last));
+    unawaited(_restore());
+  }
+
+  Future<void> _restore() async {
+    try {
+      final progress = await widget.store.load(widget.mock);
+      if (!mounted) return;
+      _progress = progress;
+    } on Exception {
+      if (!mounted) return;
+      _progress = IeltsPracticeProgress(IeltsSpeakingAttempt(widget.mock));
+      _error = '暂时无法读取练习记录，可继续答题。';
+    }
+    _input.addListener(_draftChanged);
+    setState(() {
+      _loaded = true;
+      _rebuildConversation();
     });
+    _resumeQuestion();
+  }
+
+  void _draftChanged() {
+    if (_attempt.finished || _attempt.draft == _input.text) return;
+    _attempt.setDraft(_input.text);
+    _draftSave?.cancel();
+    _draftSave = Timer(const Duration(milliseconds: 400), _save);
+  }
+
+  void _save() {
+    _draftSave?.cancel();
+    unawaited(
+      widget.store.save(_progress).catchError((Object _) {
+        if (mounted) setState(() => _error = '暂时无法保存练习记录，请稍后重试。');
+      }),
+    );
+  }
+
+  void _flushDraft() {
+    if (_draftSave?.isActive ?? false) _save();
+  }
+
+  void _rebuildConversation() {
+    _messages.clear();
+    _showTranslation.clear();
+    for (final answer in _attempt.reportAnswers) {
+      _addMessage(answer['question'] as String);
+      _addMessage(answer['answer'] as String, child: true);
+    }
+    if (!_attempt.finished) _addQuestion();
+    _restoreDraft();
+  }
+
+  void _addMessage(String text, {bool child = false}) {
+    _messages.add(
+      VoiceMessage(
+        id: '${child ? 'answer' : 'question'}-${_messageSequence++}',
+        text: text,
+        child: child,
+      ),
+    );
+  }
+
+  void _restoreDraft() {
+    final draft = _attempt.draft;
+    _input.value = TextEditingValue(
+      text: draft,
+      selection: TextSelection.collapsed(offset: draft.length),
+    );
+    if (draft.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _input.text.isNotEmpty) {
+          _composerKey.currentState?.openKeyboard();
+        }
+      });
+    }
+  }
+
+  void _resumeQuestion() {
+    _scrollToLatest();
+    _practiceTime
+      ..stop()
+      ..reset();
+    if (_attempt.finished) {
+      unawaited(_stopSpeech());
+      return;
+    }
+    _practiceTime.start();
+    unawaited(_playCurrentQuestion());
+  }
+
+  Future<void> _playCurrentQuestion() async {
+    final question = _messages.last;
+    await _playQuestion(question);
+    if (mounted && _preparing && _messages.last.id == question.id) {
+      _startTimer(_prepareDuration);
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_loaded) return;
+    if (state == AppLifecycleState.resumed && !_attempt.finished && !_busy) {
+      _practiceTime.start();
+    }
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
+      _practiceTime.stop();
+      _flushDraft();
       unawaited(_stopSpeech());
       if (_capture != null && !_busy) unawaited(_cancelRecording());
     }
@@ -87,6 +213,7 @@ class _IeltsSpeakingPracticePageState
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
+    _flushDraft();
     _scroll.dispose();
     _input.dispose();
     final capture = _capture;
@@ -98,26 +225,28 @@ class _IeltsSpeakingPracticePageState
   }
 
   void _addQuestion() {
-    _messages.add(
-      VoiceMessage(
-        id: 'question-${_messages.length}',
-        text: _attempt.question,
-        child: false,
-      ),
-    );
-    if (_longTurn) _startTimer(_prepareDuration);
+    _addMessage(_attempt.question);
+    if (_longTurn && !_attempt.prepared) _timerDuration = _prepareDuration;
+  }
+
+  void _readyToSpeak() {
+    setState(() {
+      _attempt.prepared = true;
+      _clearTimer();
+    });
+    _save();
   }
 
   void _startTimer(Duration duration) {
     _clearTimer();
     _timerDuration = duration;
     _clock.start();
-    _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) {
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_clock.elapsed >= duration) {
         if (_capture != null) {
           unawaited(_submitRecording());
         } else {
-          setState(_clearTimer);
+          _readyToSpeak();
         }
         return;
       }
@@ -219,6 +348,17 @@ class _IeltsSpeakingPracticePageState
   void _scrollToLatest() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _scroll.hasClients) {
+        final title = _reportTitle.currentContext;
+        if (title != null) {
+          unawaited(
+            Scrollable.ensureVisible(
+              title,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+            ),
+          );
+          return;
+        }
         unawaited(
           _scroll.animateTo(
             _scroll.position.maxScrollExtent,
@@ -230,21 +370,85 @@ class _IeltsSpeakingPracticePageState
     });
   }
 
-  void _selectPart(IeltsSpeakingPart part) {
-    if (_busy || _capture != null) return;
-    _input.clear();
+  Future<void> _selectPart(IeltsSpeakingPart? selected) async {
+    if (_busy || _capture != null || _reportLoading) return;
+    if (selected == null && !_attempt.singlePart) return;
+    if (selected == _attempt.part) {
+      if (_attempt.singlePart) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('只练 ${selected!.label}？'),
+          content: const Text('已答内容和草稿会保留。本部分结束后生成单项报告，随时可以切回整套模拟。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('保持整套'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('切为单项'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+    }
+    _changeScope(() {
+      if (selected == null) {
+        _attempt.selectFullMock();
+      } else {
+        _attempt.selectPart(selected, confirmSingle: true);
+      }
+    });
+  }
+
+  void _restart() {
+    _changeScope(() {
+      if (_attempt.singlePart) {
+        _retryAudio.removeWhere(
+          (id, _) => id.startsWith('${_attempt.part.index}-'),
+        );
+      } else {
+        _retryAudio.clear();
+      }
+      _progress.restart();
+    });
+  }
+
+  void _changeScope(VoidCallback change) {
+    FocusScope.of(context).unfocus();
     _reportVersion++;
     setState(() {
-      _pendingAudio = null;
       _error = '';
-      _feedback = '';
-      _reportLoading = false;
       _clearTimer();
-      _attempt.selectPart(part);
-      _addQuestion();
+      change();
+      _rebuildConversation();
     });
-    _scrollToLatest();
-    unawaited(_playQuestion(_messages.last));
+    _resumeQuestion();
+    _recordStatistics();
+    _save();
+  }
+
+  void _recordStatistics() {
+    final stats = _attempt.takeStatistics();
+    if (stats == null) return;
+    unawaited(
+      recordFinishedSession(
+            ref,
+            feature: '雅思口语',
+            durationSeconds: stats.seconds,
+            speakingTurns: stats.speakingTurns,
+            pronunciationScore: 0,
+            fluencyScore: 0,
+          )
+          .then((_) {
+            if (mounted) ref.invalidate(statisticsSummaryProvider);
+          })
+          .catchError((Object _) {
+            if (mounted) setState(() => _error = '本次学习统计未能保存。');
+          }),
+    );
   }
 
   Future<void> _startRecording() async {
@@ -257,12 +461,11 @@ class _IeltsSpeakingPracticePageState
     );
     setState(() {
       _error = '';
-      _pendingAudio = null;
       _capture = capture;
     });
     try {
       await capture.started;
-      if (mounted && identical(_capture, capture) && !_busy && _longTurn) {
+      if (mounted && identical(_capture, capture) && !_busy) {
         setState(() => _startTimer(duration));
       }
     } on Exception {
@@ -301,27 +504,31 @@ class _IeltsSpeakingPracticePageState
     final capture = _capture;
     final pending = _pendingAudio;
     if (_busy || (capture == null && pending == null)) return;
+    // Network time spent transcribing an answer is not learner practice.
+    _practiceTime.stop();
+    var accepted = false;
     setState(() {
       _clearTimer();
       _busy = true;
       _error = '';
     });
     try {
-      final pcm = pending ?? await capture!.finish();
+      final pcm = capture == null ? pending! : await capture.finish();
       if (!mounted) return;
       if (pcm.length < 3200) {
         setState(() => _error = '录音太短，请再回答一次。');
         return;
       }
-      _pendingAudio = pcm;
+      _retryAudio[_attempt.questionId] = pcm;
       final answer = await _api.transcribe(pcm);
       if (!mounted) return;
-      _pendingAudio = null;
+      _retryAudio.remove(_attempt.questionId);
       if (answer.isEmpty) {
         setState(() => _error = '没有听清，请再回答一次。');
         return;
       }
       _acceptAnswer(answer);
+      accepted = true;
     } on Exception {
       if (mounted) setState(() => _error = '暂时无法转写录音，请重试。');
     } finally {
@@ -333,55 +540,85 @@ class _IeltsSpeakingPracticePageState
         });
         if (_attempt.finished) {
           unawaited(_loadReport());
-        } else if (_error.isEmpty) {
-          unawaited(_playQuestion(_messages.last));
+        } else if (accepted) {
+          _resumeQuestion();
+        } else if (WidgetsBinding.instance.lifecycleState ==
+            AppLifecycleState.resumed) {
+          _practiceTime.start();
         }
       }
     }
   }
 
   void _acceptAnswer(String answer, {bool typed = false}) {
+    if (answer.trim().isEmpty) return;
     setState(() {
-      _messages.add(
-        VoiceMessage(
-          id: 'answer-${_messages.length}',
-          text: answer,
-          child: true,
-        ),
+      _addMessage(answer, child: true);
+      _retryAudio.remove(_attempt.questionId);
+      _attempt.submit(
+        answer,
+        typed: typed,
+        seconds: _practiceTime.elapsed.inSeconds,
       );
-      _attempt.submit(answer, typed: typed);
+      _practiceTime.stop();
       if (!_attempt.finished) _addQuestion();
+      _restoreDraft();
     });
+    if (!_recordedRecent) {
+      _recordedRecent = true;
+      unawaited(
+        ref.read(recentPracticeProvider.notifier).record((
+          title: widget.mock.title,
+          route: '/scenario/ielts-speaking/${widget.mock.id}',
+          tutoring: false,
+        )),
+      );
+    }
+    _recordStatistics();
+    _save();
     if (_preparing || _attempt.finished) FocusScope.of(context).unfocus();
     _scrollToLatest();
   }
 
   void _submitText(String answer) {
-    if (_busy || _capture != null || _preparing || _attempt.finished) return;
-    _input.clear();
-    _pendingAudio = null;
+    if (_busy ||
+        _capture != null ||
+        _preparing ||
+        _attempt.finished ||
+        answer.trim().isEmpty) {
+      return;
+    }
     _error = '';
     _acceptAnswer(answer, typed: true);
     if (_attempt.finished) {
       unawaited(_stopSpeech());
       unawaited(_loadReport());
     } else {
-      unawaited(_playQuestion(_messages.last));
+      _resumeQuestion();
     }
   }
 
   void _showHint() {
     if (_busy || _capture != null || _attempt.finished) return;
     FocusScope.of(context).unfocus();
+    unawaited(_stopSpeech());
     final repository = ref.read(practiceHintRepositoryProvider);
     final payload = <String, dynamic>{
       'mode': 'ielts',
       'part': _attempt.part.index + 1,
       'question': _attempt.question,
+      'dialogue': _attempt.hintDialogue,
       if (_longTurn) 'cue': widget.mock.bullets.join('\n'),
+      if (_attempt.part == IeltsSpeakingPart.discussion) 'cue': widget.mock.cue,
     };
     unawaited(
-      showPracticeHint(context, load: () => repository.generate(payload)),
+      showPracticeHint(
+        context,
+        load: repository.loader(payload),
+        input: _input,
+        composerKey: _composerKey,
+        allowInsert: !_preparing,
+      ),
     );
   }
 
@@ -395,7 +632,8 @@ class _IeltsSpeakingPracticePageState
     try {
       final feedback = await _api.feedback(_attempt.reportAnswers);
       if (mounted && version == _reportVersion) {
-        setState(() => _feedback = feedback);
+        setState(() => _progress.addReport(feedback));
+        _save();
       }
     } on Exception {
       if (mounted && version == _reportVersion) {
@@ -418,94 +656,99 @@ class _IeltsSpeakingPracticePageState
     if (mounted) await showFreeChatTranslation(context, allowReadAloud: false);
   }
 
-  String get _timerLabel {
+  int get _timerSeconds {
     final left = (_timerDuration! - _clock.elapsed).inMilliseconds;
-    final seconds = ((left + 999) ~/ 1000).clamp(0, 120);
-    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+    return ((left + 999) ~/ 1000).clamp(0, 120);
+  }
+
+  Future<void> _showHistory() async {
+    FocusScope.of(context).unfocus();
+    _practiceTime.stop();
+    unawaited(_stopSpeech());
+    await showIeltsPracticeHistory(context, _progress);
+    if (mounted && !_attempt.finished) _practiceTime.start();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!_loaded) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     final recording = _capture != null && !_busy;
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final canAnswer = !_attempt.finished && !_preparing && !_busy;
     return Scaffold(
       backgroundColor: const Color(0xFFF7FAFF),
-      appBar: AppBar(title: const Text('雅思口语')),
+      appBar: AppBar(
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
+        title: const Text('雅思口语'),
+        actions: [
+          IconButton(
+            tooltip: '练习记录',
+            onPressed: recording || _busy ? null : _showHistory,
+            icon: const Icon(Icons.history_rounded),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
             child: Text(
-              '${widget.mock.title} · ${_attempt.part.label}'
+              '${widget.mock.title} · ${_attempt.singlePart ? '单项' : '整套'} · ${_attempt.part.label}'
               '${_attempt.finished ? ' · 已完成' : ' · ${_attempt.questionIndex + 1}/${_attempt.questionCount}'}',
               textAlign: TextAlign.center,
               style: const TextStyle(color: AppColors.textSecondary),
             ),
           ),
           Expanded(
-            child: ListView(
+            child: SingleChildScrollView(
               controller: _scroll,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-              children: [
-                for (final message in _messages)
-                  ChatMessageBubble(
-                    key: ValueKey(message.id),
-                    message: message,
-                    source: '雅思口语',
-                    canReplay: !recording && !_busy,
-                    canFetchAudio: true,
-                    translated: _showTranslation.contains(message.id),
-                    onReplay: () =>
-                        unawaited(_playQuestion(message, manual: true)),
-                    onTranslation: () => unawaited(_translateQuestion(message)),
-                  ),
-                if (_feedback.isNotEmpty)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'AI 练习反馈',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          SelectableText(_feedback),
-                        ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final message in _messages)
+                    ChatMessageBubble(
+                      key: ValueKey(message.id),
+                      message: message,
+                      source: '雅思口语',
+                      canReplay: !recording && !_busy,
+                      canFetchAudio: true,
+                      translated: _showTranslation.contains(message.id),
+                      onReplay: () =>
+                          unawaited(_playQuestion(message, manual: true)),
+                      onTranslation: () =>
+                          unawaited(_translateQuestion(message)),
+                    ),
+                  if (_longTurn && !_attempt.finished)
+                    IeltsCueCard(mock: widget.mock),
+                  if (_feedback.isNotEmpty)
+                    Card(
+                      key: _reportTitle,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'AI 练习反馈',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 8),
+                            IeltsFeedbackText(_feedback),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
-          if (_longTurn && !_attempt.finished && !keyboardOpen)
-            Card(
-              margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final bullet in widget.mock.bullets) Text('• $bullet'),
-                    if (_timerDuration != null)
-                      Row(
-                        children: [
-                          Text('${_preparing ? '准备' : '陈述'} · $_timerLabel'),
-                          if (_preparing)
-                            TextButton(
-                              onPressed: () => setState(_clearTimer),
-                              child: const Text('准备好了'),
-                            ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
+          if (_timerDuration != null)
+            IeltsTurnTimer(
+              seconds: _timerSeconds,
+              onReady: _preparing ? _readyToSpeak : null,
             ),
           if (_busy || _reportLoading) const LinearProgressIndicator(),
           if (_error.isNotEmpty)
@@ -526,30 +769,54 @@ class _IeltsSpeakingPracticePageState
           if (!keyboardOpen)
             IeltsSpeakingControls(
               part: _attempt.part,
-              canChangePart: !recording && !_busy,
+              singlePart: _attempt.singlePart,
+              canChangePart: !recording && !_busy && !_reportLoading,
               onSelectPart: _selectPart,
               onTranslate: recording || _busy ? null : _openTranslation,
             ),
           SafeArea(
             top: false,
-            child: ChatComposer(
-              key: const ValueKey('ielts-speaking-composer'),
-              input: _input,
-              maxTextLength: 1500,
-              placeholder: '输入英文回答',
-              ready: canAnswer,
-              canOpenKeyboard: canAnswer,
-              recording: recording,
-              tapToRecord: _longTurn,
-              cancelBySlidingUp: true,
-              onHint: recording || _busy || _attempt.finished
-                  ? null
-                  : _showHint,
-              onMicStart: () => unawaited(_startRecording()),
-              onMicRelease: () => unawaited(_submitRecording()),
-              onMicCancel: () => unawaited(_cancelRecording()),
-              onSendText: _submitText,
-            ),
+            child: _attempt.finished
+                ? Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    children: [
+                      TextButton.icon(
+                        onPressed: _reportLoading ? null : _restart,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: Text(
+                          _attempt.singlePart
+                              ? '重练 ${_attempt.part.label}'
+                              : '重练整套',
+                        ),
+                      ),
+                      if (_attempt.singlePart)
+                        FilledButton(
+                          onPressed: _reportLoading
+                              ? null
+                              : () => _selectPart(null),
+                          child: const Text('继续整套模拟'),
+                        ),
+                    ],
+                  )
+                : ChatComposer(
+                    key: _composerKey,
+                    input: _input,
+                    maxTextLength: 1500,
+                    placeholder: '输入英文回答',
+                    ready: canAnswer,
+                    canOpenKeyboard: canAnswer,
+                    recording: recording,
+                    tapToRecord: _longTurn,
+                    cancelBySlidingUp: true,
+                    onHint: recording || _busy || _attempt.finished
+                        ? null
+                        : _showHint,
+                    onMicStart: () => unawaited(_startRecording()),
+                    onMicRelease: () => unawaited(_submitRecording()),
+                    onMicCancel: () => unawaited(_cancelRecording()),
+                    onSendText: _submitText,
+                  ),
           ),
         ],
       ),

@@ -83,7 +83,7 @@ class DialoguePage extends ConsumerWidget {
               const SizedBox(height: 14),
               const _DialogueEntry(
                 title: '家教课',
-                subtitle: '看视频练口语',
+                subtitle: '视频跟练和 AI 专项课',
                 icon: Icons.menu_book_rounded,
                 color: tutoringAccent,
                 route: '/scenario/tutoring',
@@ -180,7 +180,7 @@ class DialoguePage extends ConsumerWidget {
       for (final item in recent)
         _HistoryItem(
           title: item.title,
-          subtitle: item.tutoring ? '家教课' : '角色扮演',
+          subtitle: item.featureLabel,
           route: item.route,
         ),
       ...previous.where((item) => !routes.contains(item.route)),

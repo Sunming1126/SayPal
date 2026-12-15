@@ -7,9 +7,10 @@ import '../models/learning_stats.dart';
 /// 本机学习记录实现：JSON 列表存于 shared_preferences。
 /// 记录数有上限（防止无限增长），聚合口径以"天"为单位。
 final class LocalLearningRecordRepository implements LearningRecordRepository {
-  LocalLearningRecordRepository(this._store);
+  LocalLearningRecordRepository(this._store, {this.storageKey = defaultKey});
 
-  static const String _storageKey = 'saypal.statistics.records';
+  static const String defaultKey = 'saypal.statistics.records';
+  final String storageKey;
   static const int _maxRecords = 500;
 
   final LocalStore _store;
@@ -24,14 +25,14 @@ final class LocalLearningRecordRepository implements LearningRecordRepository {
         ? records.sublist(records.length - _maxRecords)
         : records;
     await _store.setString(
-      _storageKey,
+      storageKey,
       jsonEncode(trimmed.map((SessionLearningRecord r) => r.toJson()).toList()),
     );
   }
 
   @override
   Future<List<SessionLearningRecord>> loadAllRecords() async {
-    final List<dynamic>? raw = await _store.getJsonList(_storageKey);
+    final List<dynamic>? raw = await _store.getJsonList(storageKey);
     if (raw == null) {
       return const <SessionLearningRecord>[];
     }

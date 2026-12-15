@@ -6,9 +6,10 @@ import '../models/vocab_models.dart';
 
 /// 基于本机存储的生词本实现（MVP 不上云）。
 final class LocalVocabularyRepository implements VocabularyRepository {
-  LocalVocabularyRepository(this._store);
+  LocalVocabularyRepository(this._store, {this.storageKey = defaultKey});
 
-  static const String _storageKey = 'saypal.vocabulary.words';
+  static const String defaultKey = 'saypal.vocabulary.words';
+  final String storageKey;
 
   final LocalStore _store;
   Future<void> _pendingWrite = Future<void>.value();
@@ -20,7 +21,7 @@ final class LocalVocabularyRepository implements VocabularyRepository {
   }
 
   Future<List<VocabWord>> _readWords() async {
-    final List<dynamic>? raw = await _store.getJsonList(_storageKey);
+    final List<dynamic>? raw = await _store.getJsonList(storageKey);
     if (raw == null) {
       return const <VocabWord>[];
     }
@@ -82,7 +83,7 @@ final class LocalVocabularyRepository implements VocabularyRepository {
 
   Future<void> _writeAll(List<VocabWord> words) async {
     await _store.setString(
-      _storageKey,
+      storageKey,
       jsonEncode(words.map((VocabWord w) => w.toJson()).toList()),
     );
   }

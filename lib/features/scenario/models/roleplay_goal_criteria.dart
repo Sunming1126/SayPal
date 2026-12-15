@@ -11,12 +11,17 @@ final class RoleplayGoalCriteria {
       ];
 
   final List<List<RegExp>> _groups;
+  static final _spaces = RegExp(r'\s+');
 
   int advance(int completed, String transcript) {
-    if (transcript.trim().isEmpty) return completed;
+    final text = transcript
+        .trim()
+        .replaceAll('’', "'")
+        .replaceAll(_spaces, ' ');
+    if (text.isEmpty) return completed;
     while (completed < _groups.length &&
         _groups[completed].isNotEmpty &&
-        _groups[completed].every((pattern) => pattern.hasMatch(transcript))) {
+        _groups[completed].every((pattern) => pattern.hasMatch(text))) {
       completed++;
     }
     return completed;

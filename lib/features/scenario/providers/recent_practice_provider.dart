@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/local_store.dart';
+import '../../../core/services/practice_storage_scope.dart';
 import '../../statistics/providers/statistics_providers.dart';
 import '../data/tutoring_catalog.dart';
 import '../data/video_roleplay_lessons.dart';
@@ -9,6 +10,11 @@ import '../pages/oral_practice_entry_page.dart';
 import 'practice_providers.dart';
 
 typedef RecentPractice = ({String title, String route, bool tutoring});
+
+extension RecentPracticeKind on RecentPractice {
+  bool get isIelts => route.startsWith('/scenario/ielts-speaking/');
+  String get featureLabel => isIelts ? '雅思口语' : tutoring ? '家教课' : '角色扮演';
+}
 
 final recentPracticeProvider =
     AsyncNotifierProvider<RecentPracticeController, List<RecentPractice>>(
@@ -20,7 +26,8 @@ class RecentPracticeController extends AsyncNotifier<List<RecentPractice>> {
 
   @override
   Future<List<RecentPractice>> build() async {
-    final rows = await ref.watch(localStoreProvider).getJsonList(_key) ?? [];
+    final key = ref.watch(practiceStorageScopeProvider).key(_key);
+    final rows = await ref.watch(localStoreProvider).getJsonList(key) ?? [];
     return [
       for (final row in rows)
         if (row is Map && row['title'] is String && row['route'] is String)
@@ -34,14 +41,16 @@ class RecentPracticeController extends AsyncNotifier<List<RecentPractice>> {
 
   Future<void> record(RecentPractice entry) async {
     final store = ref.read(localStoreProvider);
+    final scope = ref.read(practiceStorageScopeProvider);
     try {
       await future;
+      if (ref.read(practiceStorageScopeProvider) != scope) return;
       final entries = [
         entry,
         ...state.requireValue.where((item) => item.route != entry.route),
       ];
       state = AsyncData(entries);
-      await store.setJsonList(_key, [
+      await store.setJsonList(scope.key(_key), [
         for (final item in entries)
           {'title': item.title, 'route': item.route, 'tutoring': item.tutoring},
       ]);
@@ -68,7 +77,7 @@ final _previousPracticeProvider = FutureProvider.autoDispose<List<RecentPractice
   final custom = {for (final item in drafts) item.id: item};
   final lessons = {
     for (final theme in tutoringThemes)
-      for (final lesson in theme.lessons)
+      for (final lesson in theme.videoLessons)
         'video-${lesson.videoId}': (
           title: lesson.title,
           route: hasNativeOralPractice

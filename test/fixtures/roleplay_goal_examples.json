@@ -1,0 +1,112 @@
+{
+  "cafe-order": [
+    "I would like a latte.",
+    "A small one.",
+    "Thank you."
+  ],
+  "cafe-order/beginner": [
+    "Juice!",
+    "Small.",
+    "Thanks!"
+  ],
+  "cafe-order/intermediate": [
+    "I’d like a medium tea.",
+    "Less sugar please, because I prefer it bitter.",
+    "For here, please."
+  ],
+  "cafe-order/advanced": [
+    "Could you recommend a dairy-free alternative?",
+    "I would choose soy over regular milk because I avoid dairy, whereas dairy is in the latte.",
+    "I’ll go with the soy latte. What’s the total?"
+  ],
+  "neighbor-chat": [
+    "Nice to meet you!",
+    "My name is Sam.",
+    "Is there a park nearby?"
+  ],
+  "hotel-checkin": [
+    "I have a booking under Lee.",
+    "A double room for two nights.",
+    "What time is breakfast?"
+  ],
+  "airport-checkin": [
+    "I’m flying to Madrid.",
+    "I have one suitcase to check.",
+    "Which gate should I go to?"
+  ],
+  "work-update": [
+    "I finished the report.",
+    "We are waiting for the final totals.",
+    "I will follow up tomorrow."
+  ],
+  "class-discussion": [
+    "I think listening to songs is useful.",
+    "It helps me remember new words.",
+    "I agree with you."
+  ],
+  "clinic-registration": [
+    "I need to see a doctor.",
+    "Which department should I go to?",
+    "How long is the wait?"
+  ],
+  "bank-consultation": [
+    "I want to open an account.",
+    "What documents do I need?",
+    "What is the next step?"
+  ],
+  "family-breakfast": [
+    "Water.",
+    "Eggs and toast.",
+    "Thank you!"
+  ],
+  "tidy-up-toys": [
+    "The toy car.",
+    "Blue.",
+    "Under the sofa."
+  ],
+  "bedtime-book": [
+    "Space!",
+    "A rocket.",
+    "Good night."
+  ],
+  "toy-birthday": [
+    "Happy birthday!",
+    "Three.",
+    "Have some cake!"
+  ],
+  "fruit-stall": [
+    "Bananas.",
+    "Two, please.",
+    "Thanks, bye!"
+  ],
+  "guess-the-animal": [
+    "A panda!",
+    "Black and white.",
+    "It has a long neck."
+  ],
+  "school-club": [
+    "I love music because it makes me happy.",
+    "What activities do you do, and when?",
+    "The Friday session works for me."
+  ],
+  "weekend-outing": [
+    "We could visit the park.",
+    "The museum is better if it rains.",
+    "Let’s meet at nine and take the bus."
+  ],
+  "university-seminar": [
+    "AI should be allowed for outlining. Drafts can show who wrote the text.",
+    "That is fair, but a student with dyslexia may need writing assistance.",
+    "I would allow it only if students disclose their use."
+  ],
+  "project-briefing": [
+    "We built a prototype with only two weeks left.",
+    "A pilot costs less than a full launch.",
+    "I understand your concern. We will test it tomorrow."
+  ],
+  "internship-interview": [
+    "On a group project, I asked everyone for ideas.",
+    "We compared both options and finished on time.",
+    "How does your team give interns feedback?"
+  ]
+}

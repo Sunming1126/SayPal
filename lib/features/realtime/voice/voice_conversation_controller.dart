@@ -49,13 +49,14 @@ class VoiceMessage {
     String? translation,
     String? correction,
     Uint8List? audio,
+    bool discardAudio = false,
   }) => VoiceMessage(
     id: id,
     text: text ?? this.text,
     child: child,
     translation: translation ?? this.translation,
     correction: correction ?? this.correction,
-    audio: audio ?? this.audio,
+    audio: discardAudio ? null : audio ?? this.audio,
     isProvisional: isProvisional,
     clientTurnId: clientTurnId,
   );
@@ -83,6 +84,7 @@ class VoiceChatState {
     this.capturePhase = VoiceCapturePhase.idle,
     this.pendingTurnId = '',
     this.pendingTurnKind = PendingTurnKind.none,
+    this.unsentText = '',
     this.botReady = false,
     this.thinkingStartedAt,
   });
@@ -110,6 +112,8 @@ class VoiceChatState {
   final VoiceCapturePhase capturePhase;
   final String pendingTurnId;
   final PendingTurnKind pendingTurnKind;
+  /// Text waiting for a first response, or a recoverable draft on failure.
+  final String unsentText;
   final bool botReady;
   final DateTime? thinkingStartedAt;
 
@@ -119,6 +123,9 @@ class VoiceChatState {
       phase != VoicePhase.playing;
 
   List<VoiceMessage> get displayMessages {
+    if (pendingTurnKind == PendingTurnKind.text && unsentText.isNotEmpty) {
+      return [...messages, VoiceMessage(id: pendingTurnId, text: unsentText, child: true)];
+    }
     if (pendingTurnKind != PendingTurnKind.voice) return messages;
     return [
       ...messages,
@@ -152,6 +159,7 @@ class VoiceChatState {
     VoiceCapturePhase? capturePhase,
     String? pendingTurnId,
     PendingTurnKind? pendingTurnKind,
+    String? unsentText,
     bool? botReady,
     Object? thinkingStartedAt = _thinkingStartedAtUnchanged,
   }) => VoiceChatState(
@@ -178,6 +186,7 @@ class VoiceChatState {
     capturePhase: capturePhase ?? this.capturePhase,
     pendingTurnId: pendingTurnId ?? this.pendingTurnId,
     pendingTurnKind: pendingTurnKind ?? this.pendingTurnKind,
+    unsentText: unsentText ?? this.unsentText,
     botReady: botReady ?? this.botReady,
     thinkingStartedAt: identical(thinkingStartedAt, _thinkingStartedAtUnchanged)
         ? this.thinkingStartedAt
@@ -206,6 +215,8 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
   final ConversationContext context;
   final Future<LearningMode?> Function()? loadLearningMode;
   ConversationContext? _connectedContext;
+  bool _resumeSavedChat = false;
+  String? _typedTranscriptId;
   ConversationContext get sessionContext => _connectedContext ?? context;
   final VoicePracticeSink? savePractice;
   final Duration idleTimeout;
@@ -275,16 +286,19 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
   Future<void> _connectWithRetries() async {
     final int epoch = _epoch;
     final loadMode = loadLearningMode;
-    if (loadMode != null && context.roleplayLevel == null) {
-      LearningMode? mode;
+    LearningMode? mode = context.learningMode;
+    if (loadMode != null && context.roleplayLevel == null && mode == null) {
       try {
         mode = await loadMode();
       } catch (_) {
         // A local preference failure must not prevent practice.
       }
       if (!mounted || epoch != _epoch) return;
-      _connectedContext = context.withLearningMode(mode);
     }
+    _connectedContext = context.withLearningMode(
+      mode,
+      recentDialogue: _resumeSavedChat ? _recentDialogue() : null,
+    );
     const delays = <Duration>[
       Duration.zero,
       Duration(milliseconds: 800),
@@ -413,7 +427,12 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
           );
         case 'tutor_progress':
         case 'practice_progress':
-          if (sessionContext.goalCriteria != null) break;
+          // Legacy roleplay services report turn counts as completed goals.
+          // Use only learner transcripts and local criteria for these scenes.
+          if (sessionContext.kind == ConversationKind.roleplay ||
+              sessionContext.kind == ConversationKind.customRoleplay) {
+            break;
+          }
           state = state.copy(
             progressLabel: event['label'] as String? ?? '继续加油',
             completedObjectives:
@@ -448,6 +467,12 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
           state = state.copy(isReconnecting: false);
         case 'transcript':
           _cancelIdleRelease();
+          if (state.unsentText.isNotEmpty && state.pendingTurnKind == PendingTurnKind.text) {
+            // The RTC echo precedes actual delivery. Wait for an AI response
+            // before adding the text to history or counting the practice turn.
+            _typedTranscriptId = event['id'] as String?;
+            break;
+          }
           if (_voiceTurnPending) {
             _spokenTurns++;
             _voiceTurnPending = false;
@@ -486,6 +511,7 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
           );
         case 'reply':
           _cancelIdleRelease();
+          _confirmTypedAnswer();
           state = state.copy(
             isAwaitingFirstReply: false,
             pendingTurnId: '',
@@ -514,6 +540,7 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
           final releaseClock = _releaseClock;
           _releaseClock = null;
           _cancelIdleRelease();
+          _confirmTypedAnswer();
           state = state.copy(
             isAwaitingFirstReply: false,
             pendingTurnId: '',
@@ -582,6 +609,9 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
           _serverDone = true;
           _voiceTurnPending = false;
           state = state.copy(
+            error: state.unsentText.isNotEmpty && state.error.isEmpty
+                ? '没有收到回复，请重试。'
+                : state.error,
             isAwaitingFirstReply: false,
             partial: '',
             pendingTurnId: '',
@@ -596,6 +626,7 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
             break;
           }
           state = state.copy(
+            phase: state.phase == VoicePhase.waiting ? VoicePhase.ready : state.phase,
             error: message,
             continuous: false,
             isAwaitingFirstReply: false,
@@ -640,9 +671,17 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
       ...state.messages,
       message,
     ];
-    return List<VoiceMessage>.unmodifiable(
-      messages.length > 40 ? messages.sublist(messages.length - 40) : messages,
-    );
+    if (messages.length > 40) {
+      if (context.kind != ConversationKind.freeChat) {
+        return List<VoiceMessage>.unmodifiable(messages.sublist(messages.length - 40));
+      }
+      // Preserve the whole text transcript. Only recent audio is kept in RAM.
+      final oldest = messages.length - 41;
+      if (messages[oldest].audio != null) {
+        messages[oldest] = messages[oldest].copy(discardAudio: true);
+      }
+    }
+    return List<VoiceMessage>.unmodifiable(messages);
   }
 
   Future<void> startRecording({bool continuous = false}) async {
@@ -657,6 +696,7 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
     final int captureGeneration = ++_captureGeneration;
     state = state.copy(
       phase: VoicePhase.recording,
+      unsentText: '',
       continuous: continuous,
       partial: '',
       error: '',
@@ -875,6 +915,23 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
     }
   }
 
+  void _confirmTypedAnswer() {
+    final text = state.unsentText;
+    if (text.isEmpty || state.pendingTurnKind != PendingTurnKind.text) return;
+    _practiceClock.start();
+    _spokenTurns++;
+    state = state.copy(
+      messages: _withMessage(VoiceMessage(
+        id: _typedTranscriptId ?? state.pendingTurnId,
+        clientTurnId: state.pendingTurnId,
+        text: text,
+        child: true,
+      )),
+      spokenTurns: _spokenTurns,
+      unsentText: '',
+    );
+  }
+
   Future<void> sendText(String text, {bool asTopic = false}) async {
     final String value = text.trim();
     if (value.isEmpty || !state.canStartTurn) return;
@@ -882,7 +939,9 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
     _serverDone = false;
     _hasAudio = false;
     final String turnId = 'typed-${DateTime.now().microsecondsSinceEpoch}';
-    if (!asTopic) {
+    _typedTranscriptId = null;
+    final deferText = !asTopic && context.kind == ConversationKind.freeChat;
+    if (!asTopic && !deferText) {
       _practiceClock.start();
       _spokenTurns++;
       _append(VoiceMessage(id: turnId, text: value, child: true));
@@ -896,6 +955,7 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
       isAwaitingFirstReply: true,
       pendingTurnId: turnId,
       pendingTurnKind: PendingTurnKind.text,
+      unsentText: deferText ? value : '',
       thinkingStartedAt: DateTime.now(),
     );
     try {
@@ -1044,12 +1104,26 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
   }) async {
     await pause();
     if (!mounted) return;
+    _connectedContext = null;
+    _resumeSavedChat = context.kind == ConversationKind.freeChat && messages.isNotEmpty;
     state = VoiceChatState(
       messages: List<VoiceMessage>.unmodifiable(messages),
       isMuted: state.isMuted,
       isTabVisible: state.isTabVisible,
     );
     if (_keepConnected) warmUp();
+  }
+
+  List<({bool learner, String text})> _recentDialogue() {
+    final recent = state.messages.reversed
+        .where((message) => !message.isProvisional && message.text.trim().isNotEmpty)
+        .take(6)
+        .map((message) {
+          final line = message.text.replaceAll(RegExp(r'[\x00-\x1F\s]+'), ' ').trim();
+          return (learner: message.child, text: String.fromCharCodes(line.runes.take(240)));
+        })
+        .where((line) => line.text.isNotEmpty);
+    return recent.toList().reversed.toList(growable: false);
   }
 
   /// Mutes AI audio playback. Recording, recognition and text replies are

@@ -22,8 +22,10 @@ class ConversationContext {
     this.objectives = const <String>[],
     this.stageIndex = 0,
     this.learningMode,
+    this.recentDialogue = const [],
     this.roleplayLevel,
     this.goalCriteria,
+    this.isTutoring = false,
   });
 
   const ConversationContext.freeChat() : this(kind: ConversationKind.freeChat);
@@ -37,18 +39,26 @@ class ConversationContext {
   final List<String> objectives;
   final int stageIndex;
   final LearningMode? learningMode;
+  /// Only supplied when the learner chooses to resume a saved free chat.
+  final List<({bool learner, String text})> recentDialogue;
   final LearningMode? roleplayLevel;
   final RoleplayGoalCriteria? goalCriteria;
+  // Guided speaking lessons reuse the bounded custom conversation protocol.
+  final bool isTutoring;
 
   String get roleplayRoute =>
       '/scenario/roleplay/$catalogId'
       '${roleplayLevel == null ? '' : '?level=${roleplayLevel!.name}'}';
 
   bool get needsConfiguration =>
-      kind != ConversationKind.freeChat || learningMode != null;
+      kind != ConversationKind.freeChat || learningMode != null ||
+      recentDialogue.isNotEmpty;
 
-  ConversationContext withLearningMode(LearningMode? mode) {
-    if (learningMode == mode) return this;
+  ConversationContext withLearningMode(
+    LearningMode? mode, {
+    List<({bool learner, String text})>? recentDialogue,
+  }) {
+    if (learningMode == mode && recentDialogue == null) return this;
     return ConversationContext(
       kind: kind,
       catalogId: catalogId,
@@ -59,8 +69,10 @@ class ConversationContext {
       objectives: objectives,
       stageIndex: stageIndex,
       learningMode: mode,
+      recentDialogue: recentDialogue ?? this.recentDialogue,
       roleplayLevel: roleplayLevel,
       goalCriteria: goalCriteria,
+      isTutoring: isTutoring,
     );
   }
 
@@ -77,6 +89,11 @@ class ConversationContext {
     if (objectives.isNotEmpty) 'objectives': objectives,
     'stageIndex': stageIndex,
     if (learningMode != null) 'learningMode': learningMode!.name,
+    if (kind == ConversationKind.freeChat && recentDialogue.isNotEmpty)
+      'recentDialogue': [
+        for (final line in recentDialogue)
+          {'role': line.learner ? 'learner' : 'assistant', 'text': line.text},
+      ],
     if (roleplayLevel != null) 'roleplayLevel': roleplayLevel!.name,
   };
 }

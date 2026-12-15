@@ -4,7 +4,6 @@ import '../../../core/services/local_store.dart';
 import '../data/custom_scene_repository.dart';
 import '../data/practice_catalog_repository.dart';
 import '../data/roleplay_favorites_repository.dart';
-import '../data/roleplay_suggestion_repository.dart';
 import '../data/scene_draft_repository.dart';
 import '../models/practice_catalog.dart';
 
@@ -40,6 +39,3 @@ final class RoleplayFavoritesController
 }
 final sceneDraftRepositoryProvider =
     Provider<SceneDraftRepository>((ref) => LocalSceneDraftApi(token: ref.watch(voiceChatTokenProvider)));
-final roleplaySuggestionRepositoryProvider = Provider<RoleplaySuggestionRepository>(
-  (ref) => HttpRoleplaySuggestionRepository(token: ref.watch(voiceChatTokenProvider)),
-);

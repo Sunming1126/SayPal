@@ -26,12 +26,26 @@ class StubProvider:
             await asyncio.sleep(0.01)
         return {'translations': ['很高兴认识你！'], 'correction': ''}
 
-    async def translate_text(self, text, *, target='zh'):
+    async def translate_text(self, text, *, target='zh', hint_context=''):
         self.direct_requests += 1
+        self.last_translation = (text, target, hint_context)
         return 'Nice to meet you!' if target == 'en' else '很高兴认识你！'
 
 
 class TranslationTest(unittest.TestCase):
+    def test_hint_context_is_bounded_and_never_leaks_to_other_translations(self):
+        provider = StubProvider()
+        with TestClient(create_app(provider)) as client:
+            body = {'text': 'What about other classes?', 'hintContext': '询问其他班级的情况。'}
+            self.assertEqual(client.post('/translate', json=body).status_code, 200)
+            self.assertEqual(provider.last_translation, (body['text'], 'zh', body['hintContext']))
+            for invalid in (['text'], 'a' * 401):
+                response = client.post('/translate', json=dict(body, hintContext=invalid))
+                self.assertEqual(response.status_code, 400)
+            self.assertEqual(provider.direct_requests, 1)
+            self.assertEqual(client.post('/translate', json={'text': 'Hello'}).status_code, 200)
+            self.assertEqual(provider.last_translation, ('Hello', 'zh', ''))
+
     def test_pronunciation_endpoint_returns_audio_and_rejects_empty_text(self):
         with TestClient(create_app(StubProvider())) as client:
             self.assertEqual(client.post('/speak', json={'text': ' Hello '}).json(),

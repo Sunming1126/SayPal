@@ -201,12 +201,8 @@ void main() {
       bridge.finishRound(1);
       await Future<void>.delayed(Duration.zero);
       expect(events.where((e) => e['type'] == 'done'), hasLength(1));
-      expect(
-        events.singleWhere(
-          (e) => e['type'] == 'practice_progress',
-        )['completed'],
-        1,
-      );
+      // Finishing an RTC reply is not evidence that a goal was achieved.
+      expect(events.where((e) => e['type'] == 'practice_progress'), isEmpty);
       expect(
         events.where((e) => e['type'] == 'reply_translation'),
         hasLength(2),

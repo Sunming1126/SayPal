@@ -63,7 +63,7 @@ final voiceFeatureOverrides = [
   voicePracticeSinkProvider.overrideWith((ref) {
     final repository = ref.watch(learningRecordRepositoryProvider);
     return (ConversationContext context, int seconds, int turns) async {
-      final feature = switch (context.kind) {
+      final feature = context.isTutoring ? '主题课' : switch (context.kind) {
         ConversationKind.freeChat => '聊一聊（真实语音）',
         ConversationKind.roleplay || ConversationKind.customRoleplay => '情景扮演',
         ConversationKind.tutorTranslation ||

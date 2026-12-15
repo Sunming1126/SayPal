@@ -7,7 +7,9 @@ void main() {
   test(
     'all tutoring videos have a unique catalogue entry and bundled artwork',
     () {
-      final lessons = tutoringThemes.expand((theme) => theme.lessons).toList();
+      final lessons = tutoringThemes
+          .expand((theme) => theme.videoLessons)
+          .toList();
       final expectedVideoIds = {
         for (var number = 1; number <= 120; number++)
           'lesson-${number.toString().padLeft(3, '0')}',

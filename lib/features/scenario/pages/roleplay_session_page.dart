@@ -16,7 +16,7 @@ class RoleplaySessionPage extends ConsumerWidget {
       .watch(roleplayCatalogProvider)
       .when(
         loading: () => const Scaffold(body: LoadingView()),
-        error: (_, __) => const Scaffold(
+        error: (_, _) => const Scaffold(
           body: ErrorStateView(title: '场景加载失败', message: ''),
         ),
         data: (items) {
@@ -45,7 +45,7 @@ class RoleplaySessionPage extends ConsumerWidget {
               aiRole: s.aiRole,
               situation: s.situation,
               roleplayLevel: s.variantLevel,
-              learningMode: s.variantLevel,
+              learningMode: s.variantLevel ?? s.learningMode,
               goalCriteria: s.goalCriteria,
               objectives: s.objectives,
             ),

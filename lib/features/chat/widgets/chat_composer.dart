@@ -40,10 +40,10 @@ class ChatComposer extends StatefulWidget {
   final String placeholder;
 
   @override
-  State<ChatComposer> createState() => _ChatComposerState();
+  ChatComposerState createState() => ChatComposerState();
 }
 
-class _ChatComposerState extends State<ChatComposer> {
+class ChatComposerState extends State<ChatComposer> {
   _ChatComposerMode _mode = _ChatComposerMode.voice;
   final FocusNode _focusNode = FocusNode();
 
@@ -66,7 +66,8 @@ class _ChatComposerState extends State<ChatComposer> {
     if (mounted) setState(() {});
   }
 
-  void _openKeyboard() {
+  void openKeyboard() {
+    if (!mounted || !widget.canOpenKeyboard || widget.recording) return;
     widget.onInputIntent?.call();
     setState(() => _mode = _ChatComposerMode.text);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -155,7 +156,7 @@ class _ChatComposerState extends State<ChatComposer> {
             label: '键盘',
             onPressed: widget.recording || !widget.canOpenKeyboard
                 ? null
-                : _openKeyboard,
+                : openKeyboard,
           ),
           if (widget.tapToRecord)
             InkWell(
@@ -215,6 +216,8 @@ class _ChatComposerState extends State<ChatComposer> {
             enabled: widget.ready,
             onTap: widget.onInputIntent,
             maxLength: widget.maxTextLength,
+            minLines: 1,
+            maxLines: MediaQuery.sizeOf(context).height < 680 ? 2 : 4,
             textInputAction: TextInputAction.send,
             onSubmitted: (_) => _send(),
             decoration: InputDecoration(

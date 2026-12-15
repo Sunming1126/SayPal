@@ -12,6 +12,7 @@ import '../widgets/roleplay_artwork.dart';
 import '../widgets/roleplay_theme_card.dart';
 import '../widgets/learning_mode_filter.dart';
 import 'oral_practice_entry_page.dart';
+import 'guided_tutoring_page.dart';
 
 class TutoringThemePage extends ConsumerStatefulWidget {
   const TutoringThemePage({
@@ -36,7 +37,7 @@ class _TutoringThemePageState extends ConsumerState<TutoringThemePage> {
     super.initState();
     unawaited(
       prefetchTutoringVideoChapters(
-        widget.theme.lessons
+        widget.theme.videoLessons
             .where((lesson) => !lesson.standaloneVideo)
             .map((lesson) => lesson.chapterId),
       ),
@@ -51,6 +52,25 @@ class _TutoringThemePageState extends ConsumerState<TutoringThemePage> {
   }
 
   Future<void> _openLesson(TutoringLesson lesson) async {
+    if (lesson.guide != null) {
+      if (_openingLesson) return;
+      _openingLesson = true;
+      try {
+        unawaited(
+          ref.read(recentPracticeProvider.notifier).record((
+            title: lesson.title,
+            route: '${widget.theme.route}?lesson=${lesson.id}',
+            tutoring: true,
+          )),
+        );
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(builder: (_) => GuidedTutoringPage(lesson: lesson)),
+        );
+      } finally {
+        _openingLesson = false;
+      }
+      return;
+    }
     if (!hasNativeOralPractice || lesson.standaloneVideo) {
       context.push('/scenario/video-practice/${lesson.videoId}');
       return;
@@ -85,9 +105,9 @@ class _TutoringThemePageState extends ConsumerState<TutoringThemePage> {
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme;
-    final lessons = theme.lessons.where(
-      (lesson) => _filter == null || lesson.learningMode == _filter,
-    ).toList();
+    final lessons = theme.lessons
+        .where((lesson) => _filter == null || lesson.learningMode == _filter)
+        .toList();
     final color = Color(theme.color);
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FC),
@@ -118,7 +138,8 @@ class _TutoringThemePageState extends ConsumerState<TutoringThemePage> {
                   key: ValueKey('tutoring-lesson-${lesson.id}'),
                   maxWidth: 500,
                   title: lesson.title,
-                  subtitle: '${lesson.englishTitle}\n${lesson.learningMode.label}',
+                  subtitle:
+                      '${lesson.englishTitle}\n${lesson.learningMode.label}${lesson.guide == null ? '' : ' · AI 专项课'}',
                   color: color,
                   artwork: FractionallySizedBox(
                     widthFactor: 0.70,

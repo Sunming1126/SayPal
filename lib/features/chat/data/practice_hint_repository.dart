@@ -12,6 +12,20 @@ class PracticeHintRepository {
 
   final RtcVoiceSessionApi _api;
 
+  /// Keep the last suggestion private to this sheet, even across retries.
+  Future<String> Function() loader(Map<String, dynamic> context) {
+    String? previous;
+    return () async {
+      final hint = await generate({
+        ...context,
+        if (previous != null)
+          'previousHint': String.fromCharCodes(previous!.runes.take(600)),
+      });
+      previous = hint;
+      return hint;
+    };
+  }
+
   Future<String> generate(Map<String, dynamic> context) async {
     final response = await _api.post(
       'practice/hint',

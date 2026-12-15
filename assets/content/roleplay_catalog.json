@@ -61,6 +61,17 @@
       "situation": "在咖啡厅询问饮品并完成点单。",
       "opening": "Hello! What can I get for you today?",
       "objectives": ["说明想要的饮品", "确认规格或口味", "礼貌完成点单"],
+      "goalCriteria": [
+        [
+          "\\b(?:milk|juice|water|hot chocolate|lemonade|coffee|tea|latte|mocha|cappuccino|smoothie|espresso)\\b"
+        ],
+        [
+          "\\b(?:small|large|medium|regular|big|little|sweet|sugar|iced|warm|hot|decaf|ice)\\b"
+        ],
+        [
+          "\\b(?:please|thanks|thank you|that(?:'s| is) all)\\b"
+        ]
+      ],
       "variants": {
         "beginner": {
           "imageAsset": "assets/images/roleplay/scenarios/cafe-order-beginner.webp",
@@ -155,7 +166,18 @@
       "aiRole": "新邻居",
       "situation": "在电梯里和刚搬来的邻居自然寒暄。",
       "opening": "Hi, I just moved in next door. Nice to meet you!",
-      "objectives": ["自然打招呼", "简单介绍自己", "延续一个生活话题"]
+      "objectives": ["自然打招呼", "简单介绍自己", "延续一个生活话题"],
+      "goalCriteria": [
+        [
+          "\\b(?:hi|hello|hey|good (?:morning|afternoon|evening)|welcome|nice to meet you)\\b"
+        ],
+        [
+          "\\b(?:i(?:'m| am) (?!(?:fine|good|ok|okay|great|well|sorry|happy|tired|hungry|sad|bored)\\b)(?:a |an )?[a-z]+|my name(?:'s| is) [a-z]+|call me [a-z]+|i (?:live|moved|work|study|go to school)|we (?:live|moved))\\b"
+        ],
+        [
+          "\\b(?:neighbou?rhood|building|park|playground|school|weather|shop\\w*|store|market|garden|bus|coffee|cafe|pets?|dogs?|cats?|kids?|hobbies|play\\w*|weekend|food|restaurant|nearby|around here|how (?:long|do you like)|do you like|where (?:do|can|is|are))\\b"
+        ]
+      ]
     },
     {
       "id": "hotel-checkin",
@@ -171,7 +193,19 @@
       "situation": "抵达酒店后确认预订并询问入住信息。",
       "opening": "Welcome! Do you have a reservation with us?",
       "beginnerOpening": "Hello! Do you have a booking?",
-      "objectives": ["说明已有预订", "确认入住信息", "询问一项酒店服务"]
+      "objectives": ["说明已有预订", "确认入住信息", "询问一项酒店服务"],
+      "goalCriteria": [
+        [
+          "\\b(?:(?:have|made|got|with|my|the|a|confirm) (?:a |my |the )?(?:reservation|booking)|booked|reserved|reservation (?:under|for)|booking (?:under|for)|check in (?:under|for))\\b"
+        ],
+        [
+          "\\b(?:nights?|rooms?|single|double|twin|suite|check[- ]?(?:in|out)|staying|stay (?:for|until)|guests?|from .{1,30} (?:to|until)|leav(?:e|ing) (?:at|on|tomorrow))\\b"
+        ],
+        [
+          "\\b(?:breakfast|wi[- ]?fi|internet|parking|pool|gym|shuttle|restaurant|room service|luggage|laundry|towels?|spa|wake[- ]?up|housekeeping|taxi|concierge)\\b",
+          "\\b(?:what|when|where|which|how|is|are|can|could|would|may|do|does|please)\\b"
+        ]
+      ]
     },
     {
       "id": "airport-checkin",
@@ -185,7 +219,19 @@
       "aiRole": "值机柜台工作人员",
       "situation": "在机场办理值机并确认行李与登机口信息。",
       "opening": "Good morning. Where are you flying today?",
-      "objectives": ["说明目的地", "确认行李安排", "询问登机口"]
+      "objectives": ["说明目的地", "确认行李安排", "询问登机口"],
+      "goalCriteria": [
+        [
+          "\\b(?:(?:fly(?:ing)?|go(?:ing)?|head(?:ed|ing)?|travel(?:l?ing)?|flight|ticket) (?:is )?to (?!the |a |an |school\\b|work\\b|bed\\b)[a-z]+|destination (?:is|will be) [a-z]+|london|paris|tokyo|new york|sydney|beijing|shanghai|singapore|hong kong|seoul|los angeles|san francisco|berlin|rome|boston|taipei|dubai|toronto|vancouver|chicago|bangkok|osaka|melbourne|shenzhen|guangzhou|delhi)\\b|^to [a-z]+"
+        ],
+        [
+          "\\b(?:bags?|suitcases?|luggage|baggage|carry[- ]?on|backpack|check (?:it|in|this)|hand luggage)\\b"
+        ],
+        [
+          "\\b(?:gates?|boarding (?:area|location))\\b",
+          "\\b(?:which|what|where|how|is|are|can|could|please|do i|would|tell me)\\b"
+        ]
+      ]
     },
     {
       "id": "work-update",
@@ -201,7 +247,18 @@
       "situation": "在简短会议中同步进度、问题与下一步计划。",
       "opening": "Could you give us a quick update on your progress?",
       "beginnerOpening": "Hi! What did you finish?",
-      "objectives": ["概括当前进度", "说明一个问题", "确认下一步计划"]
+      "objectives": ["概括当前进度", "说明一个问题", "确认下一步计划"],
+      "goalCriteria": [
+        [
+          "\\b(?:finished|completed|done|working on|worked on|progress|on (?:track|schedule)|ahead of|behind schedule|so far|ready|delivered|implemented|submitted|started|nearly|almost|percent|wrapped up|tested|built|sent|prepared)\\b"
+        ],
+        [
+          "\\b(?:problem|issue|challenge|block(?:ed|er|ing)?|stuck|delay\\w*|waiting (?:for|on)|trouble|bug|error|missing|cannot|can't|struggl\\w*|not enough|haven't|difficult\\w*|short of|risk|obstacle)\\b"
+        ],
+        [
+          "\\b(?:next|plan to|planning to|going to|(?:i|we)(?:'ll| will)|by (?:tomorrow|next|friday|monday)|my plan|our plan|tomorrow)\\b"
+        ]
+      ]
     },
     {
       "id": "class-discussion",
@@ -216,7 +273,19 @@
       "situation": "围绕一个熟悉的话题表达观点并回应他人。",
       "opening": "What do you think is the best way to learn a language?",
       "beginnerOpening": "Do you like learning with songs?",
-      "objectives": ["清楚表达观点", "给出一个理由", "回应对方观点"]
+      "objectives": ["清楚表达观点", "给出一个理由", "回应对方观点"],
+      "goalCriteria": [
+        [
+          "\\b(?:i (?:think|believe|feel|prefer|find|like|agree|would)|in my (?:opinion|view)|best way|should|helps? me|works? (?:well|best)|i'd (?:say|choose))\\b",
+          "\\b(?:english|learning|language\\w*|listen\\w*|watch\\w*|read\\w*|convers\\w*|speak\\w*|practi[sc]\\w*|talk\\w*|songs?|music|movies?|films?|videos?|books?|words?|flashcards?|games?|writing|vocabulary|sing\\w*|podcasts?|class\\w*|immers\\w*|grammar)\\b"
+        ],
+        [
+          "\\b(?:because|since|so (?:that|i|we|you)|helps? (?:me|us|you)|makes? (?:it|me)|for (?:example|instance)|the reason)\\b"
+        ],
+        [
+          "\\b(?:(?:dis)?agree|you're right|you are right|good point|that(?:'s| is) (?:true|right|a good point)|i see (?:your|what)|you (?:said|mentioned|think)|i (?:also|don't) think|what about|but i|me too|that makes sense)\\b"
+        ]
+      ]
     },
     {
       "id": "clinic-registration",
@@ -231,7 +300,18 @@
       "aiRole": "服务台工作人员",
       "situation": "在医院服务台说明需求并确认科室与时间。",
       "opening": "Hello. How can I help you today?",
-      "objectives": ["简要说明需求", "确认就诊科室", "询问候诊安排"]
+      "objectives": ["简要说明需求", "确认就诊科室", "询问候诊安排"],
+      "goalCriteria": [
+        [
+          "\\b(?:doctor|nurse|appointment|register|check[- ]?up|see someone|sick|ill|hurt\\w*|pain|fever|cough\\w*|cold|sore|headache|stomach\\w*|toothache|flu|injur\\w*|don't feel well|medical help)\\b"
+        ],
+        [
+          "\\b(?:department|clinic|pediatric\\w*|paediatric\\w*|dent\\w*|internal medicine|general practice|general medicine|ent|emergency|surgery|orthop\\w*|dermatolog\\w*|children's|eye (?:doctor|specialist)|cardiolog\\w*|which (?:room|doctor|floor|specialist))\\b"
+        ],
+        [
+          "\\b(?:wait\\w*|queue|what time|when can|how long|when (?:do|will|is)|my turn|take a number|sit (?:here|there|down)|line up)\\b"
+        ]
+      ]
     },
     {
       "id": "bank-consultation",
@@ -245,7 +325,19 @@
       "aiRole": "银行工作人员",
       "situation": "咨询常见银行业务流程，不涉及真实账户信息。",
       "opening": "Good afternoon. What can I help you with?",
-      "objectives": ["说明要咨询的业务", "询问所需材料", "确认办理流程"]
+      "objectives": ["说明要咨询的业务", "询问所需材料", "确认办理流程"],
+      "goalCriteria": [
+        [
+          "\\b(?:account|savings|card|deposit|withdraw\\w*|exchange|transfer|loan|currency|payment|online banking|credit|debit|cash|send money)\\b"
+        ],
+        [
+          "\\b(?:document\\w*|paperwork|identification|id|passport|proof|bring|forms?|materials?|requirements?)\\b",
+          "\\b(?:what|which|do|does|is|are|should|could|can|need|required|must|please)\\b"
+        ],
+        [
+          "\\b(?:next|steps?|process|procedure|first|how (?:do|can|long)|then|after (?:that|i)|fill (?:in|out)|apply (?:here|online)|how to|where (?:do|can)|sign (?:this|here|the))\\b"
+        ]
+      ]
     },
     {
       "id": "family-breakfast",
@@ -259,7 +351,18 @@
       "aiRole": "家长",
       "situation": "早餐时间，和家人一起挑选食物和饮料。可以用单词或短句回答。",
       "opening": "Milk or water?",
-      "objectives": ["说出想喝什么", "选一样早餐", "对家人说谢谢"]
+      "objectives": ["说出想喝什么", "选一样早餐", "对家人说谢谢"],
+      "goalCriteria": [
+        [
+          "\\b(?:milk|water|juice|tea|chocolate|cocoa|smoothie|lemonade|soy milk|yogh?urt drink)\\b"
+        ],
+        [
+          "\\b(?:eggs?|toast|bread|sandwich(?:es)?|cereal|pancakes?|porridge|oats?|oatmeal|fruit|apples?|bananas?|rice|noodles?|dumplings?|buns?|waffles?|bacon|cheese|yogurt|yoghurt|baozi|congee|cakes?|sausages?|muffins?|oranges?|strawberr(?:y|ies))\\b"
+        ],
+        [
+          "\\b(?:thank(?:s| you)|many thanks)\\b"
+        ]
+      ]
     },
     {
       "id": "tidy-up-toys",
@@ -273,7 +376,18 @@
       "aiRole": "家人",
       "situation": "玩完后和家人一起收拾玩具，练习颜色和物品的位置。",
       "opening": "Where is the car?",
-      "objectives": ["指出一件玩具", "说出玩具的颜色", "说出玩具放在哪里"]
+      "objectives": ["指出一件玩具", "说出玩具的颜色", "说出玩具放在哪里"],
+      "goalCriteria": [
+        [
+          "\\b(?:toy\\w*|cars?|truck\\w*|dolls?|teddy|bears?|balls?|robots?|train\\w*|block\\w*|legos?|planes?|bunnies|bunny|puzzles?|dinosaur\\w*|ducks?|boats?)\\b"
+        ],
+        [
+          "\\b(?:red|blue|green|yellow|pink|purple|orange|black|white|brown|grey|gray|silver|gold|colou?rful)\\b"
+        ],
+        [
+          "\\b(?:(?:in|on|under|behind|near|beside|above|next to|inside|by) (?:the |a |my |this )?(?:\\w+ ){0,2}(?:box|shelf|shelves|bin|bag|bed|basket|room|desk|table|floor|chair|sofa|couch|cupboard|drawer|closet|carpet|mat|door|toy chest)|here|there|in it|inside|on top|box|basket|shelf)\\b"
+        ]
+      ]
     },
     {
       "id": "bedtime-book",
@@ -287,7 +401,18 @@
       "aiRole": "家长",
       "situation": "睡前从动物绘本和太空绘本里选一本，聊聊封面上看到的东西。",
       "opening": "Animals or space?",
-      "objectives": ["选择一本绘本", "说出封面上的一样东西", "说晚安"]
+      "objectives": ["选择一本绘本", "说出封面上的一样东西", "说晚安"],
+      "goalCriteria": [
+        [
+          "\\b(?:animals?|space|first (?:one|book)|second (?:one|book)|(?:zoo|rocket|planet|animal|space) book)\\b"
+        ],
+        [
+          "\\b(?:dogs?|cats?|tigers?|giraffes?|bears?|pandas?|lions?|rabbits?|monkeys?|elephants?|bunnies|bunny|zebras?|ducks?|birds?|fox(?:es)?|dinosaur\\w*|fish|frogs?|stars?|moon|sun|rockets?|spaceships?|astronauts?|earth|planets?|mars|aliens?|saturn|i (?:can )?see (?:a |an |the )?[a-z]+)\\b"
+        ],
+        [
+          "\\b(?:good ?night|night night|sweet dreams|sleep (?:well|tight)|see you tomorrow)\\b"
+        ]
+      ]
     },
     {
       "id": "toy-birthday",
@@ -301,7 +426,19 @@
       "aiRole": "来做客的玩偶",
       "situation": "在玩偶的生日聚会上问好、数蜡烛并分享蛋糕。",
       "opening": "Hi! How many candles?",
-      "objectives": ["和玩偶打招呼", "说出蜡烛数量", "请玩偶吃蛋糕"]
+      "objectives": ["和玩偶打招呼", "说出蜡烛数量", "请玩偶吃蛋糕"],
+      "goalCriteria": [
+        [
+          "\\b(?:hello|hi|hey|happy birthday|welcome|good (?:morning|afternoon|evening))\\b"
+        ],
+        [
+          "\\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[1-9]\\d?)\\b"
+        ],
+        [
+          "\\b(?:cake|slice|piece)\\b",
+          "\\b(?:have|some|please|here|eat|want|like|try|enjoy|for you|take|share)\\b"
+        ]
+      ]
     },
     {
       "id": "fruit-stall",
@@ -315,7 +452,19 @@
       "aiRole": "水果摊主",
       "situation": "用虚构的钱买水果。摊主可以给出两种水果供选择。",
       "opening": "Apples or bananas?",
-      "objectives": ["选一种水果", "说出需要几个", "说谢谢并告别"]
+      "objectives": ["选一种水果", "说出需要几个", "说谢谢并告别"],
+      "goalCriteria": [
+        [
+          "\\b(?:apples?|bananas?|pears?|peaches?|grapes?|oranges?|berries|strawberr(?:y|ies)|watermelons?|melons?|kiwis?|mango(?:e)?s?|cherr(?:y|ies)|pineapples?|plums?|lemons?|blueberr(?:y|ies))\\b"
+        ],
+        [
+          "\\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|[1-9]\\d?)\\b"
+        ],
+        [
+          "\\b(?:thanks|thank you)\\b",
+          "\\b(?:bye|goodbye|good bye|see you|have a (?:nice|good) day|take care)\\b"
+        ]
+      ]
     },
     {
       "id": "guess-the-animal",
@@ -329,7 +478,18 @@
       "aiRole": "动物园向导",
       "situation": "听简单的颜色和特征线索，猜出动物，再为下一种动物提供线索。",
       "opening": "It’s black and white. Can you guess?",
-      "objectives": ["说出一种动物", "用一个词描述特征", "给向导一个简单线索"]
+      "objectives": ["说出一种动物", "用一个词描述特征", "给向导一个简单线索"],
+      "goalCriteria": [
+        [
+          "\\b(?:pandas?|zebras?|penguins?|cats?|dogs?|rabbits?|bunnies|bunny|lions?|tigers?|elephants?|giraffes?|fish|birds?|frogs?|turtles?|horses?|ducks?|cows?|monkeys?|pigs?|bears?|snakes?|dolphins?|whales?|fox(?:es)?|kangaroos?|hippos?|koalas?|chickens?|sharks?|sheep|mice|mouse|pupp(?:y|ies)|kittens?)\\b"
+        ],
+        [
+          "\\b(?:black|white|brown|red|blue|yellow|orange|pink|green|gray|grey|long|short|big|small|cute|furry|soft|fast|slow|tall|tiny|huge|strong|fluffy|spots?|strip\\w*|tails?|ears?|wings?|round|fat|trunk|legs?|feathers?|fur)\\b"
+        ],
+        [
+          "\\b(?:(?:it|this animal|my animal|they) (?:has|have|likes?|loves?|eats?|lives?|can|jumps?|runs?|swims?|flies|says?|looks?|sleeps?|climbs?) \\w+|it(?:'s| is) (?:got|a|an|very|really|big|small|long|fast|tall|black|white|green|yellow|brown) \\w+|guess (?:what|which)|can (?:fly|swim|jump|run|climb)|eats? (?:grass|fish|bamboo|meat|leaves|bananas))\\b"
+        ]
+      ]
     },
     {
       "id": "school-club",
@@ -343,7 +503,22 @@
       "aiRole": "社团负责人",
       "situation": "在学校社团招新时了解活动，说明兴趣，商量适合自己的参与时间。",
       "opening": "What kind of club would you like to join, and why?",
-      "objectives": ["说明自己的兴趣和原因", "询问活动内容与时间", "在两个活动安排中作出选择"]
+      "objectives": ["说明自己的兴趣和原因", "询问活动内容与时间", "在两个活动安排中作出选择"],
+      "goalCriteria": [
+        [
+          "\\b(?:clubs?|join\\w*|interested|love|like|enjoy|sports?|music|art|chess|basketball|drama|science|debate|coding|dance|theatre|photography)\\b",
+          "\\b(?:because|since|so (?:i|that)|to (?:learn|meet|make|improve|practi[sc]e|try|develop)|reason|passion)\\b"
+        ],
+        [
+          "\\b(?:what|when|which|how|could|can|do you|does|tell me)\\b",
+          "\\b(?:activities|events?|do (?:we|you|members)|meet\\w*|sessions?|practice|train\\w*|schedule|workshops?|club)\\b",
+          "\\b(?:time|when|days?|often|schedule|meet\\w*|week|after school|start|hours?|weekend)\\b"
+        ],
+        [
+          "\\b(?:prefer|choose|pick|rather|better|works? (?:best|for|better)|can (?:make|come|attend|join)|i(?:'ll| will| would|'d) (?:take|go|join|pick|like|attend|try)|suits? me|sounds? (?:good|better|great))\\b",
+          "\\b(?:first|second|earlier|later|morning|evening|afternoon|weekend|after school|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|\\d+|option|one|session|schedule|time|group)\\b"
+        ]
+      ]
     },
     {
       "id": "weekend-outing",
@@ -357,7 +532,20 @@
       "aiRole": "一起出游的同学",
       "situation": "考虑天气和交通，比较两个周末去处，和同学约好时间。",
       "opening": "Should we go to the park or the museum this weekend?",
-      "objectives": ["描述一个出游选项", "对比两个选项并说明原因", "确认集合时间和交通方式"]
+      "objectives": ["描述一个出游选项", "对比两个选项并说明原因", "确认集合时间和交通方式"],
+      "goalCriteria": [
+        [
+          "\\b(?:park|museum|beach|lake|zoo|mountain\\w*|library|cinema|garden|trail|hike|hiking|picnic|mall|countryside|aquarium|concert|movie\\w*|city cent(?:er|re)|amusement park)\\b"
+        ],
+        [
+          "\\b(?:better|cheaper|closer|easier|safer|quieter|more|less|rather|than|instead|but|whereas|prefer|unlike|compared|both|while)\\b",
+          "\\b(?:because|since|so|if|weather|rain\\w*|sunny|expensive|free|cost\\w*|indoors?|outdoors?|far\\w*|near\\w*|crowd\\w*|time|distance)\\b"
+        ],
+        [
+          "\\b(?:\\d{1,2}|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: o'clock)?|noon|morning|afternoon|evening)\\b",
+          "\\b(?:bus|train|subway|metro|taxi|cab|car|walk\\w*|bike\\w*|bicycl\\w*|on foot|cycle|cycling|driv\\w*|tram|ride|uber|pick (?:you|me|us) up)\\b"
+        ]
+      ]
     },
     {
       "id": "university-seminar",
@@ -372,7 +560,22 @@
       "situation": "研讨课讨论大学课程是否应允许使用生成式 AI。双方可以用假设案例检视各自的立场。",
       "opening": "Where would you draw the line between AI assistance and academic misconduct?",
       "beginnerOpening": "Should students use AI in class?",
-      "objectives": ["提出立场并给出可检验的依据", "回应一个有说服力的反例", "用清楚的条件总结修正后的主张"]
+      "objectives": ["提出立场并给出可检验的依据", "回应一个有说服力的反例", "用清楚的条件总结修正后的主张"],
+      "goalCriteria": [
+        [
+          "\\b(?:ai|chatgpt|artificial intelligence|plagiar\\w*|academic|misconduct|students?|coursework|authorship|essays?)\\b",
+          "\\b(?:should|must|ought|believe|argue|think|allow\\w*|ban\\w*|permit\\w*|acceptable|legitimate|draw the line|in my view|my position|misconduct|support|oppose)\\b",
+          "\\b(?:evidence|data|survey\\w*|stud(?:y|ies)|research|experiment\\w*|compar\\w*|test\\w*|measur\\w*|check\\w*|record\\w*|drafts?|logs?|citations?|disclos\\w*|verif\\w*|audit\\w*|show\\w*|demonstrat\\w*|for (?:example|instance)|percent|\\d+)\\b"
+        ],
+        [
+          "\\b(?:but|however|although|while|yet|even (?:if|though)|on the other hand|that(?:'s| is) (?:true|fair|a fair point)|i (?:agree|accept|acknowledge|understand|see|recognize)|admittedly|granted|valid point|counterexample|consider|what (?:about|if))\\b",
+          "\\b(?:student\\w*|case|example|exception|access\\w*|language|writing|disabilit\\w*|dyslex\\w*|translation|grammar|feedback|ai|bias\\w*|assistance|help\\w*|tools?|learning|misuse|support|risk|concern|fair\\w*|argument|objection)\\b"
+        ],
+        [
+          "\\b(?:if|unless|as long as|provided|on (?:the )?condition|only when|except when|where|whenever|subject to)\\b",
+          "\\b(?:should|would|must|allow\\w*|ban\\w*|permit\\w*|acceptable|recommend\\w*|propose|policy|position|conclu\\w*|limit\\w*|can use|may use|oppose|require\\w*|restrict\\w*|support|draw the line)\\b"
+        ]
+      ]
     },
     {
       "id": "project-briefing",
@@ -387,7 +590,21 @@
       "situation": "汇报一个虚构校园项目，在工期缩短和预算有限的情况下解释取舍并回应评审。",
       "opening": "You have two weeks left and a smaller budget. Which part of the project would you prioritize?",
       "beginnerOpening": "What must we finish first?",
-      "objectives": ["概括项目成果和关键约束", "比较两种可行方案及取舍", "回应质疑并确认后续行动"]
+      "objectives": ["概括项目成果和关键约束", "比较两种可行方案及取舍", "回应质疑并确认后续行动"],
+      "goalCriteria": [
+        [
+          "\\b(?:built|developed|created|completed|delivered|finished|tested|designed|achieved|prototype|result\\w*|progress|pilot|deliverable\\w*|goal|target|priority|prioriti[sz]\\w*|focus|produce\\w*|launch\\w*|feature\\w*|project)\\b",
+          "\\b(?:budget|time|deadline|weeks?|days?|fund\\w*|money|cost\\w*|resources?|limited|constraint\\w*|short\\w*|staff\\w*)\\b"
+        ],
+        [
+          "\\b(?:but|whereas|while|instead|rather|than|versus|compared|trade[- ]?off|another option|alternatively|either|both|unlike|over)\\b",
+          "\\b(?:cost\\w*|cheap\\w*|faster|slow\\w*|sav\\w*|time|budget|risks?|quality|delay\\w*|reliab\\w*|expensive|benefit\\w*|scope|feasible|safer|effort|resources?|efficient\\w*|flexib\\w*|more|less|better)\\b"
+        ],
+        [
+          "\\b(?:concern\\w*|risks?|objection\\w*|question|point|feedback|right|agree|understand|valid|address|mitigat\\w*|fallback|to avoid|to prevent|if|in case|worr\\w*)\\b",
+          "\\b(?:(?:we|i)(?:'ll| will| plan to| intend to| are going to| am going to| can| should)|next|by (?:tomorrow|next|friday|monday)|follow[- ]?up|going to|our plan)\\b"
+        ]
+      ]
     },
     {
       "id": "internship-interview",
@@ -402,7 +619,21 @@
       "situation": "用虚构或匿名的经历参加英语实习面试，举例解释如何与团队合作并处理分歧。",
       "opening": "Tell me about a time your team disagreed on how to solve a problem.",
       "beginnerOpening": "How did you help your team?",
-      "objectives": ["用具体事例说明背景和自己的行动", "解释如何处理分歧并评估结果", "针对岗位提出一个有价值的问题"]
+      "objectives": ["用具体事例说明背景和自己的行动", "解释如何处理分歧并评估结果", "针对岗位提出一个有价值的问题"],
+      "goalCriteria": [
+        [
+          "\\b(?:team\\w*|project\\w*|class\\w*|internship|group\\w*|club|assignment|volunteer\\w*|colleague\\w*|deadline|member\\w*|work\\w*|competition|hackathon|campus|disagree\\w*|conflict|debate)\\b",
+          "\\b(?:i (?:[a-z]+ed|led|built|made|held|spoke|met|chose|took|set|ran|wrote|brought|found|put|drew|came|got|gave|saw|did|taught|told|sent)|my (?:role|task|job|responsibility|action))\\b"
+        ],
+        [
+          "\\b(?:discu\\w*|listened|compromis\\w*|agree\\w*|vote\\w*|compar\\w*|evaluat\\w*|tested|resolved|mediated|negotiat\\w*|both|consensus|evidence|data|suggest\\w*|meet\\w*|met|asked|combined|proposed|feedback|talked|weighed|underst\\w*|concern\\w*|common ground|trade[- ]?off|cho\\w*|decided|solution|shared|split)\\b",
+          "\\b(?:result\\w*|outcome\\w*|improv\\w*|learn\\w*|saved|reduced|increased|delivered|success\\w*|met the deadline|finished|on time|worked|better|achieved|won|completed|received|led to|helped|agreed on|reached|ultimately|finally|in the end|so we|percent|\\d+)\\b"
+        ],
+        [
+          "\\b(?:what|which|how|when|who|could you|can you|would you|i(?:'d| would) like to know|i wonder)\\b",
+          "\\b(?:intern\\w*|role|position|team|expect\\w*|responsibilit\\w*|projects?|measure\\w*|assess\\w*|feedback|success\\w*|mentor\\w*|train\\w*|opportunit\\w*|skills?|day[- ]to[- ]day|collaborat\\w*|performance|tasks?|work\\w*|learn\\w*|company|challenges?)\\b"
+        ]
+      ]
     }
   ]
 }

@@ -41,12 +41,14 @@ class RecentPracticePage extends ConsumerWidget {
                         leading: CircleAvatar(
                           backgroundColor: accent.withValues(alpha: .12),
                           child: Icon(
-                            practiceIcon(entry.tutoring),
+                            entry.isIelts
+                                ? Icons.record_voice_over_rounded
+                                : practiceIcon(entry.tutoring),
                             color: accent,
                           ),
                         ),
                         title: Text(entry.title),
-                        subtitle: Text(entry.tutoring ? '家教课' : '角色扮演'),
+                        subtitle: Text(entry.featureLabel),
                         trailing: const Icon(Icons.chevron_right_rounded),
                       ),
                     );

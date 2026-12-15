@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/local_store.dart';
+import '../../../core/services/practice_storage_scope.dart';
 import '../data/local_vocabulary_repository.dart';
 import '../data/offline_word_dictionary.dart';
 import '../data/seed_dictionary.dart';
@@ -8,7 +9,10 @@ import '../domain/vocabulary_repository.dart';
 import '../models/vocab_models.dart';
 
 final vocabularyRepositoryProvider = Provider<VocabularyRepository>((ref) {
-  return LocalVocabularyRepository(ref.watch(localStoreProvider));
+  return LocalVocabularyRepository(
+    ref.watch(localStoreProvider),
+    storageKey: ref.watch(practiceStorageScopeProvider).key(LocalVocabularyRepository.defaultKey),
+  );
 });
 
 final wordLookupServiceProvider = Provider<WordLookupService>((ref) {

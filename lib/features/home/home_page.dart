@@ -124,7 +124,7 @@ class _HomePageState extends ConsumerState<HomePage>
                   leading: Icon(
                     recent == null
                         ? Icons.history_rounded
-                        : practiceIcon(recent.tutoring),
+                        : recent.isIelts ? Icons.record_voice_over_rounded : practiceIcon(recent.tutoring),
                     color: recent == null
                         ? AppColors.textSecondary
                         : practiceAccent(recent.tutoring),

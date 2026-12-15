@@ -1,6 +1,7 @@
 import '../../learning_mode/models/learning_mode.dart';
 
 part 'tutoring_catalog_lessons.dart';
+part 'tutoring_guided_lessons.dart';
 
 class TutoringTheme {
   const TutoringTheme(
@@ -17,8 +18,14 @@ class TutoringTheme {
   final int color;
   final List<TutoringLesson> _featuredLessons;
 
+  List<TutoringLesson> get videoLessons => [
+    ..._featuredLessons,
+    ...?_additionalTutoringLessons[id],
+  ];
+
   List<TutoringLesson> get lessons => [
     ..._featuredLessons,
+    ...?_guidedLessons[id],
     ...?_additionalTutoringLessons[id],
   ];
 
@@ -36,7 +43,21 @@ class TutoringLesson {
     this.difficulty = 1,
     this.videoCover = false,
     this.standaloneVideo = false,
-  });
+  }) : guide = null;
+
+  const TutoringLesson.guided(
+    this.id,
+    this.title,
+    this.englishTitle,
+    TutoringGuide course,
+  ) : guide = course,
+      chapter = 0,
+      topicId = '',
+      difficulty = 0,
+      videoCover = false,
+      standaloneVideo = false;
+
+  final TutoringGuide? guide;
 
   final String id;
   final String title;
@@ -48,14 +69,18 @@ class TutoringLesson {
   final bool standaloneVideo;
 
   LearningMode get learningMode =>
-      difficulty <= 2 ? LearningMode.beginner : LearningMode.intermediate;
+      guide?.level ??
+      (difficulty <= 2 ? LearningMode.beginner : LearningMode.intermediate);
 
-  String get artwork => videoCover
+  String get artwork => guide != null
+      ? 'assets/images/topics/${guide!.artwork}.webp'
+      : videoCover
       ? 'assets/images/tutoring/cover-$id.jpg'
       : 'assets/images/tutoring/lesson-$id.webp';
   String get chapterId => 'chapter_0$chapter';
   String get unitId => 'unit_0$chapter';
   String get videoId => switch (id) {
+    _ when guide != null => throw StateError('Guided lessons have no video'),
     'snake-and-rat' => 'clever-rat',
     'teachers-office' => id,
     _ when standaloneVideo => id,
