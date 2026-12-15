@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/config/voice_auth.dart';
+import '../../../app/voice_chat_providers.dart' show rtcVoiceSessionApiProvider;
 import '../../../core/services/local_store.dart';
 import '../data/custom_scene_repository.dart';
 import '../data/practice_catalog_repository.dart';
@@ -37,5 +37,6 @@ final class RoleplayFavoritesController
     );
   }
 }
-final sceneDraftRepositoryProvider =
-    Provider<SceneDraftRepository>((ref) => LocalSceneDraftApi(token: ref.watch(voiceChatTokenProvider)));
+final sceneDraftRepositoryProvider = Provider<SceneDraftRepository>(
+  (ref) => LocalSceneDraftApi(api: ref.watch(rtcVoiceSessionApiProvider)),
+);

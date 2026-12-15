@@ -43,7 +43,7 @@ def register_practice_hints(api, upstream, require_native_client):
 
     @api.post('/practice/hint')
     async def practice_hint(request: Request):
-        require_native_client(request)
+        await require_native_client(request)
         encoded = bytearray()
         async for chunk in request.stream():
             if len(encoded) + len(chunk) > 16 * 1024:

@@ -174,7 +174,7 @@ def register_ielts_examiner(api, upstream, require_native_client, bounded_json):
 
     @api.post('/ielts/speaking/examiner')
     async def examiner(request: Request):
-        require_native_client(request)
+        await require_native_client(request)
         context = _context(await bounded_json(request, _REQUEST_BYTES))
         part = context['part']
         context['canFollowUp'] = context['canFollowUp'] and context['followUpCount'] < _MAX_FOLLOW_UPS[part]

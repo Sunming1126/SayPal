@@ -124,7 +124,7 @@ def register_ielts_speaking(api, upstream, require_native_client):
 
     @api.post('/ielts/speaking/transcribe')
     async def transcribe(request: Request):
-        require_native_client(request)
+        await require_native_client(request)
         if slots.locked():
             raise HTTPException(429, 'transcription_busy')
         async with slots:
@@ -141,7 +141,7 @@ def register_ielts_speaking(api, upstream, require_native_client):
 
     @api.post('/ielts/speaking/feedback')
     async def feedback(request: Request):
-        require_native_client(request)
+        await require_native_client(request)
         body = await _bounded_json(request, 128 * 1024)
         answers = body.get('answers')
         if not isinstance(answers, list) or not 1 <= len(answers) <= 32:

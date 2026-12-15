@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/config/app_config.dart';
 import '../core/config/voice_auth.dart';
+import '../core/config/voice_session.dart';
 import '../features/chat/voice/voice_chat_providers.dart';
 import '../features/realtime/voice/buffered_pcm_recorder.dart';
 import '../features/realtime/voice/conversation_context.dart';
@@ -31,6 +32,7 @@ final rtcVoiceSessionApiProvider = Provider<RtcVoiceSessionApi>((ref) {
   final api = RtcVoiceSessionApi(
     _voiceBaseUrl,
     token: ref.watch(voiceChatTokenProvider),
+    session: ref.watch(voiceSessionProvider),
   );
   ref.onDispose(api.close);
   return api;
@@ -47,7 +49,12 @@ final voiceTransportOverride =
     );
   }
   final token = ref.watch(voiceChatTokenProvider);
-  return () => WebsocketVoiceTransport(_voiceBaseUrl, token: token);
+  final session = ref.watch(voiceSessionProvider);
+  return () => WebsocketVoiceTransport(
+    _voiceBaseUrl,
+    token: token,
+    session: session,
+  );
 });
 
 final voiceFeatureOverrides = [

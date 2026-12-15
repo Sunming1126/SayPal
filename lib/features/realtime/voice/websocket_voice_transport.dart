@@ -7,14 +7,16 @@ import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:record/record.dart';
 
-import '../../../core/config/service_endpoint.dart';
+import '../../../core/config/voice_session.dart';
 import 'conversation_context.dart';
+import 'voice_request_auth.dart';
 import 'voice_transport.dart';
 
 class WebsocketVoiceTransport implements VoiceTransport {
-  WebsocketVoiceTransport(this.baseUrl, {this.token = ''});
+  WebsocketVoiceTransport(this.baseUrl, {this.token = '', this.session});
   final String baseUrl;
   final String token;
+  final VoiceSession? session;
   final _events = StreamController<Map<String, dynamic>>.broadcast();
   AudioRecorder? _nativeRecorder;
   AudioPlayer? _nativePlayer;
@@ -35,36 +37,15 @@ class WebsocketVoiceTransport implements VoiceTransport {
   @override
   Stream<Map<String, dynamic>> get events => _events.stream;
 
-  @override
-  Future<void> connect({required ConversationContext context}) async {
-    final uri = Uri.tryParse(baseUrl);
-    if (uri == null ||
-        !['http', 'https'].contains(uri.scheme) ||
-        uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty ||
-        uri.hasQuery ||
-        uri.hasFragment) {
-      throw const VoiceFailure('请配置有效的后端地址。');
-    }
-    if (uri.scheme == 'http' &&
-        !['localhost', '127.0.0.1', '::1'].contains(uri.host)) {
-      throw const VoiceFailure('非本机服务必须使用 HTTPS。');
-    }
-    final socketUri = resolveServiceEndpoint(
-      baseUrl,
-      'chat/voice',
-      scheme: uri.scheme == 'https' ? 'wss' : 'ws',
-    );
-    if (socketUri == null) {
-      throw const VoiceFailure('请配置有效的后端地址。');
-    }
+  Future<WebSocket> _upgrade(Uri socketUri, String credential) async {
+    final client = _VoiceUpgradeClient();
     final opening = WebSocket.connect(
       socketUri.toString(),
-      headers: token.isEmpty ? null : {'Authorization': 'Bearer $token'},
+      customClient: client,
+      headers: credential.isEmpty ? null : {'Authorization': 'Bearer $credential'},
     );
-    final WebSocket socket;
     try {
-      socket = await opening.timeout(const Duration(seconds: 12));
+      return await opening.timeout(const Duration(seconds: 12));
     } on TimeoutException {
       // The upgrade may still finish after the timeout. Release that socket.
       unawaited(opening.then<void>((lateSocket) async {
@@ -72,11 +53,23 @@ class WebsocketVoiceTransport implements VoiceTransport {
       }).catchError((Object _) {}));
       throw const VoiceFailure('连接语音服务超时，请重试。');
     } on WebSocketException catch (error) {
-      if (error.httpStatusCode == 401 || error.httpStatusCode == 403) {
-        throw const VoiceFailure('语音访问凭证缺失或无效。', retryable: false);
-      }
+      checkVoiceAccess(error.httpStatusCode ?? 0);
       throw const VoiceFailure('暂时无法连接语音服务器。');
+    } finally {
+      client.close();
     }
+  }
+
+  @override
+  Future<void> connect({required ConversationContext context}) async {
+    final uri = voiceServiceEndpoint(baseUrl, 'chat/voice', session);
+    final socketUri = uri.replace(scheme: uri.scheme == 'https' ? 'wss' : 'ws');
+    final socket = await withVoiceAccess(
+      session: session,
+      token: token,
+      isClosed: () => _closed,
+      send: (credential) => _upgrade(socketUri, credential),
+    );
     if (_closed) {
       await socket.close();
       return;
@@ -376,4 +369,23 @@ class WebsocketVoiceTransport implements VoiceTransport {
     } catch (_) {}
     await _events.close();
   }
+}
+
+/// WebSocket.connect uses HttpClient.openUrl for the upgrade but exposes no
+/// redirect option. Never forward a bearer through a redirect, even to a
+/// subdomain of the service.
+class _VoiceUpgradeClient implements HttpClient {
+  final _client = HttpClient();
+
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async {
+    final request = await _client.openUrl(method, url);
+    return request..followRedirects = false;
+  }
+
+  @override
+  void close({bool force = false}) => _client.close(force: force);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

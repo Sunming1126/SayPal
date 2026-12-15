@@ -1,8 +1,6 @@
-import 'dart:convert';
-import 'dart:io';
 import '../../../core/config/app_config.dart';
-import '../../../core/config/service_endpoint.dart';
 import '../../learning_mode/models/learning_mode.dart';
+import '../../realtime/voice/rtc_voice_transport.dart';
 import '../models/practice_catalog.dart';
 
 abstract interface class SceneDraftRepository {
@@ -10,11 +8,16 @@ abstract interface class SceneDraftRepository {
 }
 
 class LocalSceneDraftApi implements SceneDraftRepository {
-  LocalSceneDraftApi({String? baseUrl, this.token = AppConfig.chatToken})
-      : _baseUrl =
-            baseUrl ?? AppConfig.instance.apiBaseUrl;
+  LocalSceneDraftApi({
+    String? baseUrl,
+    this.token = AppConfig.chatToken,
+    this._api,
+  }) : _baseUrl = baseUrl ?? AppConfig.instance.apiBaseUrl;
+
+  final RtcVoiceSessionApi? _api;
   final String _baseUrl;
   final String token;
+
   @override
   Future<CustomSceneDraft> generate(SceneDraftSeed seed) async {
     final SceneDraftSeed trimmed = SceneDraftSeed(
@@ -23,32 +26,19 @@ class LocalSceneDraftApi implements SceneDraftRepository {
       situation: seed.situation.trim(),
       learningMode: seed.learningMode,
     );
-    final uri = resolveServiceEndpoint(_baseUrl, 'scene-draft');
-    if (uri == null || !uri.hasScheme) return _fallback(trimmed);
-    final client = HttpClient();
+    final api = _api ?? RtcVoiceSessionApi(_baseUrl, token: token);
     try {
-      final request =
-          await client.postUrl(uri).timeout(const Duration(seconds: 10));
-      request.headers.contentType = ContentType.json;
-      if (token.isNotEmpty) {
-        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
-      }
       final idea = '练习者是${trimmed.learnerRole}，老师扮演${trimmed.aiRole}。'
           '情景：${trimmed.situation}';
-      request.write(jsonEncode({
+      final result = await api.post('scene-draft', {
         ...trimmed.toJson(),
         'idea': String.fromCharCodes(idea.runes.take(160)),
-      }));
-      final response =
-          await request.close().timeout(const Duration(seconds: 20));
-      final body = await utf8.decodeStream(response);
-      if (response.statusCode != 200) return _fallback(trimmed);
-      return CustomSceneDraft.fromJson(
-          jsonDecode(body) as Map<String, dynamic>);
+      });
+      return CustomSceneDraft.fromJson(result);
     } catch (_) {
       return _fallback(trimmed);
     } finally {
-      client.close(force: true);
+      if (_api == null) api.close();
     }
   }
 

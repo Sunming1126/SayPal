@@ -144,6 +144,12 @@ class RtcSession:
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     task_id: str | None = None
     attempted_task_id: str | None = None
+    owner: str | None = None
+    stop_pending: bool = False
+
+
+class RtcCapacityError(RuntimeError):
+    """No more guest tasks can be started until an existing one finishes."""
 
 
 class RtcGateway:
@@ -154,9 +160,27 @@ class RtcGateway:
         self._client: httpx.AsyncClient | None = None
 
     async def close(self) -> None:
+        await self._stop_expired_guests(shutdown=True)
         if self._client is not None:
             await self._client.aclose()
             self._client = None
+
+    async def reap_guest_rooms(self) -> None:
+        while True:
+            await asyncio.sleep(30)
+            await self._stop_expired_guests()
+
+    async def _stop_expired_guests(self, *, shutdown: bool = False) -> None:
+        # A lost network connection can prevent the app from sending stop.
+        now = time.time()
+        expired = [
+            self.stop(session.session_id, owner=session.owner)
+            for session in self._sessions.values()
+            if session.owner and (shutdown or session.stop_pending or session.expires_at <= now)
+        ]
+        for result in await asyncio.gather(*expired, return_exceptions=True):
+            if isinstance(result, Exception):
+                _logger.warning("rtc_guest_cleanup_failed")
 
     @staticmethod
     def _uses_public_speech() -> bool:
@@ -185,7 +209,7 @@ class RtcGateway:
                 missing.append("OPENSPEECH_API_KEY")
         return missing
 
-    def bootstrap(self, context: dict[str, Any] | None) -> dict[str, Any]:
+    def bootstrap(self, context: dict[str, Any] | None, *, owner: str | None = None) -> dict[str, Any]:
         missing = self.missing()
         if missing:
             raise RuntimeError("rtc_not_configured")
@@ -213,6 +237,7 @@ class RtcGateway:
             bot_user_id=bot_user_id,
             context=context,
             expires_at=expires_at,
+            owner=owner,
         )
         return {
             "sessionId": session_id,
@@ -224,16 +249,22 @@ class RtcGateway:
             "expiresAt": expires_at,
         }
 
-    async def start(self, session_id: str) -> dict[str, Any]:
+    async def start(self, session_id: str, *, owner: str | None = None) -> dict[str, Any]:
         session = self._sessions.get(session_id)
-        if session is None:
+        if session is None or session.owner != owner:
             raise KeyError("unknown_session")
         async with session.lock:
             if self._sessions.get(session_id) is not session:
                 raise KeyError("unknown_session")
+            if session.stop_pending or session.expires_at <= int(time.time()):
+                raise KeyError("expired_session")
             if not session.task_id:
-                if session.expires_at <= int(time.time()):
-                    raise KeyError("expired_session")
+                if owner and not session.attempted_task_id:
+                    # _start reserves attempted_task_id before awaiting the provider.
+                    active = [s.owner for s in self._sessions.values()
+                              if s.owner and s.attempted_task_id]
+                    if active.count(owner) >= 2 or len(active) >= 16:
+                        raise RtcCapacityError("guest_room_limit")
                 session.task_id = await self._start(session)
             return {"taskId": session.task_id}
 
@@ -344,15 +375,23 @@ class RtcGateway:
         await self._call("StartVoiceChat", body)
         return task_id
 
-    async def stop(self, session_id: str) -> None:
+    async def stop(self, session_id: str, *, owner: str | None = None) -> None:
         session = self._sessions.get(session_id)
-        if session is None:
+        if session is None or session.owner != owner:
             return
         async with session.lock:
-            if self._sessions.pop(session_id, None) is not session:
+            if self._sessions.get(session_id) is not session:
                 return
-            if session.attempted_task_id:
-                await self.stop_task(session.room_id, session.attempted_task_id)
+            # Keep a guest's slot reserved until StopVoiceChat succeeds. The
+            # reaper retries failed stops even when the client has disconnected.
+            session.stop_pending = True
+            try:
+                if session.attempted_task_id:
+                    await self.stop_task(session.room_id, session.attempted_task_id)
+                session.stop_pending = False
+            finally:
+                if not session.owner or not session.stop_pending:
+                    self._sessions.pop(session_id, None)
 
     async def stop_task(self, room_id: str, task_id: str) -> None:
         await self._call(

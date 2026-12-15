@@ -8,6 +8,9 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    # Opt in by setting SAYPAL_GUEST_DB=/var/lib/saypal-guest/access.sqlite3 in .env.
+    volumes:
+      - guest-voice:/var/lib/saypal-guest
     ports:
       - "127.0.0.1:${SAYPAL_VOICE_PORT:-18030}:8000"
     read_only: true
@@ -29,3 +32,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+
+volumes:
+  guest-voice:

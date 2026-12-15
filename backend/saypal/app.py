@@ -1,4 +1,4 @@
-"""Loopback-only development API. Not an Internet-ready deployment."""
+"""SayPal voice API. Deploy behind the HTTPS reverse proxy on loopback."""
 import asyncio
 import contextlib
 import hmac
@@ -14,11 +14,12 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 
 from .providers import Providers
+from .guest_voice import GuestVoice
 from .ielts_speaking import register_ielts_speaking
 from .practice_hints import register_practice_hints
 from .learning_modes import draft_goals, learning_mode
 from .practice_catalog import conversation_prompt, progress_after_turn, validate_context
-from .rtc_gateway import RtcGateway
+from .rtc_gateway import RtcCapacityError, RtcGateway
 
 logger = logging.getLogger('saypal.voice')
 
@@ -39,12 +40,18 @@ async def _translate_text(upstream, text):
 
 def create_app(provider=None):
     rtc = RtcGateway()
+    guest = GuestVoice.from_env()
 
     @contextlib.asynccontextmanager
     async def lifespan(_):
+        cleanup = asyncio.create_task(rtc.reap_guest_rooms()) if guest else None
         try:
             yield
         finally:
+            if cleanup is not None:
+                cleanup.cancel()
+                await asyncio.gather(cleanup, return_exceptions=True)
+                guest.close()
             await rtc.close()
 
     api = FastAPI(docs_url=None, redoc_url=None, lifespan=lifespan)
@@ -60,22 +67,29 @@ def create_app(provider=None):
             'rtcConfigured': not rtc.missing(),
         }
 
-    def require_native_client(request: Request):
-        if request.headers.get('origin') or (
-            os.getenv('SAYPAL_CHAT_TOKEN')
-            and not hmac.compare_digest(
-                request.headers.get('authorization', ''),
-                'Bearer ' + os.environ['SAYPAL_CHAT_TOKEN'],
-            )
-        ):
+    async def require_native_client(request: Request | WebSocket) -> str | None:
+        if 'origin' in request.headers:
             raise HTTPException(status_code=403, detail='forbidden')
+        legacy = os.getenv('SAYPAL_CHAT_TOKEN', '')
+        values = request.headers.getlist('authorization')
+        if legacy and len(values) == 1 and hmac.compare_digest(
+            values[0].encode(), ('Bearer ' + legacy).encode(),
+        ):
+            return None
+        if guest is not None:
+            return await asyncio.to_thread(guest.authorize, request)
+        if legacy:
+            raise HTTPException(status_code=403, detail='forbidden')
+        return None  # Existing local, unconfigured development server.
 
+    if guest is not None:
+        guest.register(api)
     register_ielts_speaking(api, upstream, require_native_client)
     register_practice_hints(api, upstream, require_native_client)
 
     @api.post('/rtc/session/bootstrap')
     async def rtc_bootstrap(request: Request):
-        require_native_client(request)
+        owner = await require_native_client(request)
         if rtc.missing():
             raise HTTPException(status_code=503, detail='rtc_not_configured')
         body = await request.json()
@@ -84,7 +98,7 @@ def create_app(provider=None):
             if raw_context is not None and not isinstance(raw_context, dict):
                 raise ValueError('invalid_context')
             context = validate_context(raw_context) if raw_context else None
-            return rtc.bootstrap(context)
+            return rtc.bootstrap(context, owner=owner)
         except ValueError:
             raise HTTPException(status_code=400, detail='invalid_context') from None
         except RuntimeError:
@@ -92,20 +106,22 @@ def create_app(provider=None):
 
     @api.post('/rtc/session/{session_id}/start')
     async def rtc_start(session_id: str, request: Request):
-        require_native_client(request)
+        owner = await require_native_client(request)
         try:
-            return await rtc.start(session_id)
+            return await rtc.start(session_id, owner=owner)
         except KeyError:
             raise HTTPException(status_code=404, detail='unknown_session') from None
+        except RtcCapacityError:
+            raise HTTPException(status_code=429, detail='rtc_guest_busy') from None
         except RuntimeError:
             logger.warning('rtc_session_start_failed', exc_info=True)
             raise HTTPException(status_code=502, detail='rtc_start_failed') from None
 
     @api.post('/rtc/session/{session_id}/stop')
     async def rtc_stop(session_id: str, request: Request):
-        require_native_client(request)
+        owner = await require_native_client(request)
         try:
-            await rtc.stop(session_id)
+            await rtc.stop(session_id, owner=owner)
         except RuntimeError:
             # Client teardown must be idempotent. The room still closes locally
             # even if the upstream stop call is temporarily unavailable.
@@ -114,7 +130,7 @@ def create_app(provider=None):
 
     @api.post('/translate')
     async def translate(request: Request):
-        require_native_client(request)
+        await require_native_client(request)
         if upstream.missing():
             raise HTTPException(status_code=503, detail='not_configured')
         body = await request.json()
@@ -140,7 +156,7 @@ def create_app(provider=None):
 
     @api.post('/speak')
     async def speak(request: Request):
-        require_native_client(request)
+        await require_native_client(request)
         body = await request.json()
         text = body.get('text') if isinstance(body, dict) else None
         if not isinstance(text, str) or not 0 < len(text.strip()) <= 500:
@@ -152,9 +168,7 @@ def create_app(provider=None):
 
     @api.post('/scene-draft')
     async def scene_draft(request: Request):
-        if request.headers.get('origin') or (os.getenv('SAYPAL_CHAT_TOKEN') and not hmac.compare_digest(
-                request.headers.get('authorization', ''), 'Bearer ' + os.environ['SAYPAL_CHAT_TOKEN'])):
-            raise HTTPException(status_code=403, detail='forbidden')
+        await require_native_client(request)
         if upstream.missing() or not hasattr(upstream, 'generate_scene_draft'):
             raise HTTPException(status_code=503, detail='not_configured')
         body = await request.json()
@@ -177,9 +191,9 @@ def create_app(provider=None):
 
     @api.websocket('/chat/voice')
     async def voice(ws: WebSocket):
-        # Native simulator has no browser Origin. Reject cross-site websocket use.
-        if ws.headers.get('origin') or (os.getenv('SAYPAL_CHAT_TOKEN') and not hmac.compare_digest(
-                ws.headers.get('authorization', ''), 'Bearer ' + os.environ['SAYPAL_CHAT_TOKEN'])):
+        try:
+            owner = await require_native_client(ws)
+        except HTTPException:
             await ws.close(code=1008)
             return
         await ws.accept()
@@ -192,12 +206,12 @@ def create_app(provider=None):
             await ws.close(code=1013)
             return
         async with slots:
-            await run_session(ws, upstream)
+            await run_session(ws, upstream, guest=guest if owner else None)
 
     return api
 
 
-async def run_session(ws, upstream):
+async def run_session(ws, upstream, *, guest=None):
     history = []
     queue = None
     recognition = None
@@ -451,6 +465,14 @@ async def run_session(ws, upstream):
                 except json.JSONDecodeError:
                     raise ValueError('invalid_message') from None
                 kind = command.get('type')
+                if guest and kind in ('start', 'text', 'topic', 'translate'):
+                    try:
+                        await asyncio.to_thread(guest.authorize_turn, ws, kind)
+                    except HTTPException as error:
+                        message = ('当前请求较多，请稍后重试。' if error.status_code == 429
+                                   else '语音会话已失效，请重新连接。')
+                        await ws.send_json({'type': 'error', 'message': message})
+                        break
                 busy = worker is not None and not worker.done()
                 # State mismatches are usually a delayed/duplicated command from
                 # a well-meaning client. Answer softly instead of dropping a

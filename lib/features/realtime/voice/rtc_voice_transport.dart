@@ -9,9 +9,10 @@ import 'package:record/record.dart';
 import 'package:volc_engine_rtc/volc_engine_rtc.dart';
 import 'package:volc_engine_rtc/codegen/pack/keytype.dart' as rtc_types;
 
-import '../../../core/config/service_endpoint.dart';
+import '../../../core/config/voice_session.dart';
 import '../../learning_mode/models/learning_mode.dart';
 import 'conversation_context.dart';
+import 'voice_request_auth.dart';
 import 'voice_transport.dart';
 import 'volc_external_audio.dart';
 import 'volc_room_bridge.dart';
@@ -433,13 +434,18 @@ class VolcRtcAudioBridge implements RtcAudioBridge {
 
 /// Owns the HTTP connections and at most one unused free-chat reservation.
 class RtcVoiceSessionApi {
-  RtcVoiceSessionApi(this.baseUrl, {this.token = '', http.Client? client})
-    : _client =
+  RtcVoiceSessionApi(
+    this.baseUrl, {
+    this.token = '',
+    this.session,
+    http.Client? client,
+  }) : _client =
           client ??
           IOClient(HttpClient()..idleTimeout = const Duration(minutes: 1));
 
   final String baseUrl;
   final String token;
+  final VoiceSession? session;
   final http.Client _client;
   final _pendingReplyTranslations = <String, Future<String>>{};
   Future<RtcSessionCredentials?>? _prefetched;
@@ -454,14 +460,23 @@ class RtcVoiceSessionApi {
           const ConversationContext.freeChat().withLearningMode(mode),
         ).then<RtcSessionCredentials?>(
           (value) => value,
-          onError: (Object _) => null,
+          onError: (Object error) {
+            // A caller already waiting on this reservation must not immediately
+            // repeat a rejected or rate-limited bootstrap.
+            if (error is VoiceFailure && !error.retryable) throw error;
+            return null;
+          },
         );
+    void clearReservation() {
+      if (identical(_prefetched, pending)) _prefetched = null;
+    }
     unawaited(
-      pending.then((credentials) {
-        if (credentials == null && identical(_prefetched, pending)) {
-          _prefetched = null;
-        }
-      }),
+      pending.then<void>(
+        (credentials) {
+          if (credentials == null) clearReservation();
+        },
+        onError: (Object _) => clearReservation(),
+      ),
     );
   }
 
@@ -545,34 +560,32 @@ class RtcVoiceSessionApi {
     Map<String, dynamic> body, {
     Duration timeout = const Duration(seconds: 22),
   }) async {
-    final uri = resolveServiceEndpoint(baseUrl, endpoint);
-    if (uri == null ||
-        !['http', 'https'].contains(uri.scheme) ||
-        (uri.scheme == 'http' &&
-            !['localhost', '127.0.0.1', '::1'].contains(uri.host))) {
-      throw const VoiceFailure('请配置有效的后端地址。', retryable: false);
-    }
-    final response = await _client
-        .post(
-          uri,
-          headers: {
-            HttpHeaders.contentTypeHeader: 'application/json',
-            if (token.isNotEmpty)
-              HttpHeaders.authorizationHeader: 'Bearer $token',
-          },
-          body: jsonEncode(body),
-        )
-        .timeout(timeout);
+    final uri = voiceServiceEndpoint(baseUrl, endpoint, session);
+    final payload = utf8.encode(jsonEncode(body));
+    final response = await withVoiceAccess(
+      session: session,
+      token: token,
+      isClosed: () => _closed,
+      send: (credential) async {
+        final request = http.Request('POST', uri)
+          ..followRedirects = false
+          ..headers[HttpHeaders.contentTypeHeader] = 'application/json'
+          ..bodyBytes = payload;
+        if (credential.isNotEmpty) {
+          request.headers[HttpHeaders.authorizationHeader] = 'Bearer $credential';
+        }
+        final result = await _client
+            .send(request)
+            .then(http.Response.fromStream)
+            .timeout(timeout);
+        checkVoiceAccess(result.statusCode);
+        return result;
+      },
+    );
     final status = response.statusCode;
     if (status < 200 || status >= 300) {
       if (kDebugMode) {
         debugPrint('SayPal RTC: ${uri.path} returned HTTP $status');
-      }
-      if (status == 401 || status == 403) {
-        throw VoiceFailure(
-          token.isEmpty ? '语音服务需要访问凭证。' : '语音服务的访问凭证无效或已过期。',
-          retryable: false,
-        );
       }
       if (status == 503 && endpoint == 'rtc/session/bootstrap') {
         throw const VoiceFailure('语音服务尚未就绪，请稍后重试。');
@@ -582,7 +595,7 @@ class RtcVoiceSessionApi {
       }
       throw VoiceFailure(
         '小蓝暂时没准备好，请稍后再试一次。',
-        retryable: status >= 500 || status == 408 || status == 429,
+        retryable: status >= 500 || status == 408,
       );
     }
     final decoded = jsonDecode(response.body);

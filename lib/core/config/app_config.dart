@@ -21,9 +21,10 @@ class AppConfig {
     this.appleSignInEnabled = false,
   });
 
+  static const onlineVoiceUrl = 'https://onesay.top/saypal/voice';
   static const String _apiBaseUrl = String.fromEnvironment(
     'SAYPAL_API_BASE_URL',
-    defaultValue: kDebugMode ? 'https://onesay.top/saypal/voice' : '',
+    defaultValue: kDebugMode ? onlineVoiceUrl : '',
   );
   static const String chatTransport = String.fromEnvironment(
     'SAYPAL_CHAT_TRANSPORT',

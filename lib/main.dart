@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:app_auth/app_auth.dart';
@@ -13,9 +14,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/saypal_app.dart';
 import 'app/debug_voice_credentials.dart';
+import 'app/guest_voice_session.dart';
 import 'app/profile_overview_repository.dart';
 import 'app/voice_chat_providers.dart';
 import 'core/config/app_config.dart';
+import 'core/config/voice_session.dart';
 import 'core/services/local_store.dart';
 import 'features/auth/providers/auth_providers.dart';
 import 'features/membership/data/secure_membership_cache.dart';
@@ -42,10 +45,18 @@ Future<void> main() async {
   final SharedPreferences prefs = await SharedPreferences.getInstance();
   final LocalStore localStore = SharedPreferencesLocalStore(prefs);
   const FlutterSecureStorage secureStorage = FlutterSecureStorage();
+  final config = AppConfig.instance;
   final runtimeChatToken = await loadVoiceCredential(
     secureStorage,
     AppConfig.chatToken,
   );
+  final guest =
+      Platform.isAndroid &&
+          runtimeChatToken.isEmpty &&
+          config.apiBaseUrl == AppConfig.onlineVoiceUrl
+      ? GuestVoiceSession(config.apiBaseUrl)
+      : null;
+  if (guest != null) unawaited(guest.warmUp());
 
   final List<Override> overrides = <Override>[
     localStoreProvider.overrideWithValue(localStore),
@@ -59,11 +70,15 @@ Future<void> main() async {
     ...voiceFeatureOverrides,
     if (runtimeChatToken.isNotEmpty)
       voiceChatTokenProvider.overrideWithValue(runtimeChatToken),
+    if (guest != null)
+      voiceSessionProvider.overrideWith((ref) {
+        ref.onDispose(guest.close);
+        return guest;
+      }),
   ];
 
   // 登录与会员链路：只在配置了账号服务地址时启用；
   // 否则保持默认的离线演示实现（DemoAuthService / DemoMembershipService）。
-  final AppConfig config = AppConfig.instance;
   if (Platform.isIOS && config.isAccountConfigured) {
     // iOS 从 Runner Target 内的 GoogleService-Info.plist 读取默认 Firebase App。
     // 其他平台接入时，再用 FlutterFire CLI 生成对应平台的 firebase_options.dart。
