@@ -18,6 +18,10 @@ import 'package:saypal/features/realtime/voice/voice_transport.dart';
 
 void main() {
   const welcome = 'Which book would you recommend?';
+  const seminarOpening =
+      'Where would you draw the line between AI assistance and academic misconduct?';
+  const seminarTranslation = '你认为 AI 辅助与学术不端之间的界限在哪里？';
+  const translateGreeting = ValueKey('practice-translation-welcome-Books');
   const greeting = ValueKey('practice-replay-welcome-Books');
   const mute = ValueKey('roleplay-mute-button');
 
@@ -26,8 +30,13 @@ void main() {
     _Room room,
     MockClient client, {
     bool tutoring = false,
+    String opening = welcome,
   }) async {
-    final api = RtcVoiceSessionApi('https://example.test', client: client);
+    final api = RtcVoiceSessionApi(
+      'https://example.test',
+      client: client,
+      token: 'widget-test',
+    );
     addTearDown(api.close);
     await tester.pumpWidget(
       ProviderScope(
@@ -48,7 +57,7 @@ void main() {
               title: 'Books',
               isTutoring: tutoring,
             ),
-            welcome: welcome,
+            welcome: opening,
             objectives: const ['Discuss a book'],
             finishedLabel: 'Done',
             showFavorite: !tutoring,
@@ -58,6 +67,92 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  http.Response translatedOpening() => http.Response.bytes(
+    utf8.encode(jsonEncode({'translation': seminarTranslation})),
+    200,
+    headers: const {'content-type': 'application/json'},
+  );
+
+  void checkTranslationRequest(http.Request request) {
+    expect(request.method, 'POST');
+    expect(request.url.path, '/translate');
+    expect(request.headers['authorization'], 'Bearer widget-test');
+    final payload = jsonDecode(utf8.decode(request.bodyBytes));
+    expect(payload['text'], seminarOpening);
+    expect(payload['target'], 'zh');
+  }
+
+  testWidgets(
+    'local opening translates without a learner turn and reuses its translation',
+    (tester) async {
+      final room = _Room();
+      final requests = <http.Request>[];
+      final response = Completer<http.Response>();
+      await mountPractice(
+        tester,
+        room,
+        MockClient((request) async {
+          requests.add(request);
+          return response.future;
+        }),
+        opening: seminarOpening,
+      );
+      final toggle = find.byKey(translateGreeting);
+      expect(find.text(seminarTranslation), findsNothing);
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(find.text('翻译中…'), findsOneWidget);
+      checkTranslationRequest(requests.single);
+      expect(room.sent, isEmpty);
+      response.complete(translatedOpening());
+      await tester.pumpAndSettle();
+      expect(find.text(seminarTranslation), findsOneWidget);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text(seminarTranslation), findsNothing);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text(seminarTranslation), findsOneWidget);
+      expect(requests, hasLength(1));
+      expect(room.sent, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'a failed opening translation retries on the very next button tap',
+    (tester) async {
+      final room = _Room();
+      final requests = <http.Request>[];
+      await mountPractice(
+        tester,
+        room,
+        MockClient((request) async {
+          requests.add(request);
+          if (requests.length == 1) return http.Response('{}', 502);
+          return translatedOpening();
+        }),
+        opening: seminarOpening,
+      );
+      final toggle = find.byKey(translateGreeting);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      checkTranslationRequest(requests.single);
+      expect(find.text(seminarTranslation), findsNothing);
+      expect(find.byTooltip('重试翻译'), findsOneWidget);
+      expect(room.sent, isEmpty);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(requests, hasLength(2));
+      checkTranslationRequest(requests.last);
+      expect(find.text(seminarTranslation), findsOneWidget);
+      expect(room.sent, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
 
   testWidgets(
     'roleplay hints translate and fill a draft before a single explicit send',

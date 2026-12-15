@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../realtime/voice/reply_translations.dart';
 import '../../realtime/voice/widgets/voice_feedback_widgets.dart';
 import '../../vocabulary/widgets/word_lookup_text.dart';
 import '../voice/voice_chat_controller.dart';
@@ -9,7 +10,7 @@ class ChatMessageBubble extends StatefulWidget {
   const ChatMessageBubble({
     required this.message,
     required this.canReplay,
-    required this.translated,
+    required this.translation,
     required this.onReplay,
     required this.onTranslation,
     this.source = '自由对话',
@@ -21,7 +22,7 @@ class ChatMessageBubble extends StatefulWidget {
 
   /// Replay needs the session ready AND sound not muted.
   final bool canReplay;
-  final bool translated;
+  final ReplyTranslation translation;
   final VoidCallback onReplay;
   final VoidCallback onTranslation;
   final String source;
@@ -106,11 +107,11 @@ class ChatMessageBubbleState extends State<ChatMessageBubble>
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  if (widget.translated && message.translation.isNotEmpty)
+                  if (widget.translation.text.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
-                        message.translation,
+                        widget.translation.text,
                         style: const TextStyle(color: AppColors.textSecondary),
                       ),
                     ),
@@ -150,7 +151,7 @@ class ChatMessageBubbleState extends State<ChatMessageBubble>
                         children: <Widget>[
                           IconButton.filled(
                             key: ValueKey<String>('translation-${message.id}'),
-                            tooltip: widget.translated ? '收起翻译' : '翻译',
+                            tooltip: widget.translation.tooltip,
                             onPressed: widget.onTranslation,
                             style: IconButton.styleFrom(
                               backgroundColor: AppColors.surface,

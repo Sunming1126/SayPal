@@ -13,6 +13,7 @@ import '../../chat/widgets/chat_message_bubble.dart';
 import '../../chat/widgets/free_chat_translation_sheet.dart';
 import '../../chat/widgets/practice_hint_sheet.dart';
 import '../../realtime/voice/device_english_speech.dart';
+import '../../realtime/voice/reply_translations.dart';
 import '../../scenario/providers/recent_practice_provider.dart';
 import '../../statistics/providers/statistics_providers.dart';
 import '../data/ielts_practice_store.dart';
@@ -715,7 +716,9 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
                       source: '雅思口语',
                       canReplay: !recording && !_busy,
                       canFetchAudio: true,
-                      translated: _showTranslation.contains(message.id),
+                      translation: _showTranslation.contains(message.id)
+                          ? ReplyTranslation.expanded(message.translation)
+                          : const ReplyTranslation.hidden(),
                       onReplay: () =>
                           unawaited(_playQuestion(message, manual: true)),
                       onTranslation: () =>

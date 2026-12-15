@@ -14,9 +14,11 @@ import '../../../scenario/providers/practice_providers.dart';
 import '../../../scenario/providers/recent_practice_provider.dart';
 import '../../../vocabulary/widgets/word_lookup_text.dart';
 
+import '../../../../app/voice_chat_providers.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/adventure_widgets.dart';
 import '../conversation_context.dart';
+import '../reply_translations.dart';
 import '../voice_conversation_controller.dart';
 import '../voice_conversation_providers.dart';
 import '../voice_message_player.dart';
@@ -56,7 +58,10 @@ class _PracticeConversationPageState
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
   final _messagePlayer = VoiceMessagePlayer();
-  final Set<String> _translated = <String>{};
+  late final _translations = ReplyTranslations(
+    translate: (text) => ref.read(rtcVoiceSessionApiProvider).translateReply(text),
+    onChanged: () => setState(() {}),
+  );
   final _roleplayComposer = GlobalKey<ChatComposerState>();
   bool _allowPop = false;
 
@@ -132,6 +137,7 @@ class _PracticeConversationPageState
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _translations.clear();
     _messagePlayer.stop(clearCache: true);
     _preparingTimer?.cancel();
     _input.dispose();
@@ -246,16 +252,13 @@ class _PracticeConversationPageState
                       key: ValueKey<String>('practice-xiaolan-thinking'),
                     );
                   }
+                  final message = messages[index];
                   return _MessageBubble(
-                    message: messages[index],
+                    message: message,
                     ready: ready,
-                    translated: _translated.contains(messages[index].id),
-                    onReplay: () => controller.replay(messages[index]),
-                    onTranslation: () => setState(() {
-                      _translated.contains(messages[index].id)
-                          ? _translated.remove(messages[index].id)
-                          : _translated.add(messages[index].id);
-                    }),
+                    translation: _translations.forMessage(message),
+                    onReplay: () => controller.replay(message),
+                    onTranslation: () => _translations.toggle(message, controller),
                   );
                 },
               ),
@@ -390,16 +393,11 @@ class _PracticeConversationPageState
                     return _RoleplayMessageBubble(
                       message: message,
                       canReplay: state.canStartTurn && !state.isMuted,
-                      translated: _translated.contains(message.id),
+                      translation: _translations.forMessage(message),
                       onReplay: () => unawaited(
                         _messagePlayer.play(context, ref, controller, message),
                       ),
-                      onTranslation: () => setState(() {
-                        controller.requestTranslation(message);
-                        _translated.contains(message.id)
-                            ? _translated.remove(message.id)
-                            : _translated.add(message.id);
-                      }),
+                      onTranslation: () => _translations.toggle(message, controller),
                     );
                   },
                 ),
@@ -718,13 +716,13 @@ class _RoleplayMessageBubble extends StatelessWidget {
   const _RoleplayMessageBubble({
     required this.message,
     required this.canReplay,
-    required this.translated,
+    required this.translation,
     required this.onReplay,
     required this.onTranslation,
   });
   final VoiceMessage message;
   final bool canReplay;
-  final bool translated;
+  final ReplyTranslation translation;
   final VoidCallback onReplay;
   final VoidCallback onTranslation;
 
@@ -765,10 +763,10 @@ class _RoleplayMessageBubble extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              if (translated && message.translation.isNotEmpty)
+              if (translation.text.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(message.translation,
+                  child: Text(translation.text,
                       style: const TextStyle(color: AppColors.textSecondary)),
                 ),
               if (!message.child)
@@ -780,7 +778,7 @@ class _RoleplayMessageBubble extends StatelessWidget {
                       IconButton.filled(
                         key: ValueKey<String>(
                             'practice-translation-${message.id}'),
-                        tooltip: translated ? '收起翻译' : '翻译',
+                        tooltip: translation.tooltip,
                         onPressed: onTranslation,
                         style: IconButton.styleFrom(
                           backgroundColor: Colors.white,
@@ -884,12 +882,13 @@ class _MessageBubble extends StatelessWidget {
   const _MessageBubble({
     required this.message,
     required this.ready,
-    required this.translated,
+    required this.translation,
     required this.onReplay,
     required this.onTranslation,
   });
   final VoiceMessage message;
-  final bool ready, translated;
+  final bool ready;
+  final ReplyTranslation translation;
   final VoidCallback onReplay, onTranslation;
 
   @override
@@ -927,10 +926,10 @@ class _MessageBubble extends StatelessWidget {
                           message.child ? Colors.white : AppColors.textPrimary,
                     ),
                   ),
-                  if (translated && message.translation.isNotEmpty)
+                  if (translation.text.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text(message.translation,
+                      child: Text(translation.text,
                           style:
                               const TextStyle(color: AppColors.textSecondary)),
                     ),
@@ -945,11 +944,11 @@ class _MessageBubble extends StatelessWidget {
                                 const Icon(Icons.volume_up_outlined, size: 18),
                             label: const Text('再听一次'),
                           ),
-                        if (message.translation.isNotEmpty)
+                        if (message.text.trim().isNotEmpty)
                           TextButton.icon(
                             onPressed: onTranslation,
                             icon: const Icon(Icons.translate, size: 18),
-                            label: Text(translated ? '收起翻译' : '翻译'),
+                            label: Text(translation.tooltip),
                           ),
                       ],
                     ),

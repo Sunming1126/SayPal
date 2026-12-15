@@ -441,6 +441,7 @@ class RtcVoiceSessionApi {
   final String baseUrl;
   final String token;
   final http.Client _client;
+  final _pendingReplyTranslations = <String, Future<String>>{};
   Future<RtcSessionCredentials?>? _prefetched;
   LearningMode? _prefetchedMode;
   bool _closed = false;
@@ -501,6 +502,28 @@ class RtcVoiceSessionApi {
       'context': payload,
     }, timeout: const Duration(seconds: 8));
     return RtcSessionCredentials.fromJson(response);
+  }
+
+  /// A tap can arrive while the RTC subtitle is already being translated.
+  /// Share only in-flight requests on this authenticated client.
+  Future<String> translateReply(String raw) {
+    final text = raw.trim();
+    return _pendingReplyTranslations.putIfAbsent(text, () async {
+      try {
+        final result = await post(
+          'translate',
+          {'text': text, 'target': 'zh'},
+          timeout: const Duration(seconds: 12),
+        );
+        final value = result['translation'];
+        if (value is! String || value.trim().isEmpty) {
+          throw const FormatException('Missing reply translation');
+        }
+        return value.trim();
+      } finally {
+        _pendingReplyTranslations.remove(text);
+      }
+    });
   }
 
   Future<Uint8List> synthesizeReplay(String text) async {
@@ -975,11 +998,9 @@ class RtcVoiceTransport implements VoiceTransport {
     if (id.isEmpty || text.isEmpty) return;
     final translation = _translations[id] ?? await _translationJobs.putIfAbsent(id, () async {
       try {
-        final result = await _api.post('translate', {'text': text}, timeout: const Duration(seconds: 12));
-        final value = result['translation'];
-        if (value is! String || value.trim().isEmpty) return null;
+        final value = await _api.translateReply(text);
         if (_translations.length >= 40) _translations.remove(_translations.keys.first);
-        return _translations[id] = value.trim();
+        return _translations[id] = value;
       } catch (_) {
         return null;
       } finally {
@@ -988,7 +1009,12 @@ class RtcVoiceTransport implements VoiceTransport {
     });
     if (_closed) return;
     if (translation != null) {
-      _events.add({'type': 'reply_translation', 'id': id, 'translation': translation});
+      _events.add({
+        'type': 'reply_translation',
+        'id': id,
+        'text': raw,
+        'translation': translation,
+      });
     } else if (reportError) {
       _events.add({'type': 'translation_error', 'id': id});
     }

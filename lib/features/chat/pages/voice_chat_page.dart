@@ -10,6 +10,7 @@ import '../../../core/widgets/adventure_widgets.dart'
     show ChildFriendlyErrorCard;
 import '../../learning_mode/providers/learning_mode_providers.dart';
 import '../widgets/chat_composer.dart';
+import '../../realtime/voice/reply_translations.dart';
 import '../../realtime/voice/voice_message_player.dart';
 import '../../realtime/voice/widgets/voice_feedback_widgets.dart';
 import '../widgets/chat_message_bubble.dart';
@@ -51,7 +52,10 @@ class _VoiceChatPageState extends ConsumerState<_VoiceChatSession>
   final _messagePlayer = VoiceMessagePlayer();
   bool _changingSession = false;
   final ScrollController _scroll = ScrollController();
-  final Set<String> _translatedMessageIds = <String>{};
+  late final _translations = ReplyTranslations(
+    translate: (text) => ref.read(rtcVoiceSessionApiProvider).translateReply(text),
+    onChanged: () => setState(() {}),
+  );
   late String _currentSessionId;
   late DateTime _sessionCreatedAt;
   String? _lastTopicQuestion;
@@ -84,6 +88,7 @@ class _VoiceChatPageState extends ConsumerState<_VoiceChatSession>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _translations.clear();
     _messagePlayer.stop(clearCache: true);
     _input.dispose();
     _scroll.dispose();
@@ -168,16 +173,11 @@ class _VoiceChatPageState extends ConsumerState<_VoiceChatSession>
                     message: message,
                     canReplay: state.canStartTurn && !state.isMuted,
                     canFetchAudio: true,
-                    translated: _translatedMessageIds.contains(message.id),
+                    translation: _translations.forMessage(message),
                     onReplay: () => unawaited(
                       _messagePlayer.play(context, ref, controller, message),
                     ),
-                    onTranslation: () => setState(() {
-                      controller.requestTranslation(message);
-                      if (!_translatedMessageIds.add(message.id)) {
-                        _translatedMessageIds.remove(message.id);
-                      }
-                    }),
+                    onTranslation: () => _translations.toggle(message, controller),
                   ),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 220),
@@ -399,7 +399,7 @@ class _VoiceChatPageState extends ConsumerState<_VoiceChatSession>
     setState(() => _changingSession = true);
     _messagePlayer.stop(clearCache: true);
     _input.clear();
-    _translatedMessageIds.clear();
+    _translations.clear();
     _beginLocalSession();
     if (session != null) {
       _currentSessionId = session.id;

@@ -578,15 +578,10 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
             ],
           );
         case 'reply_translation':
-          final String id = event['id'] as String? ?? '';
-          final String translation = event['translation'] as String? ?? '';
-          state = state.copy(
-            messages: <VoiceMessage>[
-              for (final VoiceMessage message in state.messages)
-                message.id == id
-                    ? message.copy(translation: translation)
-                    : message,
-            ],
+          storeReplyTranslation(
+            event['id'] as String? ?? '',
+            event['translation'] as String? ?? '',
+            sourceText: event['text'] as String?,
           );
         case 'translation_error':
           state = state.copy(notice: '翻译暂时没有准备好，请稍后再试。');
@@ -980,27 +975,23 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
     }
   }
 
-  void requestTranslation(VoiceMessage message) {
-    if (message.child || message.translation.isNotEmpty) return;
-    unawaited(_requestTranslation(message));
-  }
-
-  Future<void> _requestTranslation(VoiceMessage message) async {
-    try {
-      await connect();
-      if (!mounted || !state.messages.any((item) => item.id == message.id)) return;
-      final transport = _transport;
-      if (transport == null || !state.botReady) {
-        throw const VoiceFailure('翻译连接尚未就绪。');
-      }
-      await transport.send({
-        'type': 'translate',
-        'id': message.id,
-        'text': message.text,
-      });
-    } catch (_) {
-      if (mounted) state = state.copy(notice: '翻译暂时没有准备好，请稍后再试。');
-    }
+  /// Update saved replies only. Page-local greetings aren't conversation turns.
+  void storeReplyTranslation(
+    String id,
+    String translation, {
+    String? sourceText,
+  }) {
+    if (!mounted || translation.trim().isEmpty) return;
+    final index = state.messages.indexWhere(
+      (message) =>
+          !message.child &&
+          message.id == id &&
+          (sourceText == null || message.text == sourceText),
+    );
+    if (index < 0 || state.messages[index].translation == translation) return;
+    final messages = state.messages.toList();
+    messages[index] = messages[index].copy(translation: translation);
+    state = state.copy(messages: messages);
   }
 
   Future<void> cancelPendingTurn() async {
