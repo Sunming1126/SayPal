@@ -15,6 +15,21 @@ class StubProvider:
 
 
 class PracticeHintsTest(unittest.TestCase):
+    def test_discussion_follows_the_latest_claim_without_repeating_the_cue(self):
+        provider = StubProvider()
+        with patch.dict('os.environ', SAYPAL_CHAT_TOKEN=''):
+            with TestClient(create_app(provider)) as client:
+                body = {'mode': 'ielts', 'part': 3, 'followUp': True,
+                        'cue': 'Describe a useful skill that you learned outside school.',
+                        'question': 'Would you say instant feedback makes practical skills more motivating to learn?',
+                        'dialogue': 'Learner: You can taste your cooking right away.'}
+                self.assertEqual(client.post('/practice/hint', json=body).status_code, 200)
+                self.assertEqual(provider.context['cue'], '')
+                self.assertEqual(provider.context['question'], body['question'])
+                self.assertEqual(provider.context['dialogue'], body['dialogue'])
+                self.assertIn('position first', provider.prompt)
+                self.assertIn('general discussion', provider.prompt)
+
     def test_part_two_follow_up_uses_the_actual_question_instead_of_the_long_turn(self):
         provider = StubProvider()
         with patch.dict('os.environ', SAYPAL_CHAT_TOKEN=''):

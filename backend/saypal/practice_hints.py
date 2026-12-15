@@ -15,7 +15,13 @@ _CHAT_LEVELS = {
 _IELTS_PARTS = {
     1: 'Suggest a direct reply, one reason or detail, and a short English starter.',
     2: 'Use the cue-card bullets to suggest a brief speaking outline and one English transition.',
-    3: 'Suggest a position, a reason, and an example or counterpoint, with one English opener.',
+    3: (
+        'Part 3 is a general discussion. Address only the current question. Suggest a position, '
+        'a reason, and an example or counterpoint, with one English opener. Answer a yes/no '
+        'question with a clear or qualified position first. The cue is an earlier Part 2 topic, '
+        'never a task to answer. Use any example already given by the learner when relevant. '
+        'Do not invent a new personal story or switch to a cue-card description.'
+    ),
 }
 _PART_TWO_FOLLOW_UP = (
     'This is the brief Part 2 rounding-off question after the long turn. '
@@ -61,10 +67,13 @@ def register_practice_hints(api, upstream, require_native_client):
             closing = part == 2 and follow_up
             strategy = _PART_TWO_FOLLOW_UP if closing else _IELTS_PARTS[part]
             cue = _text(body, 'cue', 1200)
-            context = {'question': question, 'part': part, 'cue': '' if closing else cue,
+            # Keep the current question last and remove the earlier imperative
+            # cue on follow-ups so it cannot replace the examiner's question.
+            context = {'part': part, 'cue': '' if follow_up else cue,
                        'dialogue': _text(body, 'dialogue', 2500)}
             if follow_up:
                 context['followUp'] = True
+            context['question'] = question
         elif mode == 'chat':
             level = learning_mode(body.get('learningMode')) or 'intermediate'
             strategy = _CHAT_LEVELS[level]
