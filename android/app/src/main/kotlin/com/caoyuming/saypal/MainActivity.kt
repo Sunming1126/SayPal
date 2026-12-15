@@ -124,11 +124,11 @@ class MainActivity : FlutterActivity() {
                     startActivity(Intent(this, TrainingSelectActivity::class.java))
                     result.success(null)
                 }
-                "prefetchVideoChapters" -> {
-                    val chapters = call.argument<List<String>>("chapters").orEmpty()
+                "prefetchLessonVideos" -> {
+                    val ids = call.argument<List<String>>("videoIds").orEmpty().take(2)
                     try {
                         startService(Intent(this, TutoringVideoWarmupService::class.java)
-                            .putExtra(TutoringVideoWarmupService.CHAPTERS, chapters.toTypedArray()))
+                            .putExtra(TutoringVideoWarmupService.VIDEO_IDS, ids.toTypedArray()))
                     } catch (_: IllegalStateException) {
                         // Android can defer background work if the app just lost focus.
                     }
@@ -152,6 +152,8 @@ class MainActivity : FlutterActivity() {
                     } else {
                         startActivity(
                             Intent(this, VideoPlayerActivity::class.java)
+                                .putExtra("lesson_open_ms", android.os.SystemClock.elapsedRealtime())
+                                .putExtra("video_id", call.argument<String>("videoId"))
                                 .putExtra("tutoring_title", title)
                                 .putExtra("chapter_id", chapterId)
                                 .putExtra("unit_id", unitId)

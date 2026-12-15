@@ -10,6 +10,8 @@ import '../../../core/widgets/common_widgets.dart';
 import '../../realtime/voice/conversation_context.dart';
 import '../../realtime/voice/pages/practice_conversation_page.dart';
 import '../../realtime/voice/voice_conversation_providers.dart';
+import '../data/lesson_video_startup.dart';
+import '../data/tutoring_catalog.dart';
 import '../data/video_roleplay_lessons.dart';
 import '../providers/recent_practice_provider.dart';
 
@@ -68,7 +70,13 @@ class _VideoRoleplayCatalogPageState
                           title: Text(lesson.title),
                           subtitle: Text(lesson.englishTitle),
                           trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: () => context.push(lesson.route),
+                          onTap: () {
+                            warmUpLessonVideo(
+                              lesson.id,
+                              original: lesson.hasOriginal,
+                            );
+                            context.push(lesson.route);
+                          },
                         ),
                       );
                     },
@@ -92,7 +100,9 @@ class VideoRoleplayLessonPage extends ConsumerWidget {
         .valueOrNull
         ?.where((lesson) => lesson.id == lessonId)
         .firstOrNull;
-    if (lesson != null) return VideoRoleplayPage(lesson: lesson);
+    if (lesson != null) {
+      return VideoRoleplayPage(key: ValueKey(lesson.id), lesson: lesson);
+    }
     return _VideoCatalogScaffold(
       content: (_) => const Center(child: Text('这节视频课暂不可用')),
     );
@@ -132,20 +142,24 @@ class VideoRoleplayPage extends ConsumerStatefulWidget {
 
 class _VideoRoleplayPageState extends ConsumerState<VideoRoleplayPage>
     with WidgetsBindingObserver {
+  static final _covers = {
+    for (final theme in tutoringThemes)
+      for (final lesson in theme.videoLessons) lesson.videoId: lesson.artwork,
+  };
+
   late final ConversationContext _context = widget.lesson.toContext();
+  PreparedLessonVideo? _video;
   VideoPlayerController? _player;
   bool _videoError = false;
   bool _watched = false;
   bool _preparing = false;
   bool _practicing = false;
   bool _foreground = true;
-  bool _useOriginal = false;
-  bool _playRequested = false;
-  bool _queuedPreload = false;
-  Future<void>? _preloadFuture;
-  Future<Uri?>? _initialOrigin;
+  late bool _useOriginal = widget.lesson.hasOriginal;
+  bool _playWhenReady = true;
+  bool _recovering = false;
+  Timer? _stallTimer;
   int _videoLoadGeneration = 0;
-  bool _usingDirectSource = false;
   Duration _lastVideoPosition = Duration.zero;
   Stopwatch? _playbackClock;
   int _bufferingCount = 0;
@@ -156,7 +170,9 @@ class _VideoRoleplayPageState extends ConsumerState<VideoRoleplayPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _initialOrigin = widget.lesson.resolveOrigin(original: false);
+    // The lesson tap already expresses playback intent. A slow cover image
+    // or an unavailable origin metadata endpoint must not block the MP4.
+    unawaited(_loadVideo());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final lesson = widget.lesson;
@@ -172,11 +188,11 @@ class _VideoRoleplayPageState extends ConsumerState<VideoRoleplayPage>
 
   Future<void> _loadVideo({
     Duration position = Duration.zero,
-    bool autoplay = true,
-    bool preferDirect = true,
+    bool recovering = false,
   }) async {
     final generation = ++_videoLoadGeneration;
     _disposePlayer();
+    _recovering = recovering;
     _lastVideoPosition = position;
     setState(() => _videoError = false);
     if (kDebugMode) {
@@ -185,44 +201,44 @@ class _VideoRoleplayPageState extends ConsumerState<VideoRoleplayPage>
       _loggedPlaybackStart = false;
       _wasBuffering = false;
     }
-    final original = _useOriginal;
-    final initialOrigin = original ? null : _initialOrigin;
-    _initialOrigin = null;
-    final direct = preferDirect
-        ? await (initialOrigin ??
-              widget.lesson.resolveOrigin(original: original))
-        : null;
-    if (!_isCurrentLoad(generation)) return;
-    final hosted = original
+    final hosted = _useOriginal
         ? widget.lesson.originalVideoUri ?? widget.lesson.videoUri
         : widget.lesson.videoUri;
-    for (final source in [?direct, hosted]) {
-      _usingDirectSource = source == direct;
-      final player = VideoPlayerController.networkUrl(source);
-      setState(() => _player = player);
-      try {
-        await player.initialize().timeout(
-          Duration(seconds: _usingDirectSource ? 12 : 20),
-        );
-        if (!_isCurrentLoad(generation)) return;
-        if (position > Duration.zero) await player.seekTo(position);
-        if (!_isCurrentLoad(generation)) return;
-        if (kDebugMode) {
-          debugPrint(
-            'SayPal video ${widget.lesson.id}: source '
-            '${_usingDirectSource ? 'origin' : 'hosted'}',
-          );
-        }
-        player.addListener(_onVideoChanged);
-        setState(() {});
-        if (_foreground && autoplay) await player.play();
+    // Resolve a fresh signed URL only on recovery. Standalone videos have
+    // no alternate origin and get a single reconnect to the same MP4.
+    final direct = recovering
+        ? await widget.lesson
+              .resolveOrigin(original: _useOriginal)
+              .timeout(const Duration(seconds: 3), onTimeout: () => null)
+        : null;
+    if (!_isCurrentLoad(generation)) return;
+    final video = _video = ref
+        .read(lessonVideoStartupProvider)
+        .take(direct ?? hosted);
+    final player = video.player;
+    try {
+      final initialized = await video.ready;
+      if (!_isCurrentLoad(generation)) return;
+      if (!initialized) {
+        _recoverVideo();
         return;
-      } catch (_) {
-        if (!_isCurrentLoad(generation)) return;
-        _disposePlayer();
       }
+      if (position > Duration.zero) {
+        await player.seekTo(position).timeout(const Duration(seconds: 4));
+        if (!_isCurrentLoad(generation)) return;
+      }
+      if (kDebugMode) {
+        debugPrint(
+          'SayPal video ${widget.lesson.id}: source '
+          '${direct == null ? 'hosted' : 'origin'}',
+        );
+      }
+      player.addListener(_onVideoChanged);
+      setState(() => _player = player);
+      if (_foreground && _playWhenReady) await player.play();
+    } catch (_) {
+      if (_isCurrentLoad(generation)) _recoverVideo();
     }
-    setState(() => _videoError = true);
   }
 
   bool _isCurrentLoad(int generation) =>
@@ -230,63 +246,48 @@ class _VideoRoleplayPageState extends ConsumerState<VideoRoleplayPage>
 
   void _selectQuality(bool original) {
     if (_useOriginal == original) return;
-    final value = _player?.value;
     setState(() => _useOriginal = original);
-    if (_preloadFuture != null || value != null || _playRequested) {
-      _preloadFuture = _loadVideo(
-        position: value?.position ?? _lastVideoPosition,
-        autoplay:
-            _playRequested &&
-            (value == null ||
-                !value.isInitialized ||
-                value.isPlaying ||
-                value.isBuffering),
-      );
-    }
+    unawaited(_loadVideo(position: _lastVideoPosition));
   }
 
-  void _preloadAfterCover() {
-    if (_queuedPreload) return;
-    _queuedPreload = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _foreground && !_practicing && _player == null) {
-        _preloadFuture = _loadVideo(autoplay: false);
+  void _recoverVideo() {
+    // A player error can occur inside notifyListeners. Defer disposing the
+    // failed controller and ignore callbacks from a previous quality/route.
+    final failed = _video;
+    scheduleMicrotask(() {
+      if (!mounted || failed == null || !identical(failed, _video)) return;
+      if (_recovering) {
+        _disposePlayer();
+        setState(() => _videoError = true);
+      } else {
+        unawaited(_loadVideo(position: _lastVideoPosition, recovering: true));
       }
     });
   }
 
-  Future<void> _playFromCover() async {
-    setState(() => _playRequested = true);
-    Future<void>? waiting;
-    do {
-      waiting = _preloadFuture;
-      await waiting;
-    } while (mounted && !_practicing && waiting != _preloadFuture);
-    if (!mounted || _practicing || !_foreground) return;
-    final player = _player;
-    if (player == null || _videoError || player.value.hasError) {
-      await _loadVideo();
-    } else if (!player.value.isPlaying) {
-      await _togglePlayback(player);
-    }
-  }
-
   void _onVideoChanged() {
     final value = _player!.value;
-    if (value.hasError && _usingDirectSource) {
-      _preloadFuture = _loadVideo(
-        position: _lastVideoPosition,
-        autoplay: _playRequested,
-        preferDirect: false,
-      );
+    if (value.hasError) {
+      _recoverVideo();
       return;
     }
-    if (!value.hasError) _lastVideoPosition = value.position;
+    if (value.isCompleted) _playWhenReady = false;
+    if (_foreground &&
+        _playWhenReady &&
+        (value.isBuffering || value.isPlaying)) {
+      if (_stallTimer == null || value.position != _lastVideoPosition) {
+        _stallTimer?.cancel();
+        _stallTimer = Timer(const Duration(seconds: 6), _recoverVideo);
+      }
+    } else {
+      _cancelStallTimer();
+    }
+    _lastVideoPosition = value.position;
     if (kDebugMode) _logPlayback(value);
     if (value.isCompleted && !_watched) {
       setState(() => _watched = true);
     }
-    if (!_foreground || _preparing || value.hasError || value.isBuffering) {
+    if (!_foreground || _preparing || value.isBuffering) {
       return;
     }
     if (value.isCompleted ||
@@ -324,6 +325,13 @@ class _VideoRoleplayPageState extends ConsumerState<VideoRoleplayPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_practicing) return;
     _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground) _cancelStallTimer();
+    if (_foreground && _playWhenReady) {
+      final player = _player;
+      if (player != null && !player.value.isPlaying) {
+        unawaited(_togglePlayback(player));
+      }
+    }
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       unawaited(_player?.pause());
@@ -336,11 +344,17 @@ class _VideoRoleplayPageState extends ConsumerState<VideoRoleplayPage>
     }
   }
 
+  void _cancelStallTimer() {
+    _stallTimer?.cancel();
+    _stallTimer = null;
+  }
+
   void _disposePlayer() {
-    final player = _player;
+    _cancelStallTimer();
+    _player?.removeListener(_onVideoChanged);
     _player = null;
-    player?.removeListener(_onVideoChanged);
-    unawaited(player?.dispose());
+    _video?.dispose();
+    _video = null;
   }
 
   @override
@@ -354,14 +368,17 @@ class _VideoRoleplayPageState extends ConsumerState<VideoRoleplayPage>
   Future<void> _togglePlayback(VideoPlayerController player) async {
     try {
       if (player.value.isPlaying) {
+        _playWhenReady = false;
         await player.pause();
       } else {
         if (player.value.isCompleted) await player.seekTo(Duration.zero);
+        if (!_foreground || !identical(_player, player)) return;
+        _playWhenReady = true;
         await player.play();
       }
     } catch (_) {
       if (mounted && identical(_player, player)) {
-        setState(() => _videoError = true);
+        _recoverVideo();
       }
     }
   }
@@ -417,18 +434,16 @@ class _VideoRoleplayPageState extends ConsumerState<VideoRoleplayPage>
           children: [
             Expanded(
               child: Center(
-                child: !_playRequested
-                    ? _videoPreview()
-                    : _videoError
+                child: _videoError
                     ? _playbackError()
                     : player == null
-                    ? _videoPreview(loading: true)
+                    ? _videoPreview()
                     : ValueListenableBuilder<VideoPlayerValue>(
                         valueListenable: player,
-                        builder: (context, value, _) {
-                          if (value.hasError) return _playbackError();
-                          if (!value.isInitialized) {
-                            return _videoPreview(loading: true);
+                        child: VideoPlayer(player),
+                        builder: (context, value, video) {
+                          if (value.hasError || !value.isInitialized) {
+                            return _videoPreview();
                           }
                           return Padding(
                             padding: const EdgeInsets.all(12),
@@ -439,7 +454,7 @@ class _VideoRoleplayPageState extends ConsumerState<VideoRoleplayPage>
                                 child: Stack(
                                   alignment: Alignment.center,
                                   children: [
-                                    Positioned.fill(child: VideoPlayer(player)),
+                                    Positioned.fill(child: video!),
                                     if (value.isBuffering)
                                       const CircularProgressIndicator(
                                         semanticsLabel: '正在缓冲视频',
@@ -500,7 +515,7 @@ class _VideoRoleplayPageState extends ConsumerState<VideoRoleplayPage>
     );
   }
 
-  Widget _videoPreview({bool loading = false}) => Padding(
+  Widget _videoPreview() => Padding(
     padding: const EdgeInsets.all(12),
     child: AspectRatio(
       aspectRatio: 9 / 16,
@@ -512,28 +527,25 @@ class _VideoRoleplayPageState extends ConsumerState<VideoRoleplayPage>
             alignment: Alignment.center,
             fit: StackFit.expand,
             children: [
-              Image.network(
-                widget.lesson.coverUri.toString(),
-                fit: BoxFit.contain,
-                semanticLabel: '视频封面',
-                frameBuilder: (_, child, frame, _) {
-                  if (frame != null) _preloadAfterCover();
-                  return child;
-                },
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
-              Center(
-                child: loading
-                    ? const CircularProgressIndicator(
-                        color: Colors.white,
-                        semanticsLabel: '正在加载视频',
-                      )
-                    : IconButton.filled(
-                        tooltip: '播放教学视频',
-                        iconSize: 42,
-                        onPressed: _playFromCover,
-                        icon: const Icon(Icons.play_arrow_rounded),
-                      ),
+              if (_covers[widget.lesson.id] case final cover?)
+                Image.asset(
+                  cover,
+                  fit: BoxFit.contain,
+                  semanticLabel: '视频封面',
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                )
+              else
+                Image.network(
+                  widget.lesson.coverUri.toString(),
+                  fit: BoxFit.contain,
+                  semanticLabel: '视频封面',
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              const Center(
+                child: CircularProgressIndicator(
+                  color: Colors.white,
+                  semanticsLabel: '正在加载视频',
+                ),
               ),
             ],
           ),
@@ -546,7 +558,13 @@ class _VideoRoleplayPageState extends ConsumerState<VideoRoleplayPage>
     mainAxisSize: MainAxisSize.min,
     children: [
       const Text('暂时无法播放教学视频'),
-      TextButton(onPressed: _loadVideo, child: const Text('重试')),
+      TextButton(
+        onPressed: () {
+          _playWhenReady = true;
+          unawaited(_loadVideo(position: _lastVideoPosition));
+        },
+        child: const Text('重试'),
+      ),
     ],
   );
 }

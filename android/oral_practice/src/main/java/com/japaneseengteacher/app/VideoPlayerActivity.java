@@ -62,6 +62,10 @@ public class VideoPlayerActivity extends AppCompatActivity {
     private boolean tutoringVideoClosed;
     private long tutoringVideoOpenedAt;
     private boolean firstFrameLogged;
+    private long bufferingAt;
+    private boolean resolvingOrigin;
+    private boolean triedOrigin;
+    private String activeUrl = "";
     private TutoringCallPreparation tutoringPreparation;
     private String tutoringVideoStreams;
 
@@ -87,8 +91,37 @@ public class VideoPlayerActivity extends AppCompatActivity {
         if (playbackReady || isFinishing()) {
             return;
         }
+        if (tryOrigin()) return;
+        resolvingOrigin = false;
         showErrorAndFinish(tutoring ? "视频加载超时，可以跳过视频进入通话" : "视频加载超时，请稍后重试");
     };
+
+    // A slow stream can keep returning tiny chunks without ever timing out.
+    // Keep the current stream playing while resolving a same-quality backup.
+    private final Runnable recoverStall = () -> {
+        if (!isStalled()) return;
+        long since = bufferingAt;
+        Intent lesson = getIntent();
+        TutoringVideoCatalog.findVideo(lesson.getStringExtra("chapter_id"),
+                lesson.getStringExtra("topic_id")).thenAccept(video -> mainHandler.post(() -> {
+            if (video != null && since == bufferingAt && isStalled()) tryOrigin();
+        }));
+    };
+
+    private boolean isStalled() {
+        return catalogVideo && !triedOrigin && !tutoringVideoClosed && !isFinishing() && !isDestroyed()
+                && bufferingAt > 0 && player != null && player.getPlayWhenReady()
+                && player.getPlaybackState() == Player.STATE_BUFFERING;
+    }
+
+    private void prepareCall() {
+        if (!tutoring || tutoringPreparation != null || tutoringVideoClosed || isFinishing()) return;
+        Intent lesson = getIntent();
+        tutoringPreparation = new TutoringCallPreparation(
+                MainActivity.getOrCreateClientId(this),
+                lesson.getStringExtra("unit_id"),
+                lesson.getStringExtra("topic_id"));
+    }
 
     static Intent replayCourseVideo(Context context, String chapterId, String topicId) {
         return new Intent(context, VideoPlayerActivity.class)
@@ -100,7 +133,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
-        tutoringVideoOpenedAt = SystemClock.elapsedRealtime();
+        tutoringVideoOpenedAt = getIntent().getLongExtra("lesson_open_ms", SystemClock.elapsedRealtime());
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_video_player);
         View root = findViewById(R.id.video_player_root);
@@ -161,15 +194,10 @@ public class VideoPlayerActivity extends AppCompatActivity {
             return;
         }
 
-        if (tutoring) {
-            Intent lesson = getIntent();
-            tutoringPreparation = new TutoringCallPreparation(
-                    MainActivity.getOrCreateClientId(this),
-                    lesson.getStringExtra("unit_id"),
-                    lesson.getStringExtra("topic_id"));
-        }
         if (catalogVideo) {
-            loadTutoringVideo();
+            if (!playHostedLesson(getIntent().getStringExtra("video_id"))) {
+                loadTutoringVideo(0, true, true);
+            }
             return;
         }
 
@@ -203,11 +231,56 @@ public class VideoPlayerActivity extends AppCompatActivity {
         startPlayback(playUrl);
     }
 
-    private void loadTutoringVideo() {
+    private boolean playHostedLesson(String videoId) {
+        String preferred = TutoringVideoSource.preferred(videoId);
+        if (preferred == null) return false;
+        defaultUrl = preferred;
+        JSONArray options = new JSONArray();
+        for (boolean original : new boolean[] { false, true }) {
+            String url = TutoringVideoSource.url(videoId, original);
+            if (url == null) continue;
+            java.util.Map<String, String> stream = new java.util.HashMap<>();
+            stream.put("definition", original ? "OD" : "LD");
+            stream.put("label", original ? "原画" : "流畅");
+            stream.put("format", "mp4");
+            stream.put("url", url);
+            options.put(new JSONObject(stream));
+        }
+        tutoringVideoStreams = options.toString();
+        parseStreams(tutoringVideoStreams);
+        setupQualityButton();
+        logVideoMilestone(TutoringVideoSource.hasOriginal(videoId) ? "source_original" : "source_single");
+        startPlayback(defaultUrl);
+        return true;
+    }
+
+    private boolean tryOrigin() {
+        if (!catalogVideo || triedOrigin || !TutoringVideoSource.isHosted(activeUrl)
+                || tutoringVideoClosed || isFinishing() || isDestroyed()) return false;
+        long positionMs = player == null ? 0 : player.getCurrentPosition();
+        boolean resume = player == null || player.getPlayWhenReady() || resumeTutoringPlayback;
+        boolean original = currentStreamIndex >= 0 && currentStreamIndex < streams.size()
+                && "OD".equalsIgnoreCase(streams.get(currentStreamIndex).definition);
+        logVideoMilestone("origin_fallback");
+        if (player != null) player.stop();
+        loadTutoringVideo(positionMs, resume, original);
+        return true;
+    }
+
+    private void loadTutoringVideo(long positionMs, boolean resume, boolean original) {
+        triedOrigin = true;
+        resolvingOrigin = true;
+        playbackReady = false;
+        loading.setVisibility(View.VISIBLE);
+        btnQuality.setEnabled(false);
+        mainHandler.removeCallbacks(prepareTimeoutRunnable);
+        mainHandler.postDelayed(prepareTimeoutRunnable, PREPARE_TIMEOUT_MS);
         Intent lesson = getIntent();
         TutoringVideoCatalog.findVideo(lesson.getStringExtra("chapter_id"),
                 lesson.getStringExtra("topic_id")).thenAccept(video -> mainHandler.post(() -> {
-            if (tutoringVideoClosed || isFinishing() || isDestroyed()) return;
+            if (!resolvingOrigin || tutoringVideoClosed || isFinishing() || isDestroyed()) return;
+            resolvingOrigin = false;
+            btnQuality.setEnabled(true);
             if (video == null) {
                 showErrorAndFinish("暂时无法加载课程视频");
                 return;
@@ -218,27 +291,32 @@ public class VideoPlayerActivity extends AppCompatActivity {
             tutoringVideoStreams = renditions == null ? null : renditions.toString();
             parseStreams(tutoringVideoStreams);
             for (StreamItem stream : streams) {
-                if ("OD".equalsIgnoreCase(stream.definition)) {
+                if (original && "OD".equalsIgnoreCase(stream.definition)) {
                     defaultUrl = stream.url;
                     break;
                 }
             }
             setupQualityButton();
-            startPlayback(defaultUrl);
+            startPlayback(defaultUrl, positionMs, resume);
         }));
     }
 
     private void showVideoCover(String asset) {
         if (asset == null || !asset.matches("assets/images/tutoring/[a-z0-9.-]+")) return;
-        try (InputStream input = getAssets().open("flutter_assets/" + asset)) {
-            android.graphics.Bitmap cover = BitmapFactory.decodeStream(input);
-            if (cover != null) {
-                videoCover.setImageBitmap(cover);
-                videoCover.setVisibility(View.VISIBLE);
+        android.content.res.AssetManager assets = getApplicationContext().getAssets();
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try (InputStream input = assets.open("flutter_assets/" + asset)) {
+                android.graphics.Bitmap cover = BitmapFactory.decodeStream(input);
+                if (cover == null) return;
+                mainHandler.post(() -> {
+                    if (firstFrameLogged || tutoringVideoClosed || isFinishing() || isDestroyed()) return;
+                    videoCover.setImageBitmap(cover);
+                    videoCover.setVisibility(View.VISIBLE);
+                });
+            } catch (IOException ignored) {
+                // Older deep links can open the video without a local cover.
             }
-        } catch (IOException ignored) {
-            // Older deep links can open the video without a local cover.
-        }
+        });
     }
 
     private void logVideoMilestone(String stage) {
@@ -250,6 +328,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
 
     private void finishTutoringVideo() {
         if (isFinishing()) return;
+        prepareCall();
         tutoringVideoClosed = true;
         mainHandler.removeCallbacks(prepareTimeoutRunnable);
         releasePlayer();
@@ -339,7 +418,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
     private void switchStream(int newIndex) {
         if (newIndex < 0 || newIndex >= streams.size()) return;
         StreamItem target = streams.get(newIndex);
-        if (target.url.equals(getCurrentUrl())) {
+        if (target.url.equals(activeUrl)) {
             currentStreamIndex = newIndex;
             updateQualityLabel();
             return;
@@ -351,28 +430,32 @@ public class VideoPlayerActivity extends AppCompatActivity {
         }
         currentStreamIndex = newIndex;
         updateQualityLabel();
-        startPlayback(target.url, positionMs);
-    }
-
-    private String getCurrentUrl() {
-        if (player == null) return "";
-        MediaItem item = player.getCurrentMediaItem();
-        if (item == null || item.requestMetadata == null || item.requestMetadata.mediaUri == null) return "";
-        return item.requestMetadata.mediaUri.toString();
+        startPlayback(target.url, positionMs, player == null || player.getPlayWhenReady());
     }
 
     private void startPlayback(String url) {
-        startPlayback(url, 0);
+        startPlayback(url, 0, true);
     }
 
-    private void startPlayback(String url, long positionMs) {
+    private void startPlayback(String url, long positionMs, boolean resume) {
         try {
+            activeUrl = url;
+            mainHandler.removeCallbacks(recoverStall);
+            playbackReady = false;
+            bufferingAt = 0;
             if (loading != null) loading.setVisibility(View.VISIBLE);
             if (errorText != null) errorText.setVisibility(View.GONE);
 
+            boolean hosted = TutoringVideoSource.isHosted(url);
+            boolean reused = false;
             if (player == null) {
-                player = new ExoPlayer.Builder(this).build();
-                playerView.setPlayer(player);
+                if (hosted && positionMs == 0) player = TutoringPlayerWarmup.take(url);
+                reused = player != null;
+                if (!reused) {
+                    player = catalogVideo || hosted ? TutoringPlayerWarmup.newPlayer(this)
+                            : new ExoPlayer.Builder(this).build();
+                }
+                playerView.setKeepContentOnPlayerReset(catalogVideo || hosted);
                 playerView.setControllerAutoShow(false);
                 playerView.setControllerShowTimeoutMs(3000);
                 // Hide controls initially; user taps screen to show them
@@ -385,22 +468,41 @@ public class VideoPlayerActivity extends AppCompatActivity {
                         if (!firstFrameLogged) {
                             firstFrameLogged = true;
                             logVideoMilestone("first_frame");
+                            mainHandler.postDelayed(() -> {
+                                if (tutoringVideoClosed || isFinishing() || isDestroyed()) return;
+                                prepareCall();
+                                if (catalogVideo && !triedOrigin) {
+                                    TutoringVideoCatalog.prefetch(getIntent().getStringExtra("chapter_id"));
+                                }
+                            }, 1200);
                         }
                     }
 
                     @Override
                     public void onPlaybackStateChanged(int playbackState) {
                         if (playbackState == Player.STATE_READY) {
+                            mainHandler.removeCallbacks(recoverStall);
+                            if (bufferingAt > 0) {
+                                logVideoMilestone("recovered_" + (SystemClock.elapsedRealtime() - bufferingAt) + "ms");
+                                bufferingAt = 0;
+                            }
+                            if (!playbackReady) logVideoMilestone("ready");
                             playbackReady = true;
                             mainHandler.removeCallbacks(prepareTimeoutRunnable);
                             if (loading != null) loading.setVisibility(View.GONE);
                             return;
                         }
                         if (playbackState == Player.STATE_BUFFERING) {
+                            if (playbackReady && bufferingAt == 0) {
+                                bufferingAt = SystemClock.elapsedRealtime();
+                                logVideoMilestone("rebuffer");
+                                mainHandler.postDelayed(recoverStall, 1800);
+                            }
                             if (loading != null) loading.setVisibility(View.VISIBLE);
                             return;
                         }
                         if (playbackState == Player.STATE_ENDED) {
+                            logVideoMilestone("ended");
                             if (tutoring) {
                                 finishTutoringVideo();
                             } else {
@@ -412,31 +514,54 @@ public class VideoPlayerActivity extends AppCompatActivity {
 
                     @Override
                     public void onPlayerError(PlaybackException error) {
+                        if (tryOrigin()) return;
                         showErrorAndFinish("视频播放失败");
                     }
 
                     @Override
+                    public void onIsPlayingChanged(boolean isPlaying) {
+                        if (isPlaying) logVideoMilestone("playing");
+                    }
+
+                    @Override
+                    public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+                        mainHandler.removeCallbacks(recoverStall);
+                        if (playWhenReady && isStalled()) mainHandler.postDelayed(recoverStall, 1800);
+                    }
+
+                    @Override
                     public void onIsLoadingChanged(boolean isLoading) {
-                        if (!playbackReady && loading != null) {
+                        if (!resolvingOrigin && !playbackReady && loading != null) {
                             loading.setVisibility(isLoading ? View.VISIBLE : View.GONE);
                         }
                     }
                 });
+                playerView.setPlayer(player);
             }
 
-            MediaItem mediaItem = new MediaItem.Builder()
-                    .setUri(Uri.parse(url))
-                    .build();
-            player.setMediaItem(mediaItem, positionMs);
+            if (!reused) {
+                MediaItem mediaItem = MediaItem.fromUri(Uri.parse(url));
+                if (hosted) {
+                    player.setMediaSource(TutoringVideoCache.media(this, null)
+                            .createMediaSource(mediaItem), positionMs);
+                } else {
+                    player.setMediaItem(mediaItem, positionMs);
+                }
+            }
             player.setRepeatMode(Player.REPEAT_MODE_OFF);
-            resumeTutoringPlayback = tutoring && !tutoringVisible;
-            player.setPlayWhenReady(!tutoring || tutoringVisible);
-            player.prepare();
-
-            playbackReady = false;
+            resumeTutoringPlayback = resume && !tutoringVisible;
+            player.setPlayWhenReady(resume && tutoringVisible);
+            if (!reused) player.prepare();
             mainHandler.removeCallbacks(prepareTimeoutRunnable);
-            mainHandler.postDelayed(prepareTimeoutRunnable, PREPARE_TIMEOUT_MS);
+            if (reused && player.getPlaybackState() == Player.STATE_READY) {
+                playbackReady = true;
+                loading.setVisibility(View.GONE);
+                logVideoMilestone("ready");
+            } else {
+                mainHandler.postDelayed(prepareTimeoutRunnable, hosted && catalogVideo ? 8000L : PREPARE_TIMEOUT_MS);
+            }
         } catch (Exception e) {
+            if (tryOrigin()) return;
             android.util.Log.e("VideoPlayer", "startPlayback exception", e);
             showErrorAndFinish("视频播放异常: " + e.getMessage());
         }
@@ -446,7 +571,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         tutoringVisible = true;
-        if (tutoring && player != null && resumeTutoringPlayback) {
+        if (player != null && resumeTutoringPlayback) {
             resumeTutoringPlayback = false;
             player.play();
         }
@@ -457,7 +582,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
         super.onStop();
         tutoringVisible = false;
         if (player != null) {
-            resumeTutoringPlayback = tutoring && player.getPlayWhenReady();
+            resumeTutoringPlayback = player.getPlayWhenReady();
             player.pause();
         }
     }
@@ -465,7 +590,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         android.util.Log.d("VideoPlayer", "onDestroy called");
-        mainHandler.removeCallbacks(prepareTimeoutRunnable);
+        mainHandler.removeCallbacksAndMessages(null);
         tutoringVideoClosed = true;
         if (tutoringPreparation != null) tutoringPreparation.cancelUnlessHandedOff();
         releasePlayer();

@@ -12,14 +12,16 @@ bool get hasNativeOralPractice =>
 
 const _oralPracticeChannel = MethodChannel('saypal/oral_practice');
 
-Future<void> prefetchTutoringVideoChapters(Iterable<String> chapters) async {
+Future<void> prefetchLessonVideos(Iterable<String> videoIds) async {
   if (!hasNativeOralPractice) return;
+  final ids = videoIds.where((id) => id.isNotEmpty).toSet().take(2).toList();
+  if (ids.isEmpty) return;
   try {
-    await _oralPracticeChannel.invokeMethod<void>('prefetchVideoChapters', {
-      'chapters': chapters.toSet().toList(),
+    await _oralPracticeChannel.invokeMethod<void>('prefetchLessonVideos', {
+      'videoIds': ids,
     });
   } on PlatformException {
-    // The player can request the chapter when the lesson opens.
+    // Preloading is optional. Tapping a lesson still starts normal playback.
   } on MissingPluginException {
     // An older host can still open the lesson normally.
   }
@@ -28,6 +30,7 @@ Future<void> prefetchTutoringVideoChapters(Iterable<String> chapters) async {
 Future<void> openTutoringLesson(TutoringLesson lesson) =>
     _oralPracticeChannel.invokeMethod<void>('openLesson', {
       'title': lesson.title,
+      'videoId': lesson.videoId,
       'chapterId': lesson.chapterId,
       'unitId': lesson.unitId,
       'topicId': lesson.topicId,

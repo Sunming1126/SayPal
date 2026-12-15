@@ -321,6 +321,7 @@ void main() {
     expect(openedLesson?.method, 'openLesson');
     expect(openedLesson?.arguments, {
       'title': '寻找教师办公室',
+      'videoId': 'teachers-office',
       'chapterId': 'chapter_03',
       'unitId': 'unit_03',
       'topicId': 'teachers office dialogue',

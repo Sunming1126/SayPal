@@ -13,6 +13,9 @@ const _mediaBaseUrl = String.fromEnvironment(
 );
 final _mediaBase = Uri.parse(_mediaBaseUrl);
 
+Uri lessonVideoUri(String id, {bool original = false}) =>
+    _mediaBase.resolve('${original ? 'original/' : ''}$id.mp4');
+
 final _onlineCatalogProvider = FutureProvider<List<VideoRoleplayLesson>>((
   ref,
 ) async {
@@ -106,10 +109,10 @@ class VideoRoleplayLesson {
   final List<String> objectives;
   final bool hasOriginal;
 
-  Uri get videoUri => _mediaBase.resolve('$id.mp4');
+  Uri get videoUri => lessonVideoUri(id);
   Uri get coverUri => _mediaBase.resolve('covers/$id.jpg');
   Uri? get originalVideoUri =>
-      hasOriginal ? _mediaBase.resolve('original/$id.mp4') : null;
+      hasOriginal ? lessonVideoUri(id, original: true) : null;
 
   Future<Uri?> resolveOrigin({required bool original}) async {
     if (_mediaBaseUrl != _defaultMediaBase) return null;

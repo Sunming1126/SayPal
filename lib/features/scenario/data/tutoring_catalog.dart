@@ -79,6 +79,8 @@ class TutoringLesson {
       : 'assets/images/tutoring/lesson-$id.webp';
   String get chapterId => 'chapter_0$chapter';
   String get unitId => 'unit_0$chapter';
+  bool get hasOriginalVideo =>
+      guide == null && !standaloneVideo && chapter == 1;
   String get videoId => switch (id) {
     _ when guide != null => throw StateError('Guided lessons have no video'),
     'snake-and-rat' => 'clever-rat',

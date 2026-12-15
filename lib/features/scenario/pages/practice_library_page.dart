@@ -123,8 +123,9 @@ class _LibraryBodyState extends State<_LibraryBody> {
   @override
   void initState() {
     super.initState();
-    if (widget.tutoring) {
-      unawaited(prefetchTutoringVideoChapters(['chapter_01']));
+    if (widget.tutoring && hasNativeOralPractice) {
+      final campus = tutoringThemes.firstWhere((theme) => theme.id == 'campus');
+      unawaited(prefetchLessonVideos([campus.videoLessons.first.videoId]));
     }
   }
 
