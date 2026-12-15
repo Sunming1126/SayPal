@@ -1,6 +1,7 @@
 """Shared, bounded practice catalog used by the local API only."""
 import json
 import re
+from functools import lru_cache
 from pathlib import Path
 from .learning_modes import learning_mode, reply_style
 
@@ -12,8 +13,22 @@ def _load(name):
         return json.load(source)
 
 
+@lru_cache(maxsize=1)
 def roleplays():
-    return {item['id']: item for item in _load('roleplay_catalog.json')['scenarios']}
+    """Read the bundled scripts once per server process, including legacy IDs."""
+    catalog = _load('roleplay_catalog.json')
+    scenes = {item['id']: item for item in catalog['scenarios']}
+    for category in catalog['categories']:
+        if 'additionalScenes' not in category:
+            continue
+        for row in _load(category['additionalScenes']):
+            if row['id'] in scenes:
+                raise ValueError('duplicate_roleplay_id')
+            default = row['variants'][row['defaultLevel']]
+            scenes[row['id']] = {
+                **row, **default, 'categoryId': category['id'], 'category': category['title'],
+            }
+    return scenes
 
 
 def courses():

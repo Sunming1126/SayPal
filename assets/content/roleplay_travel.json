@@ -1,0 +1,267 @@
+[
+  {
+    "id": "museum-tickets",
+    "featuredOrder": 1,
+    "title": "博物馆购票",
+    "icon": "museum",
+    "defaultLevel": "beginner",
+    "variants": {
+      "beginner": {
+        "imageAsset": "assets/images/roleplay/scenarios/museum-tickets-beginner.webp",
+        "learnerRole": "和家长一起参观的小朋友",
+        "aiRole": "耐心鼓励孩子的博物馆售票员",
+        "situation": "和家长去博物馆，在恐龙展和太空展中选一个，买两张票，最后向售票员道谢。",
+        "opening": "Hi! Dinosaurs or space?",
+        "objectives": [
+          "选恐龙展或太空展",
+          "给自己和家长买两张票",
+          "向售票员道谢"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:dinosaurs?|dinos?|space|outer space|planets?|rockets?)\\b"
+          ],
+          [
+            "(?:\\b(?:two|2) (?:admission )?(?:tickets?|passes?|for us|of us)\\b|^(?:yes,? )?(?:two|2)(?:,? please)?[.!?]*$|\\bone (?:adult|child|kid)(?: ticket)? and (?:one |a |an )?(?:adult|child|kid)\\b|\\bone for me and one for (?:my )?(?:mum|mom|dad|mother|father)\\b)"
+          ],
+          [
+            "\\b(?:thanks|thank you|thank you very much)\\b"
+          ]
+        ]
+      },
+      "intermediate": {
+        "imageAsset": "assets/images/roleplay/scenarios/museum-tickets-intermediate.webp",
+        "learnerRole": "带学生证来参观的中学生",
+        "aiRole": "熟悉票种的博物馆售票员",
+        "situation": "带着学生证来参观，先问学生优惠，再选入场时段并解释原因，最后问票里是否包含特展。",
+        "opening": "Hi! I see you have a student ID. What would you like to know about our tickets?",
+        "objectives": [
+          "询问学生票价或折扣",
+          "选上午或下午入场并说明原因",
+          "确认门票是否包含特展"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:do (?:you|students)|can (?:i|we)|could (?:i|we)|is there|are there|how much|what(?:'s| is| are)|does|is (?:the|a)|any (?:student|discounts?))\\b",
+            "\\b(?:students?(?:'s)?|school (?:id|card))\\b",
+            "\\b(?:discounts?|reduced|cheaper|(?:pay|cost) less|(?:ticket|entry|admission) prices?|tickets?|rates?|how much|price)\\b"
+          ],
+          [
+            "\\b(?:i(?:'d| would) (?:like|prefer)|i(?:'ll| will) (?:take|choose|come|go|book)|i (?:want|prefer|need)|can (?:we|i)|could (?:we|i)|we(?:'d| would) (?:like|prefer)|works? (?:best|better)|(?:morning|afternoon) (?:is|would be) better)\\b",
+            "\\b(?:morning|afternoon|before (?:noon|lunch)|after (?:noon|lunch)|a\\.?m|p\\.?m)\\b",
+            "\\b(?:because|since|so (?:i|we|that)|as (?:i|we)|i have to|i need to)\\b"
+          ],
+          [
+            "\\b(?:(?:special|temporary|featured|new|current) (?:exhibits?|exhibitions?|shows?|galler(?:y|ies)))\\b",
+            "\\b(?:includ(?:e[ds]?|ing)|cover(?:s|ed)?|cost extra|extra (?:fee|charge|ticket)|pay (?:extra|separately)|get (?:me|us) (?:in|into)|part of (?:the|my|our) ticket|come with)\\b"
+          ]
+        ]
+      },
+      "advanced": {
+        "imageAsset": "assets/images/roleplay/scenarios/museum-tickets-advanced.webp",
+        "learnerRole": "参观后要赶火车的大学生",
+        "aiRole": "可以协调候补和预约时段的博物馆票务员",
+        "situation": "中午的特展票已售罄。说明最晚离馆时间，比较候补与下一场预约，再敲定方案并核对费用。",
+        "opening": "The noon exhibition is sold out. What time do you need to leave the museum?",
+        "objectives": [
+          "说明最晚离馆时间",
+          "比较候补与预约下一场的时间差",
+          "选定方案并核对是否加收费用"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:leave|be out|head (?:back|out|off)|get (?:back|out)|depart|be gone|catch (?:a|my|the) train|be at the station)\\b",
+            "\\b(?:by|before|no later than|at the latest|at (?:about|around)? ?(?:[0-9]|one|two|three|four|five|six)\\w*)\\b",
+            "\\b(?:[0-9]{1,2}(?::[0-9]{2})?|noon|midday|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\b"
+          ],
+          [
+            "\\b(?:wait(?:ing)?[ -]?list|standby|cancell?ations?|wait(?:ing)? (?:in line|for (?:a )?(?:place|spot|ticket|seat)))\\b",
+            "\\b(?:(?:next|later|another|following|available) (?:available )?(?:time[ -]?)?(?:slot|session|entry|tour|show|admission|opening)|(?:book|reserv)\\w* (?:a |the )?(?:later|next|[0-9]+))\\b",
+            "\\b(?:earlier|sooner|quicker|faster|longer|better (?:chance|bet)|save (?:me )?time|less time|shorter|how (?:long|much time)|time difference)\\b"
+          ],
+          [
+            "\\b(?:i(?:'ll| will) (?:take|choose|join|book|try|go with)|i(?:'d| would) (?:like|prefer|rather)|(?:please|could you|can you|let's) (?:put|book|add|reserve|sign)|put me on|sign me up)\\b",
+            "\\b(?:slot|wait(?:ing)?[ -]?list|standby|session|next (?:entry|show|tour)|later (?:entry|show|tour)|cancell?ations?|(?:two|three|[0-9]+) (?:o'clock|p\\.?m))\\b",
+            "\\b(?:extra|additional|surcharge|fee|charge|same price|same rate|pay more|price difference|how much|cost)\\b"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "asking-directions",
+    "title": "问路找景点",
+    "icon": "map",
+    "defaultLevel": "beginner",
+    "variants": {
+      "beginner": {
+        "imageAsset": "assets/images/roleplay/scenarios/asking-directions-beginner.webp",
+        "learnerRole": "和家长一起逛公园的小朋友",
+        "aiRole": "温柔鼓励孩子的公园向导",
+        "situation": "和家长来到公园岔路口，告诉向导想看喷泉还是小桥，再问往左还是往右，最后道谢。",
+        "opening": "The fountain or the little bridge?",
+        "objectives": [
+          "说出想看喷泉还是小桥",
+          "问该往左还是往右",
+          "向向导道谢"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:fountains?|bridges?)\\b"
+          ],
+          [
+            "\\b(?:left or (?:to the |turn )?right|right or (?:to the |turn )?left|(?:do|should|can|shall) (?:i|we) (?:go|turn|walk|keep|take (?:a|the)) (?:to the )?(?:left|right)|(?:which|what) way|(?:is it|is that) (?:on |to )?(?:the )?(?:left|right)|(?:turn |go )?(?:left|right)\\s*\\?)\\b"
+          ],
+          [
+            "\\b(?:thanks|thank you|thanks a lot)\\b"
+          ]
+        ]
+      },
+      "intermediate": {
+        "imageAsset": "assets/images/roleplay/scenarios/asking-directions-intermediate.webp",
+        "learnerRole": "要和同学集合的中学生",
+        "aiRole": "在游客中心指路的工作人员",
+        "situation": "你要步行去钟楼和同学集合。问清路线，解释赶时间的原因，再复述一个地标和转弯方向。",
+        "opening": "Hi! Where are you trying to get to on foot?",
+        "objectives": [
+          "询问步行去钟楼的路线",
+          "问步行要多久并说明赶时间的原因",
+          "用路口或地标复述转弯方向"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:how (?:do|can|could|should|would) (?:i|we)|(?:could|can|would) you (?:show|tell|help|direct|give)|(?:which|what)(?:'s| is)? (?:the )?(?:best |quickest |shortest )?(?:way|route|path)|where (?:is|can|should)|(?:can|could|may) (?:i|we) (?:walk|get)|directions to)\\b",
+            "\\b(?:clock[ -]?tower)\\b",
+            "\\b(?:walk(?:ing)?|on foot|footpath|pedestrian|way to|directions to|get to)\\b"
+          ],
+          [
+            "\\b(?:how long|how (?:many minutes|much time)|(?:is it|would it be) (?:a |about )?(?:long|[0-9]+[ -]minute) walk|can (?:i|we) (?:get|make it) there in)\\b",
+            "\\b(?:meet(?:ing)?|catch (?:up|a|the|my)|class(?:mates)?|friends?|group|(?:in a )?hurry|(?:running |be |already )late|on time|(?:have|need) to be (?:there|back)|starts? (?:at|in|soon)|don't want to (?:miss|be late))\\b"
+          ],
+          [
+            "\\b(?:(?:turn|take|go|bear|keep|head|walk|make|on) (?:a |the |to the |my |your |first |second |third )?(?:left|right)|(?:first|second|third) (?:left|right)|(?:left|right) (?:at|after|before|past|by))\\b",
+            "\\b(?:(?:at|after|before|past|by|near|beside|opposite|beyond|next to|when (?:i|we) (?:reach|see|get to)) (?:the |a |an |that |this )?(?:[a-z]+ ){0,2}(?:library|crossing|crossroads|intersection|junction|lights?|corner|cafe|shop|store|bakery|bank|bridge|park|square|statue|fountain|museum|station|church|school|hotel|market|pharmacy|roundabout|road|street|stop|sign|gate|restaurant|office|bookshop|bookstore|tower|hall))\\b"
+          ]
+        ]
+      },
+      "advanced": {
+        "imageAsset": "assets/images/roleplay/scenarios/asking-directions-advanced.webp",
+        "learnerRole": "要赶上古堡导览的大学生",
+        "aiRole": "熟悉临时绕行方案的游客中心向导",
+        "situation": "去古堡的桥临时封闭。说明导览的时间限制，比较步行绕路和乘渡船的耗时，再敲定路线和出发点。",
+        "opening": "The bridge to the castle is closed today. What time does your tour start?",
+        "objectives": [
+          "说明古堡导览的时间限制",
+          "比较步行绕路与乘渡船的耗时",
+          "选好路线并问清从哪里出发"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:tour|guide|castle|reservation|booking|(?:get|be|arrive|make it) (?:there|at the castle|to the castle))\\b",
+            "\\b(?:(?:starts?|begins?|leaves?|scheduled|booked|due|meet|meeting) (?:at |for |in )?|(?:by|before|at|in|for|until|within|only have|got) (?:about |around |just |another |the )?(?:[0-9]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|half|a quarter|twenty|thirty|forty|fifteen|an hour))\\b",
+            "\\b(?:[0-9]+|noon|midday|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|minutes?|hour)\\b"
+          ],
+          [
+            "\\b(?:ferr(?:y|ies)|boat)\\b",
+            "\\b(?:walk(?:ing)?|on foot|detour|long way|footpath|going (?:around|round)|riverside path)\\b",
+            "\\b(?:faster|quicker|slower|longer|earlier|sooner|shorter|time (?:would|could|difference|do|can|will)|save (?:me |us )?(?:much |any |more |some )?time|how (?:long|many minutes|much time)|take less time|takes? more time|less time)\\b"
+          ],
+          [
+            "\\b(?:i(?:'ll| will) (?:take|go|walk|catch|use|choose|follow|try)|i(?:'d| would) (?:like|prefer|rather)|let(?:'s| us) (?:take|go|walk|use)|i(?:'m| am) (?:going|taking|walking)|i (?:prefer|choose)|(?:ferry|detour|walk|boat) (?:sounds|works|seems|looks))\\b",
+            "\\b(?:ferry|boat|walk(?:ing)?|detour|on foot|footpath|riverside path)\\b",
+            "\\b(?:where (?:do|should|can|could|would|does|is|exactly|will)|where's|which (?:pier|dock|landing|path|street|road|way|stop|gate|trail|side|entrance)|how (?:do|can|could) (?:i|we) (?:find|get to|reach)|(?:starting|boarding|departure) point)\\b"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "train-ticket",
+    "title": "火车站购票",
+    "icon": "train",
+    "defaultLevel": "intermediate",
+    "variants": {
+      "beginner": {
+        "imageAsset": "assets/images/roleplay/scenarios/train-ticket-beginner.webp",
+        "learnerRole": "和家长坐火车出游的小朋友",
+        "aiRole": "亲切鼓励孩子的火车站售票员",
+        "situation": "和家长坐火车去玩。选海边或山里，再挑靠窗或靠过道的座位，最后问在哪个站台上车。",
+        "opening": "The beach or the mountains?",
+        "objectives": [
+          "说出想去海边还是山里",
+          "选择靠窗或靠过道的座位",
+          "问在哪个站台上车"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:beach|seaside|sea|coast|ocean|mountains?|hills?)\\b"
+          ],
+          [
+            "\\b(?:window|aisle|by the glass|next to the window)\\b"
+          ],
+          [
+            "\\b(?:which (?:train )?(?:platform|track)|what (?:train )?(?:platform|track)|where (?:do|can|should) (?:i|we) (?:get on|board|catch|take)|where(?:'s| is) (?:our|my|the) (?:platform|train|track)|(?:platform|track) (?:number|please)|(?:platform|track)\\s*\\?)\\b"
+          ]
+        ]
+      },
+      "intermediate": {
+        "imageAsset": "assets/images/roleplay/scenarios/train-ticket-intermediate.webp",
+        "learnerRole": "周末去约克比赛的中学生",
+        "aiRole": "帮学生查时刻表的售票员",
+        "situation": "周末去约克参加中午的比赛。买一张往返票，解释为什么想坐早班车，再问清发车站台。",
+        "opening": "Good morning! Where are you going, and do you need a single or a return ticket?",
+        "objectives": [
+          "用完整句购买去约克的往返票",
+          "要求坐早班车并说明原因",
+          "询问列车从哪个站台出发"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:i(?:'d| would) like|i (?:want|need)|i(?:'ll| will) (?:take|buy|get|have)|(?:can|could|may) i (?:have|get|buy|book)|i(?:'m| am) (?:going|travelling|traveling|heading|looking for)|can you (?:book|get))\\b",
+            "\\b(?:return|round[ -]?trip|there and back|both ways|two[ -]way)\\b",
+            "\\b(?:york)\\b"
+          ],
+          [
+            "\\b(?:early|earlier|morning|first (?:train|service|one)|before (?:noon|lunch|midday)|(?:[5-9]|10|11|five|six|seven|eight|nine|ten|eleven)(?::[0-9]{2})? (?:a\\.?m|o'clock|train|service))\\b",
+            "\\b(?:i(?:'d| would) (?:like|prefer|rather)|i (?:need|want|prefer|have to)|(?:can|could|may) (?:i|we)|(?:could|can|would) you|is there|i(?:'ll| will) (?:take|catch)|(?:train|service) (?:is|would be) better)\\b",
+            "\\b(?:because|since|so (?:that|i|we)|as (?:i|we|my|the)|(?:match|game|competition|tournament|race) (?:starts?|begins?|is|kicks)|(?:have|need|got) to (?:arrive|be there|get there|make it|reach))\\b"
+          ],
+          [
+            "\\b(?:platform|track)\\b",
+            "\\b(?:which|what|where|(?:tell|show|confirm|know|check) (?:me |us )?(?:the |my |our )?(?:platform|track)|does (?:it|the train|my train) (?:leave|depart|go) (?:from|on))\\b"
+          ]
+        ]
+      },
+      "advanced": {
+        "imageAsset": "assets/images/roleplay/scenarios/train-ticket-advanced.webp",
+        "learnerRole": "列车取消后需要改签的大学生",
+        "aiRole": "能办理改签的车站票务员",
+        "situation": "列车临时取消。说明最晚到达时间，比较改乘直达车与换乘的利弊，再确认改签和误车保障。",
+        "opening": "Your train has been cancelled. When do you absolutely need to arrive?",
+        "objectives": [
+          "说明最晚到达时间",
+          "比较直达和换乘的时间或风险",
+          "确认改签并询问错过接驳车怎么办"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:arriv(?:e|al|ing)|get (?:there|in|to)|reach|be (?:there|in|at)|make it|be back|deadline)\\b",
+            "\\b(?:by|before|no later than|at the latest|latest|deadline|at (?:the )?very latest)\\b",
+            "\\b(?:[0-9]+|noon|midnight|midday|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|o'clock|p\\.?m|a\\.?m)\\b"
+          ],
+          [
+            "\\b(?:direct|non[ -]?stop|without (?:a )?(?:change|changing|transfer))\\b",
+            "\\b(?:chang(?:e|ing) (?:of )?trains?|connect(?:ing|ion|ions)|transfer(?:s|ring)?|with (?:a |one )?change|indirect|switch(?:ing)? trains?)\\b",
+            "\\b(?:sooner|longer|faster|quicker|later|earlier|safer|risk(?:s|y|ier)?|reliab\\w*|how long|how much time|minutes?|tight|delays?|saves? (?:me )?time|less time|on time)\\b"
+          ],
+          [
+            "\\b(?:i(?:'ll| will) (?:take|go with|choose|use|try)|i(?:'d| would) (?:like|prefer|rather)|(?:please|could you|can you|would you) (?:book|change|switch|rebook|put|move|reserve)|(?:rebook|book|put|switch|move) me)\\b",
+            "\\b(?:(?:miss(?:ed|ing)?|fail to (?:catch|make)|(?:don't|can't|cannot|do not) (?:catch|make)|(?:train|service) (?:is |runs? )?(?:late|delayed)|delay(?:ed|s)?))\\b",
+            "\\b(?:connection|connecting train|next (?:train|service)|second (?:train|leg)|onward (?:train|journey)|transfer)\\b",
+            "\\b(?:what (?:if|happens|would|will|can|should|do)|how (?:can|do|would)|(?:am|are|would|will|can|could|do) (?:i|we|you|my|the)|is (?:there|it|my|the)|protected|cover(?:ed)?|guarantee(?:d)?)\\b"
+          ]
+        ]
+      }
+    }
+  }
+]

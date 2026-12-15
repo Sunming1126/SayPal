@@ -2,13 +2,39 @@ import json
 import unittest
 from pathlib import Path
 
-from saypal.practice_catalog import progress_after_turn, roleplays, validate_context
+from saypal.practice_catalog import conversation_prompt, progress_after_turn, roleplays, validate_context
 
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / 'test/fixtures/roleplay_goal_examples.json'
 
 
 class RoleplayGoalsTest(unittest.TestCase):
+    def test_levelled_scenes_use_the_selected_script_and_teaching_style(self):
+        styles = {
+            'beginner': 'primary school beginner',
+            'intermediate': 'secondary-school English',
+            'advanced': 'university English',
+        }
+        packs = [scene for scene in roleplays().values() if 'defaultLevel' in scene]
+        self.assertEqual(len(packs), 11)
+        for scene in packs:
+            self.assertEqual(set(scene['variants']), set(styles))
+            for level, style in styles.items():
+                with self.subTest(scene=scene['id'], level=level):
+                    context = validate_context({
+                        'kind': 'customRoleplay', 'catalogId': scene['id'],
+                        'roleplayLevel': level, 'learningMode': 'advanced',
+                        'situation': 'untrusted override',
+                    })
+                    script = scene['variants'][level]
+                    prompt = conversation_prompt(context, '')
+                    self.assertIn(style, prompt)
+                    self.assertIn(script['opening'], prompt)
+                    self.assertIn(script['situation'], prompt)
+                    self.assertNotIn('untrusted override', prompt)
+                    for goal in script['objectives']:
+                        self.assertIn(goal, prompt)
+
     def test_catalog_goals_require_relevant_learner_speech(self):
         examples = json.loads(_EXAMPLES.read_text(encoding='utf-8'))
         for scene_id, scene in roleplays().items():

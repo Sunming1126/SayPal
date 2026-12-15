@@ -1,0 +1,349 @@
+[
+  {
+    "id": "supermarket-shopping",
+    "title": "超市购物",
+    "icon": "shopping_cart",
+    "defaultLevel": "beginner",
+    "variants": {
+      "beginner": {
+        "imageAsset": "assets/images/roleplay/scenarios/supermarket-shopping-beginner.webp",
+        "learnerRole": "帮忙买早餐的小朋友",
+        "aiRole": "陪你逛超市的家长",
+        "situation": "一起把早餐装进小篮子。先选牛奶或面包，再说要几份，最后向帮忙的家长道谢。",
+        "opening": "Let’s pick breakfast! Milk or bread?",
+        "objectives": [
+          "选牛奶或面包",
+          "说出想买的数量",
+          "向家长道谢"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:milk|bread|toast|rolls?|buns?)\\b"
+          ],
+          [
+            "\\b(?:one|two|three|four|five|six|[1-6]|a (?:carton|bottle|loaf|bag|pack)|a pair|a couple|a dozen)\\b"
+          ],
+          [
+            "\\b(?:thanks|thank you|thank you so much|thank you very much)\\b"
+          ]
+        ]
+      },
+      "intermediate": {
+        "imageAsset": "assets/images/roleplay/scenarios/supermarket-shopping-intermediate.webp",
+        "learnerRole": "为班级野餐采购的中学生",
+        "aiRole": "熟悉货架的超市店员",
+        "situation": "野餐要做三明治。问店员食材在哪，比较两种包装的价格，再根据人数或预算选一包。",
+        "opening": "Hi! What do you need for your picnic?",
+        "objectives": [
+          "用完整问句询问三明治食材的位置",
+          "询问哪种包装更划算",
+          "选一包并根据人数或预算说明理由"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:where (?:can|could|will|would|do|should|might|is|are)|where(?:'s| the| your)|(?:what|which) (?:aisle|section|shelf)|(?:can|could|would) you (?:help me )?(?:find|show|tell|point|direct))\\b",
+            "\\b(?:bread|cheese|ham|lettuce|tomatoes|tomato|chicken|tuna|butter|mayo(?:nnaise)?|sandwich(?:es)?|rolls?|cucumbers?)\\b"
+          ],
+          [
+            "\\b(?:which|what|how much|is (?:it|the|this|that|one)|are (?:these|those)|do(?:es)? (?:the|these|those|this|that)|can you|could you)\\b",
+            "\\b(?:cheaper|better (?:value|deal|buy|price)|cost(?:s)? less|more (?:expensive|economical|affordable)|price difference|difference in price|per (?:slice|piece|pack|item|kilo|gram|ounce)|save (?:me |us )?(?:more|money))\\b"
+          ],
+          [
+            "\\b(?:i(?:'ll| will) (?:take|buy|get|choose|go (?:with|for)|pick)|i(?:'d| would) (?:like|prefer|choose)|let's (?:take|buy|get|choose|go (?:with|for)|pick)|i (?:want|prefer|choose)|we(?:'ll| will) (?:take|buy|get|choose|go (?:with|for)))\\b",
+            "\\b(?:small(?:er)?|big(?:ger)?|large(?:r)?|family[- ]size(?:d)?|single|double|bulk|(?:this|that|first|second|cheaper) (?:one|pack|bag)|pack of|(?:six|eight|ten|twelve|[0-9]+)[- ](?:slice|pack))\\b",
+            "\\b(?:because|since|so (?:i|we|it|that|there|my|the)|as (?:i|we|it|that|there|my|the)|for (?:just )?(?:the )?(?:two|three|four|five|six|us|our|a))\\b",
+            "\\b(?:of us|people|friends|classmates|our (?:class|group|team)|for (?:us|two|three|four|five|six|[0-9]+)|enough|budget|afford|money|costs?|cheap(?:er)?|save|spend|dollars?|less expensive|too much|too many|only (?:need|have))\\b"
+          ]
+        ]
+      },
+      "advanced": {
+        "imageAsset": "assets/images/roleplay/scenarios/supermarket-shopping-advanced.webp",
+        "learnerRole": "为宿舍采购的大学生",
+        "aiRole": "负责自助结账的店员",
+        "situation": "麦片的结账价比货架促销价高。请店员核对优惠条件，协商改价或退掉商品，再确认总额。",
+        "opening": "You wanted me to check something on your receipt. What looks wrong?",
+        "objectives": [
+          "指出麦片的结账价和标价不一致",
+          "询问享受促销价需要满足什么条件",
+          "提出改价或退货，并核对最终金额"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:cereal|granola|oats|muesli)\\b",
+            "\\b(?:(?:shelf|price) (?:tag|label|price)|on the shelf|on sale|discount|offer|promotion|marked|advertised|sign (?:says|said)|special price)\\b",
+            "\\b(?:charged|rang up|rings up|scanned|scans|came (?:up|to)|receipt|checkout|more than|higher|different|doesn't match|didn't match|overcharged|full price)\\b"
+          ],
+          [
+            "\\b(?:do i|do we|does|is (?:this|that|the|it|there)|are (?:there|these)|would i|what|how (?:do|many|can)|can (?:i|you|we)|could (?:i|you|we)|must i|who (?:gets|qualifies))\\b",
+            "\\b(?:loyalty|member(?:s|ship)?|rewards?|card|coupon|voucher|(?:buy|purchase) (?:two|[0-9]+|more|both)|minimum|qualify|eligible|conditions?|requirements?|apply|only for|need to buy|buy one get one|how many)\\b"
+          ],
+          [
+            "\\b(?:could you|would you|can you|could i|can i|please|i(?:'d| would) (?:like|prefer)|let's|i(?:'ll| will))\\b",
+            "\\b(?:adjust|correct|match|honou?r|apply|fix|refund|return|take (?:it|that|the cereal|this|the item) off|remove|cancel|void|put (?:it|that|the cereal) back|charge (?:me )?the (?:sale|listed|lower))\\b",
+            "\\b(?:total|how much|final (?:amount|price|cost)|what (?:do i|would i|will i|i) (?:owe|pay)|balance|amount due|that comes to)\\b"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "clothes-shopping",
+    "title": "服装店试穿",
+    "icon": "checkroom",
+    "defaultLevel": "intermediate",
+    "variants": {
+      "beginner": {
+        "imageAsset": "assets/images/roleplay/scenarios/clothes-shopping-beginner.webp",
+        "learnerRole": "挑新衣服的小朋友",
+        "aiRole": "亲切的服装店店员",
+        "situation": "镜子前有红、蓝两件 T 恤。选喜欢的颜色，问能不能试穿，再告诉店员合不合身。",
+        "opening": "Hi! A red T-shirt or a blue one?",
+        "objectives": [
+          "说出喜欢的颜色",
+          "问能不能试穿",
+          "说出合身或哪里不合适"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:red|blue|green|yellow|pink|purple|orange|black|white)\\b"
+          ],
+          [
+            "\\b(?:(?:can|could|may) i (?:try|put|wear)|(?:try|put) (?:it|this|that|one|the shirt|the t[- ]?shirt) on|try (?:it|this|that) on|try (?:it|this|that),? please|try on)\\b"
+          ],
+          [
+            "\\b(?:fits?|too (?:big|small|long|short|tight|loose)|just right|perfect(?:ly)?|not (?:too )?(?:big|small|bad|tight|loose)|right size|doesn't fit|does not fit)\\b"
+          ]
+        ]
+      },
+      "intermediate": {
+        "imageAsset": "assets/images/roleplay/scenarios/clothes-shopping-intermediate.webp",
+        "learnerRole": "挑春游夹克的中学生",
+        "aiRole": "在试衣间外帮忙的店员",
+        "situation": "为春游挑一件夹克。先请求试穿，说出哪里不合身并换尺码，最后说明买不买以及原因。",
+        "opening": "Looking for a jacket for your school trip? How can I help?",
+        "objectives": [
+          "用完整句请求试穿夹克",
+          "描述不合身的地方并要求换尺码",
+          "决定买不买，并解释原因"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:(?:can|could|may|might) i|i(?:'d| would) like|i want|would (?:it be (?:possible|ok|okay)|you mind)|is it (?:ok|okay|possible))\\b",
+            "\\b(?:try|put on|see how)\\b",
+            "\\b(?:jacket|coat|windbreaker|hoodie|this one|that one)\\b"
+          ],
+          [
+            "\\b(?:too (?:short|long|small|big|tight|loose|narrow|wide|baggy|snug)|does(?:n't| not) fit|sleeves? (?:feel|are|is|seem)|tight (?:on|around|across)|loose (?:on|around)|not (?:big|small|long|short|loose|tight) enough)\\b",
+            "\\b(?:(?:size (?:up|down|larger|bigger|smaller|[a-z]|[0-9]+))|(?:a |one |the |another )?(?:larger|bigger|smaller|different|next|other) (?:size|one|jacket)|(?:try|have|get|in|try it in) (?:a |an |the |it in )?(?:small|medium|large|extra[- ]large|xl|[sml])|(?:go|move) (?:up|down))\\b"
+          ],
+          [
+            "\\b(?:i(?:'ll| will) (?:take|buy|get|choose|go (?:with|for)|pick)|i(?:'d| would) (?:like|prefer|choose)|let's (?:take|buy|get|choose|go (?:with|for)|pick)|i (?:want|prefer|choose)|we(?:'ll| will) (?:take|buy|get|choose|go (?:with|for))|i(?:'ll| will) (?:pass|leave|skip|keep looking)|i (?:won't|will not|don't think i(?:'ll| will)|don't want to|am not going to) (?:take|buy|get)|i(?:'m| am) going to (?:take|buy|get)|i(?:'m| am) not buying|i(?:'d| would) rather (?:pass|keep looking)|i(?:'m| am) going to pass)\\b",
+            "\\b(?:because|since|as (?:it|this|the|i)|so i|that(?:'s| is) why)\\b"
+          ]
+        ]
+      },
+      "advanced": {
+        "imageAsset": "assets/images/roleplay/scenarios/clothes-shopping-advanced.webp",
+        "learnerRole": "准备面试的大学生",
+        "aiRole": "处理售后问题的店员",
+        "situation": "面试前发现西装外套开线。说明问题和时间限制，争取及时换货，并协商缺码时的备选方案。",
+        "opening": "I see you’ve brought the blazer back. What happened?",
+        "objectives": [
+          "说明外套哪里出现了质量问题",
+          "交代面试期限并请求及时换货",
+          "说明缺码时希望店员如何处理"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:seam|stitch(?:ing|es)?|lining|sleeve|cuff|shoulder|pocket|blazer|jacket|button)\\b",
+            "\\b(?:came (?:apart|off|loose|undone)|coming (?:apart|off|loose|undone)|split|torn|tear|ripped|unravell?ing|opened up|loose|frayed|hole|falling (?:off|apart)|fell off|missing|broken|undone|damaged)\\b"
+          ],
+          [
+            "\\b(?:interview|appointment|meeting)\\b",
+            "\\b(?:tomorrow|today|tonight|this (?:morning|afternoon|evening|week)|before|by (?:[0-9]+|noon|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|in (?:a|two|three|[0-9]+) (?:hours?|days?)|next (?:week|monday|tuesday|wednesday|thursday|friday|saturday|sunday))\\b",
+            "\\b(?:exchange|swap|replace(?:ment)?|another (?:one|blazer|jacket)|new (?:one|blazer|jacket)|trade (?:it|this) in)\\b"
+          ],
+          [
+            "\\b(?:(?:if|unless|in case|assuming|since|given that)|what (?:if|about))\\b",
+            "\\b(?:(?:my|the same|this|that|right|correct) size|out of stock|sold out|unavailable|none left|(?:don't|do not|can't|cannot) (?:have|find|get)|no (?:more|replacement|stock))\\b",
+            "\\b(?:refund|money back|another (?:store|branch|shop|style|colou?r)|different (?:style|branch|colou?r|model)|store credit|repair|fix|tailor|alter(?:ations?)?|delivery|ship|order (?:it|one)|borrow|rent|loan)\\b"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "restaurant-meal",
+    "title": "餐厅点餐",
+    "icon": "restaurant",
+    "defaultLevel": "beginner",
+    "variants": {
+      "beginner": {
+        "imageAsset": "assets/images/roleplay/scenarios/restaurant-meal-beginner.webp",
+        "learnerRole": "和家人吃饭的小朋友",
+        "aiRole": "热情的餐厅服务员",
+        "situation": "在菜单上选米饭或面条，再选水或果汁。服务员把餐点送来时，记得说声谢谢。",
+        "opening": "Welcome! Would you like rice or noodles?",
+        "objectives": [
+          "选米饭或面条",
+          "选水或果汁",
+          "向送餐的服务员道谢"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:rice|noodles?|pasta|spaghetti)\\b"
+          ],
+          [
+            "\\b(?:water|juice|lemonade|milk)\\b"
+          ],
+          [
+            "\\b(?:thanks|thank you|many thanks)\\b"
+          ]
+        ]
+      },
+      "intermediate": {
+        "imageAsset": "assets/images/roleplay/scenarios/restaurant-meal-intermediate.webp",
+        "learnerRole": "和同学吃午餐的中学生",
+        "aiRole": "介绍午餐套餐的服务员",
+        "situation": "点一份午餐，说明想怎样调整酱料以及原因，再确认套餐里是否包含饮料。",
+        "opening": "Today we have chicken wraps and pasta. What would you like for lunch?",
+        "objectives": [
+          "用完整句点一份主食",
+          "提出酱料要求并说明原因",
+          "询问午餐套餐是否含饮料"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:i(?:'d| would) like|i(?:'ll| will) (?:have|take|order|get|try|go (?:with|for))|i want|(?:can|could|may) i (?:have|get|order|try)|i think i(?:'ll| will)|i(?:'m| am) going (?:with|for|to order))\\b",
+            "\\b(?:wraps?|pasta|spaghetti|sandwich(?:es)?|burgers?|noodles?|rice|pizza|chicken|lasagn[ae]|salad|fish|main (?:course|dish))\\b"
+          ],
+          [
+            "\\b(?:sauce|dressing|ketchup|mayo(?:nnaise)?|mustard|chilli|chili|gravy)\\b",
+            "\\b(?:on the side|separate(?:ly)?|without|no|less|more|extra|hold|leave (?:off|out)|skip|light on|a little|a bit less|not too much|instead|half|change|swap|mild(?:er)?)\\b",
+            "\\b(?:because|since|as (?:i|it|we|the)|so (?:i|we|it)|i(?:'m| am) (?:allergic|sensitive)|i (?:can't|cannot|don't) (?:eat|have|handle|like))\\b"
+          ],
+          [
+            "\\b(?:(?:do|does|is|are|will|would|can|could|what|which) (?:the|this|that|it|i|we|you|a|an|any|my|lunch|our|drinks?|beverages?|juice|water|soda|soft drinks?))\\b",
+            "\\b(?:come with|comes with|include(?:s|d)?|part of|extra|free|cost more|pay (?:extra|separately)|get (?:a )?drink with)\\b",
+            "\\b(?:drinks?|beverages?|juice|water|soda|cola|lemonade|tea)\\b"
+          ]
+        ]
+      },
+      "advanced": {
+        "imageAsset": "assets/images/roleplay/scenarios/restaurant-meal-advanced.webp",
+        "learnerRole": "为同学聚餐点单的大学生",
+        "aiRole": "熟悉后厨出餐时间的服务员",
+        "situation": "蔬菜咖喱售罄，同学们还要赶课。询问素食替代菜，比较出餐速度，敲定菜品和最迟上菜时间。",
+        "opening": "We’re out of vegetable curry. What else would work for your group?",
+        "objectives": [
+          "询问还有哪些不含肉的主菜",
+          "比较两道菜的出餐速度",
+          "确认最终点的菜和最迟上菜时间"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:what|which|could (?:you|we|i)|can (?:you|we|i)|is there|are there|do you (?:have|offer|serve)|would you|any other)\\b",
+            "\\b(?:vegetarian|vegan|meat[- ]?free|without (?:any )?(?:meat|chicken|fish)|no meat|plant[- ]based|veggie|doesn't (?:have|contain) meat|no (?:fish or meat|meat or fish))\\b"
+          ],
+          [
+            "\\b(?:quicker|faster|earlier|sooner|less time|longer|quickest|fastest|ready first|first to (?:arrive|come out)|shorter wait|more time)\\b",
+            "\\b(?:than|or|between|compared (?:with|to)|which (?:one|dish|of|would|will|can|could|is|takes|comes)|(?:the )?two|versus|vs)\\b",
+            "\\b(?:pasta|soup|salad|tofu|rice|risotto|noodles|pizza|wrap|curry|mushroom|dish(?:es)?|options?|which (?:one|of|would|will|can|is|takes|comes)|either|main(?:s)?|wraps?|sandwich(?:es)?|dumplings|rolls?|stir[- ]fry|burger|vegetables?|lentils?|bean(?:s)?)\\b"
+          ],
+          [
+            "\\b(?:(?:we|i)(?:'ll| will) (?:take|have|order|get|go (?:with|for)|choose)|(?:we|i)(?:'d| would) like|let's (?:order|go (?:with|for)|take|have|choose)|(?:can|could|may) (?:we|i) (?:get|have|order)|please (?:bring|make|serve|put us down for))\\b",
+            "\\b(?:pasta|soup|salad|tofu|rice|risotto|noodles|pizza|wraps?|curry|mushroom|veggie|vegetarian|first (?:one|option)|second (?:one|option)|faster (?:one|option))\\b",
+            "\\b(?:(?:by|before|within|in|no later than|under) (?:the next )?(?:[0-9]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|half|a quarter|noon|midday|class|our (?:next )?class|we (?:leave|go)|an hour)|(?:minutes?|o'clock) (?:at (?:the )?latest|or less|max(?:imum)?))\\b"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "movie-plans",
+    "featuredOrder": 3,
+    "title": "约朋友看电影",
+    "icon": "movie",
+    "defaultLevel": "intermediate",
+    "variants": {
+      "beginner": {
+        "imageAsset": "assets/images/roleplay/scenarios/movie-plans-beginner.webp",
+        "learnerRole": "约朋友看动画片的小学生",
+        "aiRole": "一起选电影的好朋友",
+        "situation": "和朋友一起看海报，选动物或太空动画片，再约好周六还是周日去看，最后确认约定。",
+        "opening": "Look at the posters! Animals or space?",
+        "objectives": [
+          "选一部动物或太空动画片",
+          "和朋友选定周六或周日",
+          "开心地确认约定"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:animals?|space|pets?|dogs?|cats?|pandas?|zoo|rockets?|planets?|stars?|astronauts?|dinosaur(?:s)?|aliens?)\\b"
+          ],
+          [
+            "\\b(?:saturday|sunday|sat(?:urday)? morning|sun(?:day)? morning)\\b"
+          ],
+          [
+            "\\b(?:let's go|let us go|yes|ok(?:ay)?|sure|great|cool|sounds (?:great|good|fun)|deal|see you|it's a (?:date|plan)|can't wait|that works|all right|alright|yay)\\b"
+          ]
+        ]
+      },
+      "intermediate": {
+        "imageAsset": "assets/images/roleplay/scenarios/movie-plans-intermediate.webp",
+        "learnerRole": "想约同学周六看电影的中学生",
+        "aiRole": "正在商量周末安排的同学",
+        "situation": "想约同学周六看电影。邀请对方看你喜欢的片子，解释为什么选这个时段，再约好在哪儿碰头。",
+        "opening": "I’m free on Saturday. What would you like to do?",
+        "objectives": [
+          "邀请同学看某一类电影",
+          "选一个时段并说明理由",
+          "说清楚在影院的碰头地点"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:would you (?:like|want)|do you (?:want|feel like)|shall we|could we|can we|let's|let us|why (?:don't|do not) we|how about|what about|want to|wanna|are you (?:up for|interested in)|fancy (?:seeing|watching))\\b",
+            "\\b(?:comed(?:y|ies)|funny (?:movie|film)|action|adventure|cartoon|animated|animation|sci[- ]?fi|science fiction|fantasy|mystery|documentary|thriller|horror|romance|romantic|drama|superhero|musical|detective|sports (?:movie|film))\\b"
+          ],
+          [
+            "\\b(?:morning|afternoon|evening|matinee|night|early|late|after (?:lunch|dinner|practice|school)|before (?:lunch|dinner|practice|school)|(?:at|around|the) (?:[0-9]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|[0-9]+[:.][0-9]{2}|[0-9]+ ?[ap]\\.?m)\\b",
+            "\\b(?:because|since|as (?:i|we|it|that|the)|so (?:i|we|it|my|that|let's|the)|that(?:'s| is) why)\\b"
+          ],
+          [
+            "\\b(?:meet|see you|wait (?:for (?:you|me|us) )?(?:by|at|near|inside|outside|in)|find (?:me|you|us))\\b",
+            "\\b(?:entrance|exit|door|gate|lobby|foyer|ticket (?:counter|desk|office|booth|machine|kiosk)|box office|snack (?:bar|counter)|popcorn (?:stand|counter)|poster|(?:in front of|outside|inside|at|by|near) (?:the )?(?:cinema|theat(?:er|re)|movie theat(?:er|re)|mall))\\b"
+          ]
+        ]
+      },
+      "advanced": {
+        "imageAsset": "assets/images/roleplay/scenarios/movie-plans-advanced.webp",
+        "learnerRole": "已经预订电影票的大学生",
+        "aiRole": "想和你坐在一起的朋友",
+        "situation": "晚场只剩分开的座位。问早场还有没有连座，考虑末班车后做取舍，再商量换票费用。",
+        "opening": "We can’t sit together at the evening show. What should we do about our tickets?",
+        "objectives": [
+          "询问更早的场次有没有连座",
+          "比较场次，说明末班车如何影响选择",
+          "商量换票，并确认有没有手续费"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:are there|is there|(?:could|can|would|do|does|will|how about|what about|shall|have|has) (?:we|you|they|the|an|a|any|it)|any (?:chance|seats|pairs))\\b",
+            "\\b(?:earl(?:y|ier)|matinee|afternoon|previous|before (?:that|this|the evening)|first (?:show|screening))\\b",
+            "\\b(?:together|side by side|side-by-side|next to (?:each other|one another)|adjacent|a pair of seats|seats? (?:in a row|beside each other)|two seats? in the same row)\\b"
+          ],
+          [
+            "\\b(?:last (?:bus|train|metro|subway|tram|ride|service)|final (?:bus|train|metro|subway|tram)|public trans(?:it|port) stops|buses stop)\\b",
+            "\\b(?:earl(?:y|ier)|matinee|afternoon|late(?:r)?|evening|night|first show|second show)\\b",
+            "\\b(?:prefer|rather|instead|over (?:the|a|that)|than|whereas|but|while|compared (?:to|with)|if we|otherwise|so (?:we|i|let's)|because|since|better|too late|means we|would miss|might miss|risk missing)\\b"
+          ],
+          [
+            "\\b(?:switch|swap|exchange|change (?:our|the|tickets|these|my|both|to|them)|rebook|move (?:our|the|these|my|both|to|them)|trade (?:in|our|the)|reschedule)\\b",
+            "\\b(?:fee|extra (?:charge|cost)|cost (?:us )?(?:any|extra|more|anything)|pay (?:any|a|extra|more|the difference)|charge (?:us|me|for|extra|anything)|free (?:of charge|to (?:change|switch|exchange|rebook))|for free|price difference|how much)\\b",
+            "\\b(?:is (?:there|it|that|the)|are (?:there|we|they)|(?:does|would|could|can|do|will|should|did) (?:that|it|we|i|you|they|the|there|this|switching|changing|exchanging)|how much|check|confirm|find out|any (?:extra )?fees?)\\b"
+          ]
+        ]
+      }
+    }
+  }
+]

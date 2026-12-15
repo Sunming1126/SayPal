@@ -13,10 +13,32 @@ List<RoleplayScenario> recommendedRoleplays(
       .map((scene) => scene.forLevel(mode))
       .whereType<RoleplayScenario>()
       .toList();
-  if (mode != null || !featuredOnly) return matching;
+  if (!featuredOnly) return matching;
   final featured = matching.where((item) => item.featuredOrder != null).toList()
     ..sort((a, b) => a.featuredOrder!.compareTo(b.featuredOrder!));
-  return featured.isEmpty ? matching : featured;
+  if (featured.isEmpty) return matching;
+  if (mode == null) return featured;
+  return [...featured, ...matching.where((item) => item.featuredOrder == null)];
+}
+
+/// Start with the learner's level and keep other levels available to browse.
+List<RoleplayScenario> categoryRoleplays(
+  List<RoleplayScenario> scenarios,
+  String? categoryId,
+  LearningMode? mode,
+) {
+  final matching = <RoleplayScenario>[];
+  final otherLevels = <RoleplayScenario>[];
+  for (final scene in scenarios) {
+    if (scene.categoryId != categoryId) continue;
+    final selected = scene.forLevel(mode);
+    if (selected != null) {
+      matching.add(selected);
+    } else if (scene.forLevel(null) case final fallback?) {
+      otherLevels.add(fallback);
+    }
+  }
+  return [...matching, ...otherLevels];
 }
 
 Iterable<TutoringRecommendation> recommendedTutoring(

@@ -108,5 +108,225 @@
     "On a group project, I asked everyone for ideas.",
     "We compared both options and finished on time.",
     "How does your team give interns feedback?"
+  ],
+  "supermarket-shopping/beginner": [
+    "Milk, please.",
+    "Two cartons, please.",
+    "Thanks for helping me!"
+  ],
+  "supermarket-shopping/intermediate": [
+    "Could you tell me where the cheese is?",
+    "Which pack is cheaper per slice?",
+    "I'll get the small pack because there are only three of us."
+  ],
+  "supermarket-shopping/advanced": [
+    "The cereal rang up at five dollars, but the shelf tag said three.",
+    "Do I need a loyalty card to get the discount?",
+    "Could you adjust the price and tell me the new total?"
+  ],
+  "supermarket-shopping": [
+    "Milk, please.",
+    "Two cartons, please.",
+    "Thanks for helping me!"
+  ],
+  "clothes-shopping/beginner": [
+    "Blue, please!",
+    "Can I try it on?",
+    "It's just right!"
+  ],
+  "clothes-shopping/intermediate": [
+    "Could I try on that jacket?",
+    "The sleeves are too short, so could I try a larger size?",
+    "I'll take this one because it fits better."
+  ],
+  "clothes-shopping/advanced": [
+    "The seam on this blazer came apart after one wear.",
+    "My interview is tomorrow, so could I exchange it today?",
+    "If my size is out of stock, could I get a refund instead?"
+  ],
+  "clothes-shopping": [
+    "Could I try on that jacket?",
+    "The sleeves are too short, so could I try a larger size?",
+    "I'll take this one because it fits better."
+  ],
+  "restaurant-meal/beginner": [
+    "Noodles, please.",
+    "Water, please.",
+    "Thank you!"
+  ],
+  "restaurant-meal/intermediate": [
+    "I'd like the chicken wrap, please.",
+    "Could I have the sauce on the side because it’s a bit spicy?",
+    "Does the lunch deal come with a drink?"
+  ],
+  "restaurant-meal/advanced": [
+    "What other vegetarian mains would you recommend?",
+    "Would the pasta be quicker than the mushroom risotto?",
+    "We'll take the pasta if it can be ready by one o'clock."
+  ],
+  "restaurant-meal": [
+    "Noodles, please.",
+    "Water, please.",
+    "Thank you!"
+  ],
+  "movie-plans/beginner": [
+    "The animal movie!",
+    "Saturday, please.",
+    "Let's go!"
+  ],
+  "movie-plans/intermediate": [
+    "Would you like to see a comedy with me?",
+    "I'd prefer the afternoon show because I have practice in the morning.",
+    "Let's meet by the ticket counter."
+  ],
+  "movie-plans/advanced": [
+    "Are there any seats together at an earlier showing?",
+    "I'd pick the matinee over the late show so we can catch the last bus.",
+    "Let’s switch our tickets to the earlier show, but is there a change fee?"
+  ],
+  "movie-plans": [
+    "Would you like to see a comedy with me?",
+    "I'd prefer the afternoon show because I have practice in the morning.",
+    "Let's meet by the ticket counter."
+  ],
+  "museum-tickets/beginner": [
+    "Dinosaurs, please!",
+    "Two tickets, please.",
+    "Thank you!"
+  ],
+  "museum-tickets/intermediate": [
+    "Do you offer a student discount?",
+    "I'd prefer the morning because I have basketball practice after lunch.",
+    "Does the ticket include the special exhibition?"
+  ],
+  "museum-tickets/advanced": [
+    "I need to leave by three to catch my train.",
+    "Would the waiting list get me in sooner than booking the next slot?",
+    "I'd like to book the next slot, but is there an extra charge?"
+  ],
+  "museum-tickets": [
+    "Dinosaurs, please!",
+    "Two tickets, please.",
+    "Thank you!"
+  ],
+  "asking-directions/beginner": [
+    "The fountain, please.",
+    "Left or right?",
+    "Thanks!"
+  ],
+  "asking-directions/intermediate": [
+    "Could you show me how to walk to the clock tower?",
+    "I'm meeting my classmates soon, so how long will it take on foot?",
+    "So I turn left at the library, right?"
+  ],
+  "asking-directions/advanced": [
+    "My castle tour starts at four, so I need to arrive a little earlier.",
+    "Would taking the ferry be quicker than walking the detour?",
+    "I'll take the ferry, but which pier should I go to?"
+  ],
+  "asking-directions": [
+    "The fountain, please.",
+    "Left or right?",
+    "Thanks!"
+  ],
+  "train-ticket/beginner": [
+    "The beach, please!",
+    "A window seat, please.",
+    "Which platform?"
+  ],
+  "train-ticket/intermediate": [
+    "I'd like a return ticket to York, please.",
+    "Could I take an early train because my match starts at noon?",
+    "Which platform does the train leave from?"
+  ],
+  "train-ticket/advanced": [
+    "I need to arrive by six at the latest.",
+    "Would changing trains get me there earlier than the next direct service?",
+    "I'll take the connecting train, but what happens if I miss the connection?"
+  ],
+  "train-ticket": [
+    "I'd like a return ticket to York, please.",
+    "Could I take an early train because my match starts at noon?",
+    "Which platform does the train leave from?"
+  ],
+  "library-loan/beginner": [
+    "The dinosaur one, please.",
+    "At home, please.",
+    "Thank you!"
+  ],
+  "library-loan/intermediate": [
+    "I’d like to borrow a book about space for my science presentation.",
+    "When do I need to return it?",
+    "Could I renew it because our presentation was moved to next week?"
+  ],
+  "library-loan/advanced": [
+    "I need two chapters for a paper that’s due on Friday.",
+    "The e-book is available remotely, whereas the reserve copy has a strict time limit.",
+    "I’ll use the digital copy, but is there a download limit?"
+  ],
+  "library-loan": [
+    "The dinosaur one, please.",
+    "At home, please.",
+    "Thank you!"
+  ],
+  "lost-found/beginner": [
+    "My water bottle.",
+    "It’s blue.",
+    "Yes, that’s mine!"
+  ],
+  "lost-found/intermediate": [
+    "I left my backpack on the bus.",
+    "It’s black with a little fox key ring.",
+    "What do I need to bring to collect it?"
+  ],
+  "lost-found/advanced": [
+    "Mine has a torn strap and a green notebook inside.",
+    "My train leaves in twenty minutes, so I can’t wait for the desk to open.",
+    "Could a friend collect it on my behalf with written authorization?"
+  ],
+  "lost-found": [
+    "My water bottle.",
+    "It’s blue.",
+    "Yes, that’s mine!"
+  ],
+  "post-office/beginner": [
+    "A postcard, please.",
+    "A star stamp, please.",
+    "Thank you!"
+  ],
+  "post-office/intermediate": [
+    "I’d like to send a small box of books.",
+    "How much more does express delivery cost than regular mail?",
+    "I’ll choose standard delivery because it’s cheaper."
+  ],
+  "post-office/advanced": [
+    "Could we reinforce the damaged corner with extra tape?",
+    "I’d choose express if it arrives by Friday and costs under twenty dollars.",
+    "What refund is available if the parcel arrives late?"
+  ],
+  "post-office": [
+    "I’d like to send a small box of books.",
+    "How much more does express delivery cost than regular mail?",
+    "I’ll choose standard delivery because it’s cheaper."
+  ],
+  "community-event/beginner": [
+    "I want to paint!",
+    "In the morning, please.",
+    "Thanks!"
+  ],
+  "community-event/intermediate": [
+    "I want to join because I’d like to keep our park clean.",
+    "When and where should we meet?",
+    "I can take the afternoon shift because my class ends at noon."
+  ],
+  "community-event/advanced": [
+    "The stairs would make it difficult for wheelchair users to join the walk.",
+    "The ramp route takes longer, but everyone can use it safely.",
+    "I’ll guide the group until noon, then another volunteer can take over."
+  ],
+  "community-event": [
+    "I want to join because I’d like to keep our park clean.",
+    "When and where should we meet?",
+    "I can take the afternoon shift because my class ends at noon."
   ]
 }

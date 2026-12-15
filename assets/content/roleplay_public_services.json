@@ -1,0 +1,352 @@
+[
+  {
+    "id": "library-loan",
+    "featuredOrder": 2,
+    "title": "图书馆借书",
+    "icon": "local_library",
+    "defaultLevel": "beginner",
+    "variants": {
+      "beginner": {
+        "imageAsset": "assets/images/roleplay/scenarios/library-loan-beginner.webp",
+        "learnerRole": "第一次借绘本的小读者",
+        "aiRole": "亲切的儿童区馆员",
+        "situation": "从恐龙和太空绘本里挑一本，告诉馆员想带回家还是在馆里看，最后道谢。",
+        "opening": "A dinosaur book or a space book?",
+        "objectives": [
+          "选恐龙或太空绘本",
+          "说出想在哪里看书",
+          "向馆员道谢"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:dinosaurs?|dinos?|space|planets?|rockets?|the (?:first|second) (?:book|one))\\b"
+          ],
+          [
+            "\\b(?:home|here|in (?:the |this )?library|at (?:the |this )?library|take (?:it|this|the book) (?:with me|out)|borrow (?:it|this|the book))\\b"
+          ],
+          [
+            "\\b(?:thanks|thank you|thank you so much|many thanks)\\b"
+          ]
+        ]
+      },
+      "intermediate": {
+        "imageAsset": "assets/images/roleplay/scenarios/library-loan-intermediate.webp",
+        "learnerRole": "准备科学展示的中学生",
+        "aiRole": "学校图书馆借阅员",
+        "situation": "为科学展示借一本科普书，问清归还日期，再说明为什么可能需要续借。",
+        "opening": "What book are you looking for, and what will you use it for?",
+        "objectives": [
+          "用完整句说明想借的书和用途",
+          "询问归还期限",
+          "提出续借请求并解释原因"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:i(?:'d like| would like| need| want|'m looking| am looking|'m hoping| am hoping)|(?:can|could|may) i (?:borrow|have|get|check out))\\b",
+            "\\b(?:books?|title|guide|encyclop(?:a)?edia|science|space|astronomy|planets?|biology|physics|animals?)\\b",
+            "\\b(?:for (?:a |an |the |my |our )?(?:\\w+ ){0,2}(?:project|presentation|report|assignment|class|homework|fair|talk|research|display)|because|so (?:that )?i can|to (?:prepare|research|learn|study|help))\\b"
+          ],
+          [
+            "\\b(?:when|how long|what (?:day|date|is|about)|what's|could you tell me|can you tell me|do i have (?:until|to)|is (?:it|the book) due)\\b",
+            "\\b(?:due|return|bring (?:it|the book) back|give (?:it|the book) back|keep (?:it|this|the book)|borrow|loan (?:period|length))\\b"
+          ],
+          [
+            "\\b(?:(?:can|could|may|might) i|would it be possible|is it possible|i(?:'d like| would like| need| want)|could you|can you|would you)\\b",
+            "\\b(?:renew\\w*|extend\\w*|extension|keep (?:it|this|the book) (?:a little |for )?(?:longer|another|until|an extra)|extra (?:time|days?|weeks?))\\b",
+            "\\b(?:because|since|as (?:i|we|my|our)|so (?:that )?(?:i|we)|to (?:finish|complete|prepare)|(?:project|presentation|report|assignment) (?:is|was|isn't|got))\\b"
+          ]
+        ]
+      },
+      "advanced": {
+        "imageAsset": "assets/images/roleplay/scenarios/library-loan-advanced.webp",
+        "learnerRole": "赶论文截止日期的大学生",
+        "aiRole": "大学图书馆参考咨询员",
+        "situation": "指定参考书已借出。说明截止时间，比较电子版和限时阅览，再确认所选方式的使用限制。",
+        "opening": "The last copy is out on loan. How soon do you need the book, and what is it for?",
+        "objectives": [
+          "说明学术用途和截止时间",
+          "比较电子版与馆内阅览的利弊",
+          "选定方式并核对使用限制"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:paper|essay|dissertation|thesis|research|seminar|presentation|coursework|assignment|report|project|literature review|exam)\\b",
+            "\\b(?:by (?:the |this |next )?\\w+|before \\w+|due|deadline|today|tonight|tomorrow|this (?:week|afternoon|evening)|next (?:week|month)|within (?:a|one|two|three|\\d+))\\b"
+          ],
+          [
+            "\\b(?:e[- ]?book|electronic (?:copy|edition|version)|digital (?:copy|edition|version)|online (?:copy|access|edition|version))\\b",
+            "\\b(?:reserve (?:copy|desk|section|book|loan)|print(?:ed)? (?:copy|edition|version)|physical copy|in[- ]library|in person|reading room|at the library|on[- ]site|short[- ]loan|in the library)\\b",
+            "\\b(?:but|whereas|while|unlike|than|compared (?:with|to)|instead of|rather than|on the other hand|more convenient|easier|faster|prefer)\\b"
+          ],
+          [
+            "\\b(?:i(?:'ll| will| would| prefer|'d prefer|'d like| choose| plan to)|let's (?:use|go with)|could i (?:book|reserve|use)|i'd (?:go|choose|use|take)|can i (?:book|reserve|use))\\b",
+            "\\b(?:digital|e[- ]?book|online|electronic|reserve|print\\w*|physical|reading room|on[- ]site|short[- ]loan)\\b",
+            "\\b(?:how (?:many|long|much)|limit\\w*|restrictions?|allowed|maximum|can i (?:print|download|copy|save|keep|access)|may i (?:print|download|copy|save|keep|access)|expires?|expiry|access period|time slot|available (?:for|until))\\b"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "lost-found",
+    "title": "失物招领",
+    "icon": "find_in_page",
+    "defaultLevel": "beginner",
+    "variants": {
+      "beginner": {
+        "imageAsset": "assets/images/roleplay/scenarios/lost-found-beginner.webp",
+        "learnerRole": "找水壶的小朋友",
+        "aiRole": "耐心的失物招领员",
+        "situation": "水壶不见了。说出丢了什么，告诉工作人员是蓝色还是红色，再认一认是不是自己的。",
+        "opening": "What did you lose? A bottle?",
+        "objectives": [
+          "说出丢失的是水壶",
+          "说出水壶的颜色",
+          "确认是不是自己的水壶"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:(?:water |drinking |sports? )?bottles?|water flask|flask|water cup|sippy cup)\\b"
+          ],
+          [
+            "\\b(?:blue|red|yellow|green|pink|purple|white|black|orange|grey|gray|brown|silver|gold)\\b"
+          ],
+          [
+            "\\b(?:yes|no|mine|my (?:water )?bottle|that(?:'s| is) (?:it|the one)|this (?:is|isn't) it|not (?:it|that one)|that's right)\\b"
+          ]
+        ]
+      },
+      "intermediate": {
+        "imageAsset": "assets/images/roleplay/scenarios/lost-found-intermediate.webp",
+        "learnerRole": "在车站寻找背包的中学生",
+        "aiRole": "车站失物招领员",
+        "situation": "向工作人员说明背包丢在哪里，描述便于辨认的特征，并询问如何领回。",
+        "opening": "What did you lose, and where did you last see it?",
+        "objectives": [
+          "用完整句说明遗失物和地点",
+          "描述颜色和一处独特标记",
+          "询问领回背包的手续"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:i (?:lost|left|forgot|misplaced|last saw|dropped|think|may have|might have|was carrying)|i've (?:lost|left|misplaced)|my (?:backpack|bag|school ?bag|rucksack) (?:was|is|went))\\b",
+            "\\b(?:backpack|school ?bag|bag|rucksack|daypack)\\b",
+            "\\b(?:(?:at|on|in|near|by|under|beside|outside|inside|next to) (?:the |a |my |our |this )?(?:\\w+ ){0,2}(?:station|platform|train|bus|coach|seat|bench|stop|gate|counter|machine|subway|metro|terminal|waiting room|tram|taxi|ticket office|entrance|exit|stairs|cafe|shop|floor))\\b"
+          ],
+          [
+            "\\b(?:blue|red|yellow|green|pink|purple|white|black|orange|grey|gray|brown|silver|gold|navy|beige)\\b",
+            "\\b(?:key[- ]?(?:ring|chain)|charm|patch|badge|pin|sticker|tag|zip(?:per)?|logo|pattern|stripe\\w*|ribbon|mark|pocket|drawing|cartoon|printed|embroidered|torn|strap|toy|name label)\\b"
+          ],
+          [
+            "\\b(?:what|how|where|when|which|do i (?:need|have)|can i|could i|should i|could you (?:tell|let)|would i)\\b",
+            "\\b(?:pick (?:it |my (?:backpack|bag) )?up|pick[- ]?up|collect\\w*|claim\\w*|retrieve|bring|show|proof|form|documents?|identification|get (?:it|my (?:backpack|bag)) back|lost and found)\\b"
+          ]
+        ]
+      },
+      "advanced": {
+        "imageAsset": "assets/images/roleplay/scenarios/lost-found-advanced.webp",
+        "learnerRole": "赶车的大学生",
+        "aiRole": "交通枢纽失物招领主管",
+        "situation": "两只电脑包外观相似。用细节辨认物品，说明发车时间冲突，协商代领或改日领取的条件。",
+        "opening": "We found two similar laptop bags. What could help us tell yours apart?",
+        "objectives": [
+          "用两类特征区分相似的包",
+          "说明行程为何与领取时间冲突",
+          "提出替代领取方案并核对条件"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:straps?|handles?|zips?|zippers?|buckles?|corners?|seams?|pockets?|logos?|patches?|stickers?|key[- ]?(?:ring|chain)|tags?|scratch\\w*|scuff\\w*|torn|broken|damaged|stain\\w*|markings?)\\b",
+            "\\b(?:inside|contains?|holding|filled with|notebooks?|chargers?|adapt(?:er|or)s?|cables?|books?|documents?|folders?|pens?|headphones?|earbuds?|mouse|sleeve|umbrella|whereas|unlike|other (?:one|bag)|rather than|instead of)\\b"
+          ],
+          [
+            "\\b(?:train|bus|coach|flight|connection|departure|boarding|ferry)\\b",
+            "\\b(?:leaves?|leaving|departs?|departing|boards?|starts?|due|in (?:\\d+|ten|twenty|thirty|forty|fifteen|an|half)|at \\d|miss)\\b",
+            "\\b(?:can't|cannot|won't|unable|not enough time|before|conflict\\w*|too (?:late|early|little)|short on time|no time|might miss|risk missing|won't make|won't be able|overlap\\w*|after (?:i|we|my))\\b"
+          ],
+          [
+            "\\b(?:can|could|may|would|possible|is there|what (?:would|do|proof)|how (?:do|can)|i(?:'d| would) like)\\b",
+            "\\b(?:friend|representative|someone else|on my behalf|authori[sz]ed person|later|tomorrow|another day|next week|keep it|hold (?:it|the bag)|courier|deliver\\w*|ship\\w*|mail\\w*)\\b",
+            "\\b(?:authori[sz]\\w*|permission|proof|verification|identification|documents?|paperwork|letter|note|form|requirements?|need to|have to|deadline|how long|until|fees?|cost\\w*|charge\\w*|conditions?|opening hours)\\b"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "post-office",
+    "title": "邮局寄件",
+    "icon": "local_post_office",
+    "defaultLevel": "intermediate",
+    "variants": {
+      "beginner": {
+        "imageAsset": "assets/images/roleplay/scenarios/post-office-beginner.webp",
+        "learnerRole": "第一次寄明信片的小朋友",
+        "aiRole": "温柔的邮局柜员",
+        "situation": "寄出一张星星明信片。说出要寄的物品，选星星或小花邮票，最后说谢谢。",
+        "opening": "Hi! Are you sending a postcard?",
+        "objectives": [
+          "说出要寄明信片",
+          "选一张星星或小花邮票",
+          "礼貌道谢"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:post ?cards?|cards?)\\b"
+          ],
+          [
+            "\\b(?:stars?|flowers?|floral|star[- ]shaped|the (?:first|second) (?:stamp|one))\\b"
+          ],
+          [
+            "\\b(?:thanks|thank you|many thanks)\\b"
+          ]
+        ]
+      },
+      "intermediate": {
+        "imageAsset": "assets/images/roleplay/scenarios/post-office-intermediate.webp",
+        "learnerRole": "给朋友寄书的中学生",
+        "aiRole": "耐心讲解寄件方式的柜员",
+        "situation": "给朋友寄一小箱书。说明包裹内容，询问普通和加急两种寄法的区别，再说明选择理由。",
+        "opening": "What would you like to send today?",
+        "objectives": [
+          "用完整句说明包裹里装了什么",
+          "询问两种寄法的费用或时效差别",
+          "选定寄法并说明理由"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:i(?:'d like| would like| want| need|'m| am| have|'ve got| packed)|(?:can|could|may) i|(?:it|the (?:box|package|parcel)) (?:has|contains|is|holds)|there (?:are|is)|it(?:'s| is))\\b",
+            "\\b(?:books?|novels?|textbooks?|comics?|magazines?|stories|dictionar(?:y|ies)|reading material)\\b"
+          ],
+          [
+            "\\b(?:how|what|which|is|are|does|do|could you|can you)\\b",
+            "\\b(?:express|priority|fast(?:er|est)?|overnight|first[- ]class|next[- ]day)\\b",
+            "\\b(?:regular|standard|normal|economy|ordinary|slower|second[- ]class|cheaper|both|two options)\\b",
+            "\\b(?:cost\\w*|prices?|how much|fees?|rates?|charge\\w*|expensive|cheaper|faster|slower|quicker|how long|time|days?|speed|take\\w*|arrive\\w*|difference)\\b"
+          ],
+          [
+            "\\b(?:i(?:'ll| will| prefer| would| want|'d| choose| think| need)|let's|please (?:send|use)|sounds (?:good|better)|works for me)\\b",
+            "\\b(?:standard|regular|normal|economy|ordinary|express|priority|first[- ]class|overnight|next[- ]day|(?:faster|cheaper|slower) (?:one|option|service))\\b",
+            "\\b(?:because|since|as (?:i|it|we|my)|so (?:that |i|it|my)|to save (?:time|money)|in order to|to make sure)\\b"
+          ]
+        ]
+      },
+      "advanced": {
+        "imageAsset": "assets/images/roleplay/scenarios/post-office-advanced.webp",
+        "learnerRole": "有寄件期限的大学生",
+        "aiRole": "负责验收包裹的邮局柜员",
+        "situation": "纸箱破了一个角，包裹又得按时送到。商量补救办法，在预算内选寄法，并确认延误保障。",
+        "opening": "This corner of the box is torn. How would you like to protect the contents before we send it?",
+        "objectives": [
+          "针对包装破损提出补救办法",
+          "结合预算和到达期限选择寄法",
+          "询问延误时的退款或赔付条件"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:box|corner|packag\\w*|parcel|contents|torn|tear|damag\\w*|cardboard|fragile|items?|protect\\w*|new one)\\b",
+            "\\b(?:repack\\w*|re[- ]?box\\w*|re[- ]?wrap\\w*|reinforce\\w*|tape|padding|bubble wrap|cushion\\w*|seal\\w*|patch\\w*|replace\\w*|sturdier|stronger|another box|new box|double[- ]?box\\w*)\\b"
+          ],
+          [
+            "\\b(?:express|priority|standard|regular|overnight|economy|next[- ]day|tracked|courier|faster option|cheaper option)\\b",
+            "\\b(?:budget|under|no more than|at most|afford|less than|up to|limit|maximum|dollars?|pounds?|euros?|yuan|costs? me|spend)\\b",
+            "\\b(?:by (?:the |this |next )?\\w+|before \\w+|no later than|deadline|on time|tomorrow|within (?:\\d+|one|two|three|four|five|a) (?:day|week|hour)\\w*|in time)\\b"
+          ],
+          [
+            "\\b(?:what|when|how|would|is there|can i|could i|do you|does|will|are (?:there|we)|am i|could you|can you|is (?:it|a|that))\\b",
+            "\\b(?:late|delay\\w*|miss\\w*|on time|not (?:arrive|delivered)|doesn't (?:arrive|reach|make)|fails? to|past the|after the|overdue)\\b",
+            "\\b(?:refund\\w*|compensat\\w*|guarantee\\w*|claim\\w*|money back|reimburse\\w*|cover\\w*|insurance|policy|credit|liable|liability)\\b"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "community-event",
+    "title": "报名社区活动",
+    "icon": "groups",
+    "defaultLevel": "intermediate",
+    "variants": {
+      "beginner": {
+        "imageAsset": "assets/images/roleplay/scenarios/community-event-beginner.webp",
+        "learnerRole": "来参加活动的小朋友",
+        "aiRole": "热情的社区志愿者",
+        "situation": "在社区活动台选画画或种花，再选上午或下午的场次，最后礼貌地道谢。",
+        "opening": "Would you like to paint or plant flowers?",
+        "objectives": [
+          "说出想参加的活动",
+          "选上午或下午的场次",
+          "向志愿者说谢谢"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:paint\\w*|draw\\w*|art|pictures?|plant\\w*|flowers?|garden\\w*)\\b"
+          ],
+          [
+            "\\b(?:morning|afternoon|before lunch|after lunch|early (?:one|session)|later (?:one|session))\\b"
+          ],
+          [
+            "\\b(?:thanks|thank you|many thanks)\\b"
+          ]
+        ]
+      },
+      "intermediate": {
+        "imageAsset": "assets/images/roleplay/scenarios/community-event-intermediate.webp",
+        "learnerRole": "参加环保活动的中学生",
+        "aiRole": "社区环保活动组织者",
+        "situation": "想参加周末清洁活动，但还要上课。说明报名原因，问清活动安排，再选不冲突的班次。",
+        "opening": "Why would you like to help with our weekend cleanup?",
+        "objectives": [
+          "说明参加清洁活动的原因",
+          "询问集合时间和地点",
+          "选班次并说明与课程的时间关系"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:i (?:want|hope|care|love|enjoy|think|like|wish)|i(?:'d| would) like|because|so (?:that )?i can|to help|to make|to keep)\\b",
+            "\\b(?:clean\\w*|litter\\w*|rubbish|trash|garbage|recycl\\w*|waste|environment\\w*|neighbou?rhood|community|park|nature|volunteer\\w*|make (?:a difference|friends)|help (?:others|people|out|my|our)|service hours)\\b"
+          ],
+          [
+            "\\b(?:when|what time|which day|what day|start time|how early)\\b",
+            "\\b(?:where|what (?:is |are )?the (?:meeting )?(?:place|location|address|spot|point)|which (?:place|entrance|gate|park)|meeting (?:point|place|spot)|location|place|spot)\\b",
+            "\\b(?:meet\\w*|gather\\w*|start\\w*|arrive|show up|sign in|check in|report|come|event|cleanup|clean[- ]up|volunteers?)\\b"
+          ],
+          [
+            "\\b(?:morning|afternoon|saturday|sunday|earlier|later|first shift|second shift|at (?:\\d+|eight|nine|ten|eleven|one|two|three|four|five))\\b",
+            "\\b(?:class\\w*|lesson\\w*|school|tutor\\w*|practice|training|course\\w*|exam\\w*|study\\w*|homework)\\b",
+            "\\b(?:before|after|because|since|ends?|finishes?|starts?|conflict\\w*|overlap\\w*|free|have (?:a |an |my )?(?:\\w+ ){0,2}(?:class|lesson|school|practice|training)|doesn't (?:clash|interfere))\\b"
+          ]
+        ]
+      },
+      "advanced": {
+        "imageAsset": "assets/images/roleplay/scenarios/community-event-advanced.webp",
+        "learnerRole": "协调社区活动的大学生志愿者",
+        "aiRole": "社区活动负责人",
+        "situation": "原定路线有台阶，部分志愿者又要提前离开。商量无障碍替代路线，并确认交接安排。",
+        "opening": "Our planned route has stairs, and several volunteers need to leave early. What should we address first?",
+        "objectives": [
+          "指出路线障碍及其对参与者的影响",
+          "提出替代路线并说明取舍",
+          "确认交接时间和分工"
+        ],
+        "goalCriteria": [
+          [
+            "\\b(?:stair\\w*|steps?|steep|narrow|uneven|kerbs?|curbs?|no ramp|lack of (?:a )?ramp|elevator|lift|inaccessible|barrier\\w*)\\b",
+            "\\b(?:wheelchair\\w*|mobility|strollers?|pushchairs?|older (?:people|adults|residents)|disabled|disabilit\\w*|participants?|walkers?|seniors?|limited movement)\\b",
+            "\\b(?:difficult\\w*|hard\\w*|prevent\\w*|exclude\\w*|can't|cannot|unable|unsafe|risk\\w*|block\\w*|stop\\w*|barrier\\w*|access\\w*|struggle\\w*|limit\\w*|leave .{1,25} out|keep .{1,25} from)\\b"
+          ],
+          [
+            "\\b(?:ramps?|accessible (?:entrance|route|path|way)|step[- ]?free|level (?:path|route|ground)|flat (?:path|route|road)|detour|elevator|lift|alternative route|side (?:gate|entrance)|other entrance|longer route|paved (?:path|route)|avoid the stairs)\\b",
+            "\\b(?:but|while|though|although|even if|instead|despite|rather than|compared (?:with|to)|trade[- ]?off|worth|in exchange|so (?:that |everyone|we))\\b",
+            "\\b(?:longer|extra|time|minutes?|further|farther|distance|slower|shorter|detour|staff|cost\\w*|earlier|delay\\w*)\\b"
+          ],
+          [
+            "\\b(?:at (?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|lunch)|until|after|before|by (?:noon|lunch|\\d+)|halfway|midday|morning|afternoon|when (?:the|we|i|they))\\b",
+            "\\b(?:hand[- ]?over|hand .{1,30} over|take over|relieve|replace|switch\\w*|cover (?:my|the|their|your|for)|pass (?:the|my)|swap|rotate|second (?:shift|team|group)|next (?:shift|team|group)|then (?:we|you|they|i|another|someone))\\b",
+            "\\b(?:guide\\w*|lead\\w*|check[- ]?in|register\\w*|volunteer\\w*|team|shift|route|group|welcome|assist\\w*|coordinat\\w*|brief\\w*|desk|station|responsibilit\\w*|duties|task\\w*)\\b"
+          ]
+        ]
+      }
+    }
+  }
+]

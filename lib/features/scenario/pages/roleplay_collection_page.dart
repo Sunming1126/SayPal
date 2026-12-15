@@ -74,11 +74,7 @@ class _RoleplayCollectionPageState
             currentMode,
             featuredOnly: true,
           )
-        : catalog.scenarios
-              .where((item) => item.categoryId == category?.id)
-              .map((item) => item.forLevel(currentMode) ?? item.forLevel(null))
-              .whereType<RoleplayScenario>()
-              .toList();
+        : categoryRoleplays(catalog.scenarios, category?.id, currentMode);
     final Color start = widget.recommendedOnly
         ? const Color(0xFFE8EEFF)
         : roleplayHexColor(category?.startColor ?? '#E8EEFF');
