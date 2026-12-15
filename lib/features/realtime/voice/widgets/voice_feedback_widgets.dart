@@ -81,11 +81,13 @@ class XiaolanThinkingBubble extends StatefulWidget {
   const XiaolanThinkingBubble({
     this.onCancel,
     this.cancelDelay = const Duration(seconds: 8),
+    this.semanticsLabel = '小蓝正在回复',
     super.key,
   });
 
   final VoidCallback? onCancel;
   final Duration cancelDelay;
+  final String semanticsLabel;
 
   @override
   State<XiaolanThinkingBubble> createState() => _XiaolanThinkingBubbleState();
@@ -103,6 +105,7 @@ class _XiaolanThinkingBubbleState extends State<XiaolanThinkingBubble>
   @override
   void initState() {
     super.initState();
+    if (widget.onCancel == null) return;
     _cancelTimer = Timer(widget.cancelDelay, () {
       if (mounted) setState(() => _showCancel = true);
     });
@@ -128,7 +131,7 @@ class _XiaolanThinkingBubbleState extends State<XiaolanThinkingBubble>
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: '小蓝正在回复',
+        label: widget.semanticsLabel,
         liveRegion: true,
         child: Align(
         alignment: Alignment.centerLeft,
@@ -153,7 +156,7 @@ class _XiaolanThinkingBubbleState extends State<XiaolanThinkingBubble>
                 ),
                 child: AnimatedBuilder(
                   animation: _controller,
-                  builder: (_, __) => Row(
+                  builder: (_, _) => Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: List<Widget>.generate(3, (int index) {
                       final bool reduced =

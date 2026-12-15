@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/voice_chat_providers.dart';
@@ -28,14 +28,27 @@ class IeltsSpeakingApi {
     return value.trim();
   }
 
-  Future<String> transcribe(Uint8List pcm) async {
+  static Map<String, String> _encodeRecording(Uint8List pcm) {
     final compressed = gzip.encode(pcm);
-    final response = await _api.post('ielts/speaking/transcribe', {
+    return {
       if (compressed.length < pcm.length)
         'pcmGzip': base64Encode(compressed)
       else
         'pcm': base64Encode(pcm),
-    }, timeout: const Duration(seconds: 125));
+    };
+  }
+
+  Future<String> transcribe(Uint8List pcm) async {
+    // A long Part 2 recording is nearly 4 MB. Keep the bubble animation
+    // responsive while compressing and encoding the audio for upload.
+    final payload = pcm.length >= 128 * 1024
+        ? await compute(_encodeRecording, pcm)
+        : _encodeRecording(pcm);
+    final response = await _api.post(
+      'ielts/speaking/transcribe',
+      payload,
+      timeout: const Duration(seconds: 125),
+    );
     return _field(response, 'text', allowEmpty: true);
   }
 

@@ -9,11 +9,9 @@ import '../../../core/theme/app_theme.dart';
 import '../../chat/data/practice_hint_repository.dart';
 import '../../chat/voice/voice_chat_controller.dart';
 import '../../chat/widgets/chat_composer.dart';
-import '../../chat/widgets/chat_message_bubble.dart';
 import '../../chat/widgets/free_chat_translation_sheet.dart';
 import '../../chat/widgets/practice_hint_sheet.dart';
 import '../../realtime/voice/device_english_speech.dart';
-import '../../realtime/voice/reply_translations.dart';
 import '../../scenario/providers/recent_practice_provider.dart';
 import '../../statistics/providers/statistics_providers.dart';
 import '../data/ielts_examiner.dart';
@@ -24,6 +22,7 @@ import '../models/ielts_practice_progress.dart';
 import '../models/ielts_speaking_mock.dart';
 import '../widgets/ielts_examiner_header.dart';
 import '../widgets/ielts_feedback_text.dart';
+import '../widgets/ielts_practice_dialogue.dart';
 import '../widgets/ielts_practice_history.dart';
 import '../widgets/ielts_speaking_controls.dart';
 
@@ -77,8 +76,10 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
   Duration? _timerDuration;
   final _retryAudio = <String, Uint8List>{};
   Uint8List? get _pendingAudio => _retryAudio[_attempt.questionId];
-  bool _busy = false;
+  VoiceMessage? _pendingVoice;
+  bool _cancelling = false;
   bool _examining = false;
+  bool get _busy => _cancelling || _pendingVoice != null || _examining;
   bool _offline = false;
   bool _resumePending = false;
   bool _backgrounded = false;
@@ -240,7 +241,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
     _scroll.dispose();
     _input.dispose();
     final capture = _capture;
-    if (capture != null && !_busy) unawaited(capture.dispose());
+    if (capture != null) unawaited(capture.dispose());
     final player = _player;
     if (player != null) unawaited(player.dispose());
     unawaited(_deviceSpeech.stop());
@@ -280,6 +281,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
 
   void _clearTimer() {
     _ticker?.cancel();
+    _ticker = null;
     _timerDuration = null;
     _clock
       ..stop()
@@ -477,11 +479,22 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
   }
 
   Future<void> _startRecording() async {
-    if (_attempt.finished || _preparing || _busy || _capture != null) return;
+    if (_attempt.finished ||
+        _preparing ||
+        _busy ||
+        _capture != null ||
+        _backgrounded) {
+      return;
+    }
     final duration = _attempt.recordingLimit;
-    final capture = IeltsSpeakingCapture(
-      duration,
-      () => unawaited(_submitRecording()),
+    late final IeltsSpeakingCapture capture;
+    capture = IeltsSpeakingCapture(
+      ref.read(ieltsRecorderFactoryProvider)(duration),
+      () {
+        if (mounted && !_backgrounded && identical(_capture, capture)) {
+          unawaited(_submitRecording());
+        }
+      },
       beforeStart: _stopSpeech,
     );
     setState(() {
@@ -494,13 +507,10 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
         setState(() => _startTimer(duration));
       }
     } on Exception {
-      if (identical(_capture, capture) && !_busy) {
-        await capture.dispose();
+      if (mounted && identical(_capture, capture)) {
+        await _cancelRecording();
         if (mounted) {
-          setState(() {
-            _capture = null;
-            _error = '无法开始录音，请检查麦克风权限后重试。';
-          });
+          setState(() => _error = '无法开始录音，请检查麦克风权限后重试。');
         }
       }
     }
@@ -510,69 +520,80 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
     final capture = _capture;
     if (capture == null || _busy) return;
     setState(() {
-      _busy = true;
+      _capture = null;
+      _cancelling = true;
       _clearTimer();
     });
     try {
       await capture.dispose();
     } finally {
       if (mounted) {
-        setState(() {
-          _capture = null;
-          _busy = false;
-        });
+        setState(() => _cancelling = false);
+        if (!_backgrounded && !_attempt.finished) _practiceTime.start();
       }
     }
   }
 
-  Future<void> _submitRecording() async {
+  Future<void> _submitRecording({bool retry = false}) async {
     final capture = _capture;
-    final pending = _pendingAudio;
-    if (_busy || (capture == null && pending == null)) return;
+    // A late pointer-up after an automatic submission must never retry audio.
+    if (_busy || _backgrounded || _attempt.finished || _preparing) return;
+    if (retry ? capture != null || _pendingAudio == null : capture == null) {
+      return;
+    }
+    final questionId = _attempt.questionId;
     // Network time spent transcribing an answer is not learner practice.
     _practiceTime.stop();
-    String answer = '';
-    var audioSeconds = 0;
     setState(() {
       _clearTimer();
-      _busy = true;
+      _capture = null;
+      _pendingVoice = VoiceMessage(
+        id: 'answer-${_messageSequence++}',
+        child: true,
+        text: '语音消息',
+        isProvisional: true,
+      );
+      _offline = false;
       _error = '';
     });
+    _scrollToLatest();
+    final String answer;
+    final int audioSeconds;
     try {
-      final pcm = capture == null ? pending! : await capture.finish();
+      final pcm = capture == null ? _pendingAudio! : await capture.finish();
       if (!mounted) return;
       if (pcm.length < 3200) {
-        setState(() => _error = '录音太短，请再回答一次。');
+        _recordingFailed('录音太短，请再回答一次。');
         return;
       }
-      _retryAudio[_attempt.questionId] = pcm;
+      _retryAudio[questionId] = pcm;
       // Signed 16-bit mono at 16 kHz. Count the recording once even if
       // transcription needs a retry or question playback was slow.
       audioSeconds = (pcm.length / 32000).ceil();
       answer = (await _api.transcribe(pcm)).trim();
       if (!mounted) return;
-      _retryAudio.remove(_attempt.questionId);
+      _retryAudio.remove(questionId);
       if (answer.isEmpty) {
-        setState(() => _error = '没有听清，请再回答一次。');
+        _recordingFailed('没有听清，请再回答一次。');
         return;
       }
     } on Exception {
-      if (mounted) setState(() => _error = '暂时无法转写录音，请重试。');
-    } finally {
-      await capture?.dispose();
       if (mounted) {
-        setState(() {
-          _capture = null;
-          _busy = answer.isNotEmpty;
-        });
-        if (answer.isEmpty && !_backgrounded) {
-          _practiceTime.start();
-        }
+        _recordingFailed(
+          _pendingAudio == null ? '无法读取录音，请检查麦克风权限后重试。' : '暂时无法转写录音，请重试。',
+        );
       }
+      return;
     }
-    if (mounted && answer.isNotEmpty) {
-      await _acceptAnswer(answer, audioSeconds: audioSeconds);
-    }
+    await _acceptAnswer(answer, audioSeconds: audioSeconds);
+  }
+
+  void _recordingFailed(String message) {
+    setState(() {
+      _pendingVoice = null;
+      _error = message;
+    });
+    if (!_backgrounded) _practiceTime.start();
   }
 
   Future<void> _acceptAnswer(String answer, {int? audioSeconds}) async {
@@ -584,14 +605,22 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
     unawaited(_stopSpeech());
     setState(() {
       _error = '';
-      _busy = true;
       _examining = true;
       _offline = false;
       // Save a recoverable draft before waiting for the examiner. No audio
       // needs to leave memory if the user navigates away mid-request.
       _attempt.setDraft(answer);
       _input.clear();
-      _addMessage(answer, child: true);
+      // Reuse the provisional bubble's identity so the text replaces it in
+      // place, without animating a second message into the conversation.
+      _messages.add(
+        VoiceMessage(
+          id: _pendingVoice?.id ?? 'answer-${_messageSequence++}',
+          text: answer,
+          child: true,
+        ),
+      );
+      _pendingVoice = null;
       _retryAudio.remove(questionId);
     });
     _save();
@@ -609,7 +638,6 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
         followUp: decision.followUp,
         nextQuestion: decision.nextQuestion,
       );
-      _busy = false;
       _examining = false;
       _offline = decision.offline;
       if (_attempt.part != part) {
@@ -750,35 +778,22 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final message in _messages)
-                    ChatMessageBubble(
-                      key: ValueKey(message.id),
-                      message: message,
-                      source: '雅思口语',
-                      canReplay: !recording && !_busy,
-                      canFetchAudio: true,
-                      translation: _showTranslation.contains(message.id)
-                          ? ReplyTranslation.expanded(message.translation)
-                          : const ReplyTranslation.hidden(),
-                      onReplay: () =>
-                          unawaited(_playQuestion(message, manual: true)),
-                      onTranslation: () =>
-                          unawaited(_translateQuestion(message)),
-                    ),
-                  if (_longTurn && !_attempt.finished && !_examining)
-                    IeltsCueCard(mock: widget.mock),
-                  if (_examining || _offline)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        _examining ? 'AI 考官正在思考…' : 'AI 考官暂时不可用，本轮按题库继续。',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
+                  IeltsPracticeDialogue(
+                    messages: _messages,
+                    pendingVoice: _pendingVoice,
+                    cue: _longTurn && !_attempt.finished && !_examining
+                        ? widget.mock
+                        : null,
+                    canReplay: !recording && !_busy,
+                    translations: _showTranslation,
+                    onReplay: (message) =>
+                        unawaited(_playQuestion(message, manual: true)),
+                    onTranslate: (message) =>
+                        unawaited(_translateQuestion(message)),
+                    examining: _examining,
+                    reporting: _reportLoading,
+                    offline: _offline,
+                  ),
                   if (_feedback.isNotEmpty)
                     Card(
                       key: _reportTitle,
@@ -801,12 +816,6 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
               ),
             ),
           ),
-          if (_timerDuration != null)
-            IeltsTurnTimer(
-              seconds: _timerSeconds,
-              onReady: _preparing ? _readyToSpeak : null,
-            ),
-          if (_busy || _reportLoading) const LinearProgressIndicator(),
           if (_error.isNotEmpty)
             Padding(
               padding: const EdgeInsets.all(8),
@@ -815,9 +824,9 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
                 style: const TextStyle(color: AppColors.danger),
               ),
             ),
-          if (_pendingAudio != null && !_busy)
+          if (_pendingAudio != null && !_busy && !recording)
             TextButton(
-              onPressed: () => unawaited(_submitRecording()),
+              onPressed: () => unawaited(_submitRecording(retry: true)),
               child: const Text('重试转写'),
             ),
           if (_attempt.finished && !_reportLoading && _feedback.isEmpty)
@@ -830,6 +839,8 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
               onSelectPart: _selectPart,
               onTranslate: recording || _busy ? null : _openTranslation,
             ),
+          if (_preparing)
+            IeltsTurnTimer(seconds: _timerSeconds, onReady: _readyToSpeak),
           SafeArea(
             top: false,
             child: _attempt.finished
@@ -863,6 +874,16 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
                     ready: canAnswer,
                     canOpenKeyboard: canAnswer,
                     recording: recording,
+                    voiceHeader: _preparing || _busy
+                        ? null
+                        : recording
+                        ? IeltsTurnTimer(
+                            seconds: _timerDuration == null
+                                ? _attempt.recordingLimit.inSeconds
+                                : _timerSeconds,
+                            onReady: null,
+                          )
+                        : IeltsRecordingLimit(limit: _attempt.recordingLimit),
                     tapToRecord: _longTurn,
                     cancelBySlidingUp: true,
                     onHint: recording || _busy || _attempt.finished

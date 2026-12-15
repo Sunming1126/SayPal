@@ -7,6 +7,9 @@ class HoldToTalk extends StatefulWidget {
     required this.onRelease,
     required this.onCancel,
     required this.child,
+    this.onTap,
+    this.recording = false,
+    this.holdingChild,
     this.cancelBySlidingUp = false,
     super.key,
   });
@@ -16,6 +19,9 @@ class HoldToTalk extends StatefulWidget {
   final VoidCallback onRelease;
   final VoidCallback onCancel;
   final Widget child;
+  final VoidCallback? onTap;
+  final bool recording;
+  final Widget? holdingChild;
   final bool cancelBySlidingUp;
 
   @override
@@ -24,10 +30,24 @@ class HoldToTalk extends StatefulWidget {
 
 class _HoldToTalkState extends State<HoldToTalk> {
   bool _holding = false;
+  int _tapGeneration = 0;
+
+  @override
+  void didUpdateWidget(HoldToTalk oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The recording limit or an interruption may finish the turn while the
+    // finger is still down. Its eventual release belongs to that old turn.
+    if (oldWidget.recording && !widget.recording) {
+      _holding = false;
+      // A tap to stop may still be pending when the time limit is reached.
+      // Retire that recognizer before its tap callback becomes "start".
+      if (oldWidget.onTap != null) _tapGeneration++;
+    }
+  }
 
   void _finish(VoidCallback callback) {
-    if (!_holding) return;
-    _holding = false;
+    if (!mounted || !_holding) return;
+    setState(() => _holding = false);
     callback();
   }
 
@@ -39,11 +59,13 @@ class _HoldToTalkState extends State<HoldToTalk> {
       child: Listener(
         onPointerCancel: (_) => _finish(widget.onCancel),
         child: GestureDetector(
+          key: ValueKey(_tapGeneration),
           behavior: HitTestBehavior.opaque,
+          onTap: widget.enabled ? widget.onTap : null,
           onLongPressStart: widget.enabled
               ? (_) {
-                  _holding = true;
-                  widget.onStart();
+                  setState(() => _holding = true);
+                  if (!widget.recording) widget.onStart();
                 }
               : null,
           onLongPressEnd: (_) => _finish(widget.onRelease),
@@ -54,7 +76,7 @@ class _HoldToTalkState extends State<HoldToTalk> {
                   }
                 }
               : null,
-          child: widget.child,
+          child: _holding ? widget.holdingChild ?? widget.child : widget.child,
         ),
       ),
     );

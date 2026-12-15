@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -105,6 +106,20 @@ void main() {
       }
     },
   );
+
+  test('a full two-minute answer survives background compression', () async {
+    final pcm = Uint8List(120 * 32000);
+    pcm[0] = 37;
+    pcm.last = 88;
+    reply = {'text': 'My answer.'};
+    expect(await IeltsSpeakingApi(api).transcribe(pcm), 'My answer.');
+    final body = requests.single;
+    expect(body.keys, ['pcmGzip']);
+    final restored = gzip.decode(base64Decode(body['pcmGzip'] as String));
+    expect(restored.length, pcm.length);
+    expect(restored.first, 37);
+    expect(restored.last, 88);
+  });
 
   test('missing fields on success follow the normal retry path', () async {
     final speech = IeltsSpeakingApi(api);

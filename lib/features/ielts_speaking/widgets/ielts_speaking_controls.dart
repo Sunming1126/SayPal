@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../models/ielts_speaking_mock.dart';
 
 class IeltsSpeakingControls extends StatelessWidget {
@@ -64,6 +65,71 @@ class IeltsSpeakingControls extends StatelessWidget {
   );
 }
 
+String _formatTime(int seconds) =>
+    '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
+class IeltsRecordingLimit extends StatelessWidget {
+  const IeltsRecordingLimit({required this.limit, super.key});
+
+  final Duration limit;
+
+  @override
+  Widget build(BuildContext context) =>
+      _RecordingTimePill(text: '最长 ${_formatTime(limit.inSeconds)}');
+}
+
+class _RecordingTimePill extends StatelessWidget {
+  const _RecordingTimePill({
+    required this.text,
+    this.active = false,
+    this.urgent = false,
+  });
+
+  final String text;
+  final bool active;
+  final bool urgent;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = urgent
+        ? AppColors.danger
+        : active
+        ? AppColors.primaryDark
+        : AppColors.textSecondary;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        color: urgent
+            ? AppColors.coralSoft
+            : active
+            ? AppColors.primarySoft
+            : AppColors.surfaceMuted,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.timer_outlined, size: 15, color: foreground),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                text,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: urgent ? FontWeight.bold : FontWeight.w600,
+                  color: foreground,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class IeltsTurnTimer extends StatelessWidget {
   const IeltsTurnTimer({
     required this.seconds,
@@ -76,24 +142,21 @@ class IeltsTurnTimer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final preparing = onReady != null;
-    final time =
-        '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-    final urgent = !preparing && seconds <= 10;
+    final time = _formatTime(seconds);
+    if (onReady == null) {
+      return _RecordingTimePill(
+        text: '剩余 $time · 到时自动提交',
+        active: true,
+        urgent: seconds <= 10,
+      );
+    }
     return Wrap(
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 10,
       children: [
-        Text(
-          preparing ? '准备 · $time' : '剩余 $time · 到时自动提交',
-          style: TextStyle(
-            color: urgent ? Theme.of(context).colorScheme.error : null,
-            fontWeight: urgent ? FontWeight.bold : FontWeight.w500,
-          ),
-        ),
-        if (preparing)
-          TextButton(onPressed: onReady, child: const Text('准备好了')),
+        Text('准备 · $time', style: const TextStyle(fontWeight: FontWeight.w500)),
+        TextButton(onPressed: onReady, child: const Text('准备好了')),
       ],
     );
   }
