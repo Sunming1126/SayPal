@@ -11,6 +11,7 @@ class DeviceEnglishSpeech {
       if (defaultTargetPlatform == TargetPlatform.iOS) {
         await speech.autoStopSharedSession(false);
       }
+      await speech.awaitSpeakCompletion(true);
       if (await speech.setLanguage('en-US') != 1 || !isCurrent()) {
         return false;
       }

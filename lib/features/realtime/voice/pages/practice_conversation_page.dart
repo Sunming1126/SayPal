@@ -415,7 +415,7 @@ class _PracticeConversationPageState
                       label: _tracksGoals
                           ? '目标 ${state.completedObjectives}/${widget.objectives.length}'
                           : '练习目标',
-                      onTap: () => _showGoals(state),
+                      onTap: state.continuous ? null : () => _showGoals(state),
                     ),
                     if (widget.showFavorite) ...[
                       const SizedBox(width: 10),
@@ -442,6 +442,11 @@ class _PracticeConversationPageState
               ChatComposer(
                 key: _roleplayComposer,
                 ready: canStart,
+                inCall: state.continuous,
+                onCall: () {
+                  _messagePlayer.stop();
+                  unawaited(controller.toggleCall());
+                },
                 recording: recording,
                 input: _input,
                 onInputIntent: controller.warmUp,

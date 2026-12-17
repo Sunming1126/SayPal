@@ -13,6 +13,8 @@ import '../scenario/providers/practice_providers.dart';
 import '../scenario/providers/recent_practice_provider.dart';
 import '../scenario/widgets/practice_catalog_cards.dart';
 import '../scenario/widgets/roleplay_artwork.dart';
+import '../auth/providers/auth_providers.dart';
+import '../learning_mode/widgets/learning_mode_picker.dart';
 import 'activity_streak.dart';
 
 class HomePage extends ConsumerStatefulWidget {
@@ -51,7 +53,9 @@ class _HomePageState extends ConsumerState<HomePage>
     final checkIn = ref.watch(activityStreakProvider);
     final recent = ref.watch(allRecentPracticeProvider).firstOrNull;
     final catalog = ref.watch(roleplayCollectionProvider).valueOrNull;
-    final mode = ref.watch(learningModeProvider).valueOrNull;
+    final session = ref.watch(authSessionProvider);
+    final preference = ref.watch(learningModeProvider);
+    final mode = preference.valueOrNull;
     final recommendations = [
       for (final item in recommendedTutoring(mode, onePerTheme: mode != null))
         tutoringCard(item.theme, item.lesson),
@@ -78,6 +82,14 @@ class _HomePageState extends ConsumerState<HomePage>
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+                  ),
+                  TextButton.icon(
+                    onPressed: session.isLoading || preference.isLoading ? null :
+                        () => showLearningModePicker(context,
+                            userId: session.valueOrNull?.userId, selected: mode),
+                    icon: const Icon(Icons.expand_more, size: 18),
+                    iconAlignment: IconAlignment.end,
+                    label: Text(mode?.label ?? '等级'),
                   ),
                   _CheckInButton(
                     checkIn: checkIn.valueOrNull,

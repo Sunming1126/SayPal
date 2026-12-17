@@ -1061,6 +1061,8 @@ class RtcVoiceTransport implements VoiceTransport {
   @override
   Future<void> endRecording() async {
     final generation = _turnGeneration;
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    if (_closed || generation != _turnGeneration || !_manualTurnOpen) return;
     await stopRecording();
     final asrClock = kDebugMode ? (Stopwatch()..start()) : null;
     await _awaitFinalVoiceText();

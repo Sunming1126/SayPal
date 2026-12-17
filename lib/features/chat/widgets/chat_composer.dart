@@ -19,6 +19,8 @@ class ChatComposer extends StatefulWidget {
     this.onInputIntent,
     this.onHint,
     this.voiceHeader,
+    this.onCall,
+    this.inCall = false,
     this.tapToRecord = false,
     this.cancelBySlidingUp = false,
     this.canOpenKeyboard = true,
@@ -36,6 +38,8 @@ class ChatComposer extends StatefulWidget {
   final VoidCallback? onInputIntent;
   final VoidCallback? onHint;
   final Widget? voiceHeader;
+  final VoidCallback? onCall;
+  final bool inCall;
   final bool tapToRecord;
   final bool cancelBySlidingUp;
   final bool canOpenKeyboard;
@@ -165,42 +169,85 @@ class ChatComposerState extends State<ChatComposer> {
             Center(child: header),
             const SizedBox(height: 4),
           ],
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: <Widget>[
-              _ComposerRoundAction(
-                buttonKey: const ValueKey<String>('voice-switch-text-button'),
-                icon: Icons.keyboard_alt_outlined,
-                label: '键盘',
-                onPressed: widget.recording || !widget.canOpenKeyboard
-                    ? null
-                    : openKeyboard,
-              ),
-              HoldToTalk(
-                key: const ValueKey<String>('voice-mic-button'),
-                enabled: enabled,
-                recording: widget.recording,
-                cancelBySlidingUp: widget.cancelBySlidingUp,
-                onStart: widget.onMicStart,
-                onRelease: widget.onMicRelease,
-                onCancel: widget.onMicCancel,
-                onTap: !widget.tapToRecord
-                    ? null
-                    : widget.recording
-                    ? widget.onMicRelease
-                    : widget.onMicStart,
-                holdingChild: widget.tapToRecord ? mic(holding: true) : null,
-                child: mic(),
-              ),
-              _ComposerRoundAction(
-                buttonKey: const ValueKey<String>('chat-hint-button'),
-                icon: Icons.lightbulb_outline_rounded,
-                label: '提示',
-                onPressed: widget.recording ? null : widget.onHint,
-              ),
-            ],
-          ),
+          if (widget.inCall)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(widget.recording ? '正在听 · 停顿后自动发送' : '通话中'),
+                ),
+                const SizedBox(width: 12),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.coral,
+                  ),
+                  onPressed: widget.onCall,
+                  icon: const Icon(Icons.call_end_rounded),
+                  label: const Text('挂断'),
+                ),
+              ],
+            )
+          else
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                Expanded(
+                  child: Center(
+                    child: _ComposerRoundAction(
+                      buttonKey: const ValueKey<String>(
+                        'voice-switch-text-button',
+                      ),
+                      icon: Icons.keyboard_alt_outlined,
+                      label: '键盘',
+                      onPressed: widget.recording || !widget.canOpenKeyboard
+                          ? null
+                          : openKeyboard,
+                    ),
+                  ),
+                ),
+                HoldToTalk(
+                  key: const ValueKey<String>('voice-mic-button'),
+                  enabled: enabled,
+                  recording: widget.recording,
+                  cancelBySlidingUp: widget.cancelBySlidingUp,
+                  onStart: widget.onMicStart,
+                  onRelease: widget.onMicRelease,
+                  onCancel: widget.onMicCancel,
+                  onTap: !widget.tapToRecord
+                      ? null
+                      : widget.recording
+                      ? widget.onMicRelease
+                      : widget.onMicStart,
+                  holdingChild: widget.tapToRecord ? mic(holding: true) : null,
+                  child: mic(),
+                ),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      children: [
+                        if (widget.onCall != null)
+                          _ComposerRoundAction(
+                            buttonKey: const ValueKey('voice-call-button'),
+                            icon: Icons.call_rounded,
+                            label: '通话',
+                            onPressed: !widget.ready || widget.recording
+                                ? null
+                                : widget.onCall,
+                          ),
+                        _ComposerRoundAction(
+                          buttonKey: const ValueKey<String>('chat-hint-button'),
+                          icon: Icons.lightbulb_outline_rounded,
+                          label: '提示',
+                          onPressed: widget.recording ? null : widget.onHint,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     );

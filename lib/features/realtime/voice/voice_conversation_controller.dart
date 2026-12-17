@@ -244,7 +244,7 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
   bool _voiceTurnPending = false;
   bool _serverDone = false;
   bool _playing = false;
-  bool _hasAudio = false;
+  Timer? _speechPause;
   bool _keepConnected = false;
   bool _inForeground = true;
   Stopwatch? _releaseClock;
@@ -359,6 +359,7 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
       phase: VoicePhase.offline,
       connectionStage: VoiceConnectionStage.idle,
       isReconnecting: false,
+      continuous: false,
       error: lastError is VoiceFailure
           ? lastError.message
           : '小蓝暂时没准备好，请稍后再试一次。',
@@ -443,8 +444,19 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
               state.capturePhase == VoiceCapturePhase.paused ||
               state.pendingTurnKind == PendingTurnKind.voice) {
             state = state.copy(partial: event['text'] as String? ?? '');
+            if (state.continuous && state.partial.trim().isNotEmpty &&
+                state.capturePhase == VoiceCapturePhase.recording) {
+              _speechPause?.cancel();
+              _speechPause = Timer(const Duration(milliseconds: 1500), () {
+                if (mounted && epoch == _epoch && state.continuous &&
+                    state.capturePhase == VoiceCapturePhase.recording) {
+                  unawaited(endRecording());
+                }
+              });
+            }
           }
         case 'no_speech':
+          state = state.copy(continuous: false);
           _releaseClock = null;
           _deadline?.cancel();
           _voiceTurnPending = false;
@@ -588,7 +600,7 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
         case 'audio':
           _cancelIdleRelease();
           final Uint8List bytes = base64Decode(event['data'] as String);
-          _hasAudio = true;
+
           state = state.copy(
             messages: <VoiceMessage>[
               for (final VoiceMessage message in state.messages)
@@ -619,6 +631,10 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
           if (message.contains('播放生成失败')) {
             state = state.copy(notice: '有一段语音暂时不能播放，可以继续对话。');
             break;
+          }
+          if (state.continuous && state.capturePhase == VoiceCapturePhase.recording) {
+            await pause();
+            if (!mounted || _epoch != epoch + 1) return;
           }
           state = state.copy(
             phase: state.phase == VoicePhase.waiting ? VoicePhase.ready : state.phase,
@@ -679,11 +695,24 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
     return List<VoiceMessage>.unmodifiable(messages);
   }
 
+  Future<void> toggleCall() async {
+    if (!state.continuous) {
+      await startRecording(continuous: true);
+      return;
+    }
+    state = state.copy(continuous: false);
+    if (_keepConnected && state.capturePhase == VoiceCapturePhase.recording) {
+      await cancelRecording();
+    } else {
+      await pause();
+    }
+  }
+
   Future<void> startRecording({bool continuous = false}) async {
     if (!state.canStartTurn || _recorder != null) return;
     _cancelIdleRelease();
     _serverDone = false;
-    _hasAudio = false;
+    _speechPause?.cancel();
     _voiceTurnPending = true;
     _practiceClock.start();
     final recorder = useTransportRecording ? null : _recorderFactory();
@@ -702,7 +731,12 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
     warmUp();
     final int epoch = _epoch;
     void onLimit() {
-      if (mounted && epoch == _epoch) unawaited(_stopAtRecordingLimit(epoch));
+      if (!mounted || epoch != _epoch || captureGeneration != _captureGeneration) return;
+      if (continuous) {
+        unawaited(state.partial.trim().isEmpty ? pause() : endRecording());
+      } else {
+        unawaited(_stopAtRecordingLimit(epoch));
+      }
     }
     final start = _recorderStart = recorder?.start(onLimit: onLimit) ??
         _startTransportRecording(epoch, captureGeneration, onLimit);
@@ -826,6 +860,7 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
           unawaited(recorder.dispose().catchError((Object _) {}));
         }
         state = state.copy(capturePhase: VoiceCapturePhase.idle);
+        if (state.continuous && _serverDone) await _next(epoch);
       }
     } catch (error) {
       if (mounted && epoch == _epoch) {
@@ -932,7 +967,7 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
     if (value.isEmpty || !state.canStartTurn) return;
     _cancelIdleRelease();
     _serverDone = false;
-    _hasAudio = false;
+    _speechPause?.cancel();
     final String turnId = 'typed-${DateTime.now().microsecondsSinceEpoch}';
     _typedTranscriptId = null;
     final deferText = !asTopic && context.kind == ConversationKind.freeChat;
@@ -997,6 +1032,7 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
   Future<void> cancelPendingTurn() async {
     if (!state.isAwaitingFirstReply) return;
     _releaseClock = null;
+    state = state.copy(continuous: false);
     final epoch = _epoch;
     const notice = '已取消等待，可以重新输入。';
     if (state.capturePhase == VoiceCapturePhase.submitting) {
@@ -1059,10 +1095,10 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
 
   Future<void> _next(int epoch) async {
     if (!mounted || epoch != _epoch || !_serverDone || _playing) return;
+    if (state.continuous && state.capturePhase != VoiceCapturePhase.idle) return;
     state = state.copy(phase: VoicePhase.ready);
-    // Note: mute never mutes the microphone; if continuous mode is ever
-    // re-exposed in the UI, mute+continuous would keep recording silently.
-    if (state.continuous && _hasAudio && state.error.isEmpty) {
+    // RTC plays remote audio directly and never emits an audio event.
+    if (state.continuous && state.error.isEmpty) {
       await startRecording(continuous: true);
     } else {
       _scheduleIdleRelease();
@@ -1140,6 +1176,7 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
       state = state.copy(
         phase: _serverDone ? VoicePhase.ready : VoicePhase.waiting,
       );
+      if (_serverDone) await _next(_epoch);
     }
   }
 
@@ -1198,6 +1235,7 @@ class VoiceConversationController extends StateNotifier<VoiceChatState> {
   }
 
   Future<void> _pause() async {
+    _speechPause?.cancel();
     _deadline?.cancel();
     _cancelIdleRelease();
     _releaseClock = null;

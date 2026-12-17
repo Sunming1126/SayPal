@@ -139,7 +139,7 @@ class _VoiceChatPageState extends ConsumerState<_VoiceChatSession>
       body: Column(
         children: <Widget>[
           _ChatHeader(
-            onHistory: _showSessionPanel,
+            onHistory: state.continuous ? null : _showSessionPanel,
             muted: state.isMuted,
             onMute: () {
               _messagePlayer.stop();
@@ -235,7 +235,7 @@ class _VoiceChatPageState extends ConsumerState<_VoiceChatSession>
                 ActionChip(
                   avatar: const Icon(Icons.translate_rounded, size: 16),
                   label: const Text('翻译'),
-                  onPressed: recording ? null : () => showFreeChatTranslation(context),
+                  onPressed: recording || state.continuous ? null : () => showFreeChatTranslation(context),
                 ),
               ]),
             ),
@@ -244,6 +244,11 @@ class _VoiceChatPageState extends ConsumerState<_VoiceChatSession>
             child: ChatComposer(
               key: _composerKey,
               ready: canStart,
+              inCall: state.continuous,
+              onCall: () {
+                _messagePlayer.stop();
+                unawaited(controller.toggleCall());
+              },
               recording: recording,
               input: _input,
               maxTextLength: 1000,
@@ -455,7 +460,7 @@ class _ChatHeader extends StatelessWidget {
     required this.onMute,
   });
 
-  final VoidCallback onHistory;
+  final VoidCallback? onHistory;
   final bool muted;
   final VoidCallback onMute;
 

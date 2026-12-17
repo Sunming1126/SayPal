@@ -26,7 +26,7 @@ void main() {
     expect(actions, isEmpty);
 
     final hold = await tester.startGesture(tester.getCenter(button));
-    await tester.pump(kLongPressTimeout);
+    await tester.pump(const Duration(milliseconds: 90));
     expect(actions, ['start']);
     await hold.up();
     expect(actions, ['start', 'send']);

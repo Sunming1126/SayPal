@@ -14,6 +14,8 @@ import '../../chat/widgets/practice_hint_sheet.dart';
 import '../../realtime/voice/device_english_speech.dart';
 import '../../scenario/providers/recent_practice_provider.dart';
 import '../../statistics/providers/statistics_providers.dart';
+import '../../realtime/voice/widgets/voice_feedback_widgets.dart';
+import '../data/ielts_live_answer.dart';
 import '../data/ielts_examiner.dart';
 import '../data/ielts_practice_store.dart';
 import '../data/ielts_speaking_api.dart';
@@ -77,6 +79,8 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
   final _retryAudio = <String, Uint8List>{};
   Uint8List? get _pendingAudio => _retryAudio[_attempt.questionId];
   VoiceMessage? _pendingVoice;
+  bool _inCall = false;
+  String _caption = '';
   bool _cancelling = false;
   bool _examining = false;
   bool get _busy => _cancelling || _pendingVoice != null || _examining;
@@ -190,6 +194,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
       ..stop()
       ..reset();
     if (_attempt.finished) {
+      _inCall = false;
       unawaited(_stopSpeech());
       return;
     }
@@ -203,7 +208,15 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
 
   Future<void> _playCurrentQuestion() async {
     final question = _messages.last;
+    final version = _speechVersion + 1;
     await _playQuestion(question);
+    if (mounted &&
+        _inCall &&
+        version == _speechVersion &&
+        !_preparing &&
+        _messages.last.id == question.id) {
+      await _startRecording();
+    }
     if (mounted && _preparing && _messages.last.id == question.id) {
       _startTimer(_prepareDuration);
     }
@@ -225,6 +238,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
+      setState(() => _inCall = false);
       _practiceTime.stop();
       if (_preparing) _clock.stop();
       _flushDraft();
@@ -259,6 +273,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
       _clearTimer();
     });
     _save();
+    if (_inCall) unawaited(_startRecording());
   }
 
   void _startTimer(Duration duration) {
@@ -322,7 +337,13 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
       final player = _player ??= AudioPlayer();
       await player.stop();
       if (!mounted || version != _speechVersion) return;
+      final finished = _inCall
+          ? player.onPlayerComplete.first
+                .timeout(const Duration(seconds: 60), onTimeout: () {})
+                .catchError((Object _) {})
+          : null;
       await player.play(BytesSource(audio, mimeType: 'audio/mpeg'));
+      await finished;
     } on Exception {
       if (isCurrent() &&
           await _deviceSpeech.speak(question.text, isCurrent: isCurrent)) {
@@ -495,10 +516,27 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
           unawaited(_submitRecording());
         }
       },
+      live: _inCall
+          ? IeltsLiveAnswer(
+              ref.read(ieltsCaptionFactoryProvider),
+              (text) {
+                if (mounted && identical(_capture, capture)) {
+                  setState(() => _caption = text);
+                }
+              },
+              () {
+                if (mounted && identical(_capture, capture)) {
+                  unawaited(_submitRecording());
+                }
+              },
+              Duration(milliseconds: _longTurn ? 4000 : 1800),
+            )
+          : null,
       beforeStart: _stopSpeech,
     );
     setState(() {
       _error = '';
+      _caption = '';
       _capture = capture;
     });
     try {
@@ -521,6 +559,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
     if (capture == null || _busy) return;
     setState(() {
       _capture = null;
+      _inCall = false;
       _cancelling = true;
       _clearTimer();
     });
@@ -550,7 +589,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
       _pendingVoice = VoiceMessage(
         id: 'answer-${_messageSequence++}',
         child: true,
-        text: '语音消息',
+        text: _inCall && _caption.isNotEmpty ? _caption : '语音消息',
         isProvisional: true,
       );
       _offline = false;
@@ -590,6 +629,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
 
   void _recordingFailed(String message) {
     setState(() {
+      _inCall = false;
       _pendingVoice = null;
       _error = message;
     });
@@ -763,7 +803,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
         actions: [
           IconButton(
             tooltip: '练习记录',
-            onPressed: recording || _busy ? null : _showHistory,
+            onPressed: _inCall || recording || _busy ? null : _showHistory,
             icon: const Icon(Icons.history_rounded),
           ),
         ],
@@ -784,7 +824,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
                     cue: _longTurn && !_attempt.finished && !_examining
                         ? widget.mock
                         : null,
-                    canReplay: !recording && !_busy,
+                    canReplay: !_inCall && !recording && !_busy,
                     translations: _showTranslation,
                     onReplay: (message) =>
                         unawaited(_playQuestion(message, manual: true)),
@@ -816,6 +856,8 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
               ),
             ),
           ),
+          if (_inCall && recording && _caption.isNotEmpty)
+            VoiceLiveTranscript(text: _caption),
           if (_error.isNotEmpty)
             Padding(
               padding: const EdgeInsets.all(8),
@@ -835,9 +877,12 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
             IeltsSpeakingControls(
               part: _attempt.part,
               singlePart: _attempt.singlePart,
-              canChangePart: !recording && !_busy && !_reportLoading,
+              canChangePart:
+                  !_inCall && !recording && !_busy && !_reportLoading,
               onSelectPart: _selectPart,
-              onTranslate: recording || _busy ? null : _openTranslation,
+              onTranslate: _inCall || recording || _busy
+                  ? null
+                  : _openTranslation,
             ),
           if (_preparing)
             IeltsTurnTimer(seconds: _timerSeconds, onReady: _readyToSpeak),
@@ -872,6 +917,16 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
                     maxTextLength: 1500,
                     placeholder: '输入英文回答',
                     ready: canAnswer,
+                    inCall: _inCall,
+                    onCall: () {
+                      setState(() => _inCall = !_inCall);
+                      if (_inCall) {
+                        unawaited(_startRecording());
+                      } else {
+                        unawaited(_cancelRecording());
+                        if (!_preparing) unawaited(_stopSpeech());
+                      }
+                    },
                     canOpenKeyboard: canAnswer,
                     recording: recording,
                     voiceHeader: _preparing || _busy

@@ -9,6 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:saypal/app/voice_chat_providers.dart';
+import 'package:saypal/features/ielts_speaking/data/ielts_live_answer.dart';
+import 'package:saypal/features/realtime/voice/conversation_context.dart';
+import 'package:saypal/features/realtime/voice/websocket_voice_transport.dart';
 import 'package:saypal/core/services/local_store.dart';
 import 'package:saypal/core/services/practice_storage_scope.dart';
 import 'package:saypal/features/chat/voice/voice_chat_controller.dart';
@@ -32,6 +35,27 @@ const _answer = 'I like live jazz.';
 final _dots = find.byKey(const ValueKey('thinking-dots-bubble'));
 
 void main() {
+  testWidgets('call ignores silence, submits speech and resumes until hangup', (tester) async {
+    final page = _VoicePage(tester);
+    await page.open();
+    await page.tap(find.byKey(const ValueKey('voice-call-button')));
+    expect(find.textContaining('Live preview'), findsOneWidget);
+    final input = page.recorders.single._frames;
+    input.add(Uint8List(32000));
+    await tester.pump();
+    expect(page.uploads, isEmpty);
+    input.add(Uint8List(8000)..fillRange(0, 8000, 8));
+    for (var i = 0; i < 18; i++) {
+      input.add(Uint8List(3200));
+    }
+    await tester.pumpAndSettle();
+    expect(page.answers.single.text, _answer);
+    expect(page.recorders, hasLength(2));
+    await page.tap(find.text('挂断'));
+    expect(page.recorders.last.disposed, isTrue);
+    expect(page.uploads, hasLength(1));
+  });
+
   testWidgets(
     'release immediately shows one bubble and keeps its identity through recognition',
     (tester) async {
@@ -212,6 +236,20 @@ void main() {
   }
 }
 
+class _Captions extends WebsocketVoiceTransport {
+  _Captions() : super('https://example.test');
+
+  @override
+  Stream<Map<String, dynamic>> get events =>
+      Stream.value({'type': 'partial', 'text': 'Live preview'});
+
+  @override
+  Future<void> connect({required ConversationContext context}) async {}
+
+  @override
+  Future<void> uploadBufferedAudio(Stream<Uint8List> pcm) => pcm.drain();
+}
+
 class _Recorder implements PcmRecorder {
   _Recorder(this.limit);
   final Duration limit;
@@ -303,6 +341,7 @@ class _VoicePage {
             const PracticeStorageScope('voice-test'),
           ),
           rtcVoiceSessionApiProvider.overrideWithValue(api),
+          ieltsCaptionFactoryProvider.overrideWithValue(_Captions.new),
           ieltsRecorderFactoryProvider.overrideWithValue((duration) {
             final recorder = _Recorder(duration);
             recorders.add(recorder);

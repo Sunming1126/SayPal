@@ -10,6 +10,28 @@ import 'package:saypal/features/realtime/voice/voice_transport.dart';
 import 'package:saypal/features/realtime/voice/websocket_voice_transport.dart';
 
 void main() {
+  test('call submits on a pause and listens again after RTC done', () async {
+    final room = _FakeVoiceTransport();
+    final controller = VoiceConversationController(() => room, useTransportRecording: true);
+    addTearDown(controller.dispose);
+    await controller.activate(keepConnected: true);
+    await controller.startRecording(continuous: true);
+    room.emit({'type': 'partial', 'text': 'hello'});
+    await Future<void>.delayed(const Duration(seconds: 1));
+    room.emit({'type': 'partial', 'text': 'hello again'});
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(room.nativeEnds, 0);
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    expect(room.nativeEnds, 1);
+    room.emit({'type': 'done'});
+    await Future<void>.delayed(Duration.zero);
+    expect(room.nativeStarts, 2);
+    room.emit({'type': 'partial', 'text': 'bye'});
+    await controller.pause();
+    await Future<void>.delayed(const Duration(seconds: 2));
+    expect(room.nativeEnds, 1);
+  });
+
   test('visible RTC chat preconnects, stays open, and recovers', () async {
     final sessions = <_FakeVoiceTransport>[];
     final recorder = _FakeRecorder()..started.complete();

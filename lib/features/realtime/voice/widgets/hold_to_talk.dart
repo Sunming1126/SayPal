@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 class HoldToTalk extends StatefulWidget {
@@ -58,24 +59,42 @@ class _HoldToTalkState extends State<HoldToTalk> {
       enabled: widget.enabled,
       child: Listener(
         onPointerCancel: (_) => _finish(widget.onCancel),
-        child: GestureDetector(
+        child: RawGestureDetector(
           key: ValueKey(_tapGeneration),
           behavior: HitTestBehavior.opaque,
-          onTap: widget.enabled ? widget.onTap : null,
-          onLongPressStart: widget.enabled
-              ? (_) {
-                  setState(() => _holding = true);
-                  if (!widget.recording) widget.onStart();
-                }
-              : null,
-          onLongPressEnd: (_) => _finish(widget.onRelease),
-          onLongPressMoveUpdate: widget.cancelBySlidingUp
-              ? (details) {
-                  if (details.offsetFromOrigin.dy <= -52) {
-                    _finish(widget.onCancel);
-                  }
-                }
-              : null,
+          gestures: {
+            if (widget.enabled && widget.onTap != null)
+              TapGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+                    TapGestureRecognizer.new,
+                    (tap) => tap.onTap = widget.onTap,
+                  ),
+            if (widget.enabled)
+              LongPressGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                    LongPressGestureRecognizer
+                  >(
+                    () => LongPressGestureRecognizer(
+                      duration: Duration(
+                        milliseconds: widget.onTap == null ? 80 : 300,
+                      ),
+                    ),
+                    (hold) => hold
+                      ..onLongPressStart = (_) {
+                        setState(() => _holding = true);
+                        if (!widget.recording) widget.onStart();
+                      }
+                      ..onLongPressEnd = (_) {
+                        _finish(widget.onRelease);
+                      }
+                      ..onLongPressMoveUpdate = (details) {
+                        if (widget.cancelBySlidingUp &&
+                            details.offsetFromOrigin.dy <= -52) {
+                          _finish(widget.onCancel);
+                        }
+                      },
+                  ),
+          },
           child: _holding ? widget.holdingChild ?? widget.child : widget.child,
         ),
       ),

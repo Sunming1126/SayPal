@@ -50,7 +50,7 @@ class BufferedPcmRecorder implements PcmRecorder {
       numChannels: 1,
       echoCancel: true,
       noiseSuppress: true,
-      streamBufferSize: 3200,
+      streamBufferSize: 1280,
     ));
     _recording = true;
     _subscription = stream.listen((Uint8List bytes) {
@@ -76,6 +76,8 @@ class BufferedPcmRecorder implements PcmRecorder {
     }
     _limit?.cancel();
     try {
+      // Capture the last syllable even if the finger lifts a little early.
+      await Future<void>.delayed(const Duration(milliseconds: 180));
       await _recorder.stop();
     } finally {
       _recording = false;
