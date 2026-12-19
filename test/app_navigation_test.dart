@@ -1,3 +1,4 @@
+import 'package:saypal/features/realtime/voice/voice_conversation_providers.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -86,6 +87,7 @@ void main() {
       ProviderScope(
         overrides: [
           ...voiceFeatureOverrides,
+          autoCallProvider.overrideWithValue(false),
           ieltsSpeakingBankProvider.overrideWith((_) async => ieltsBank),
           rtcVoiceSessionApiProvider.overrideWith((ref) {
             final api = RtcVoiceSessionApi(

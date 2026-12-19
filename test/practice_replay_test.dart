@@ -41,6 +41,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          nativeVoiceRecordingProvider.overrideWithValue(true),
           practiceStorageScopeProvider.overrideWithValue(
             const PracticeStorageScope(null),
           ),
@@ -65,6 +66,9 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    expect(find.text('挂断'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('call-manual')));
     await tester.pumpAndSettle();
   }
 
@@ -302,6 +306,10 @@ class _Room implements VoiceTransport {
     emit({'type': 'ready'});
   }
 
+  @override
+  Future<void> record({required bool automaticEnd, required void Function() onEnd}) async {}
+  @override
+  Future<void> cancelRecording() async {}
   @override
   Future<void> play(Uint8List bytes) async => playbacks.add(bytes);
   @override

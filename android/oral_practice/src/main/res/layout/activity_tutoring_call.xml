@@ -75,6 +75,16 @@
         <include layout="@layout/oral_course_intro" />
     </FrameLayout>
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/tutoring_hold"
+        android:layout_width="match_parent"
+        android:layout_height="60dp"
+        android:layout_marginHorizontal="20dp"
+        android:text="按住说英语"
+        android:visibility="gone"
+        app:backgroundTint="@color/tutor_primary"
+        app:cornerRadius="24dp" />
+
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -93,6 +103,12 @@
             android:gravity="center"
             android:paddingHorizontal="8dp"
             android:paddingVertical="8dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/tutoring_keyboard"
+                style="@style/TutoringQuickButton"
+                android:text="键盘"
+                app:icon="@drawable/ic_tutor_nav_chat_filled" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/tutoring_mute"
@@ -140,9 +156,15 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/tutoring_audio"
+                style="@style/TutoringQuickButton"
+                android:text="声音"
+                app:icon="@android:drawable/ic_lock_silent_mode_off" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/tutoring_tools"
                 style="@style/TutoringQuickButton"
-                android:text="课程工具"
+                android:text="工具"
                 app:icon="@drawable/ic_chapter_outline" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>

@@ -15,6 +15,8 @@ final pcmRecorderFactoryProvider = Provider<PcmRecorderFactory>(
   (ref) => BufferedPcmRecorder.new,
 );
 
+final autoCallProvider = Provider<bool>((ref) => true);
+
 final nativeVoiceRecordingProvider = Provider<bool>((ref) => false);
 
 final voicePracticeSinkProvider =

@@ -98,6 +98,11 @@ class _PracticeConversationPageState
         )));
       }
       _connectSilently();
+      if (_isRoleplay && ref.read(autoCallProvider)) {
+        final controller = ref.read(voiceConversationProvider(widget.context).notifier);
+        unawaited(controller.activate(keepConnected: true));
+        unawaited(controller.startRecording(continuous: true));
+      }
     });
   }
 
@@ -442,6 +447,7 @@ class _PracticeConversationPageState
               ChatComposer(
                 key: _roleplayComposer,
                 ready: canStart,
+                messageScroll: _scroll,
                 inCall: state.continuous,
                 onCall: () {
                   _messagePlayer.stop();

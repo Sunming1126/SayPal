@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:saypal/features/realtime/voice/voice_conversation_providers.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,9 +68,11 @@ class _VoiceChatPageState extends ConsumerState<_VoiceChatSession>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(
-        ref.read(voiceChatProvider.notifier).activate(keepConnected: rtcChatEnabled),
-      );
+      final controller = ref.read(voiceChatProvider.notifier);
+      unawaited(controller.activate(keepConnected: rtcChatEnabled));
+      if (ref.read(autoCallProvider)) {
+        unawaited(controller.startRecording(continuous: true));
+      }
     });
   }
 
@@ -244,6 +247,7 @@ class _VoiceChatPageState extends ConsumerState<_VoiceChatSession>
             child: ChatComposer(
               key: _composerKey,
               ready: canStart,
+              messageScroll: _scroll,
               inCall: state.continuous,
               onCall: () {
                 _messagePlayer.stop();

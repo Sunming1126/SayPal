@@ -215,6 +215,54 @@ public class MainActivity extends AppCompatActivity {
     private boolean tutoringCall;
     private boolean tutoringMinimized;
     private boolean tutoringMuted;
+    private boolean speakerMuted;
+    private MaterialButton holdButton, keyboardButton, audioButton;
+    private int holdGeneration;
+
+    private void selectTutorManual(boolean manual) {
+        holdGeneration++;
+        tutoringMuted = manual;
+        holdButton.setText("按住说英语");
+        if (rtcEngine != null) rtcEngine.muteAudioCapture(manual);
+        updateTutoringControls();
+    }
+
+    private void showTutorKeyboard() {
+        selectTutorManual(true);
+        android.widget.EditText input = new android.widget.EditText(this);
+        input.setHint("输入英文或中文");
+        input.setMaxLines(4);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(500)});
+        int gap = (int) (24 * getResources().getDisplayMetrics().density);
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle("文字输入").setView(input, gap, 0, gap, 0)
+                .setNegativeButton("取消", null).setPositiveButton("发送", null).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(button -> {
+                    String text = input.getText().toString().trim();
+                    if (text.isEmpty()) { input.setError("请输入内容"); return; }
+                    try {
+                        if (!isInRoom || rtcRoom == null || TextUtils.isEmpty(currentBotUserId))
+                            throw new IllegalStateException();
+                        byte[] body = new JSONObject().put("Command", "ExternalTextToLLM")
+                                .put("InterruptMode", 1).put("Message", text).toString()
+                                .getBytes(StandardCharsets.UTF_8);
+                        byte[] packet = ByteBuffer.allocate(8 + body.length)
+                                .putInt(0x6374726c).putInt(body.length).put(body).array();
+                        if (rtcRoom.sendUserBinaryMessage(currentBotUserId, packet,
+                                com.ss.bytertc.engine.type.MessageConfig.RELIABLE_ORDERED) < 0)
+                            throw new IllegalStateException();
+                        receivedUserSubtitle = true;
+                        appendChatMessage(ChatMessage.Side.RIGHT, text);
+                        dialog.dismiss();
+                    } catch (Exception error) {
+                        input.setError("发送失败，请检查通话连接后重试");
+                    }
+                }));
+        input.requestFocus();
+        dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+        dialog.show();
+    }
     private boolean tutoringSessionCounted;
     private int tutoringAgentStage = -1;
     private TextView tutoringStatus;
@@ -3271,8 +3319,32 @@ public class MainActivity extends AppCompatActivity {
         tutoringMuteButton = findViewById(R.id.tutoring_mute);
         tutoringMuteButton.setOnClickListener(v -> {
             if (rtcEngine == null || !isInRoom) return;
-            tutoringMuted = !tutoringMuted;
-            rtcEngine.muteAudioCapture(tutoringMuted);
+            selectTutorManual(!tutoringMuted);
+        });
+        keyboardButton = findViewById(R.id.tutoring_keyboard);
+        keyboardButton.setOnClickListener(v -> showTutorKeyboard());
+        holdButton = findViewById(R.id.tutoring_hold);
+        holdButton.setOnTouchListener((view, event) -> {
+            if (!isInRoom || rtcEngine == null || !tutoringMuted) return false;
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                holdGeneration++;
+                rtcEngine.muteAudioCapture(false);
+                holdButton.setText("松手发送");
+            } else if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_UP) {
+                int generation = ++holdGeneration;
+                holdButton.setText("按住说英语");
+                view.postDelayed(() -> {
+                    if (generation == holdGeneration && tutoringMuted && rtcEngine != null)
+                        rtcEngine.muteAudioCapture(true);
+                }, action == MotionEvent.ACTION_UP ? 180 : 0);
+            }
+            return true;
+        });
+        audioButton = findViewById(R.id.tutoring_audio);
+        audioButton.setOnClickListener(v -> {
+            speakerMuted = !speakerMuted;
+            if (rtcEngine != null) rtcEngine.setPlaybackVolume(speakerMuted ? 0 : 100);
             updateTutoringControls();
         });
         findViewById(R.id.tutoring_tools).setOnClickListener(this::showTutoringTools);
@@ -3381,7 +3453,7 @@ public class MainActivity extends AppCompatActivity {
         else if (!connected) status = "通话未连接";
         else if (tutoringAgentStage == 3) status = "老师在说话";
         else if (tutoringAgentStage == 2) status = "老师在想";
-        else if (tutoringMuted) status = "麦克风已静音";
+        else if (tutoringMuted) status = "手动输入";
         else if (tutoringAgentStage == 1) status = "老师在听";
         else if (tutoringAgentStage == 0) status = "回复中断，可以再说一次";
         else status = "轮到你了";
@@ -3391,9 +3463,18 @@ public class MainActivity extends AppCompatActivity {
         tutoringCallLabel.setText(label);
         callToggleCard.setEnabled(!connecting && !stopAnalyzePending);
         callToggleCard.setCardBackgroundColor(getColor(connected ? R.color.tutor_hangup : R.color.tutor_primary));
+        if (!connected && !connecting) {
+            tutoringMuted = false;
+            holdGeneration++;
+            holdButton.setText("按住说英语");
+        }
         tutoringMuteButton.setEnabled(connected);
-        tutoringMuteButton.setText(tutoringMuted ? "取消静音" : "静音");
-        tutoringMuteButton.setIconResource(tutoringMuted ? R.drawable.ic_cancelmicro_outline : R.drawable.ic_micro_outline);
+        tutoringMuteButton.setText(tutoringMuted ? "免按" : "语音");
+        tutoringMuteButton.setIconResource(tutoringMuted ? R.drawable.ic_phone_outline : R.drawable.ic_micro_outline);
+        keyboardButton.setEnabled(connected);
+        holdButton.setVisibility(connected && tutoringMuted ? View.VISIBLE : View.GONE);
+        audioButton.setText(speakerMuted ? "已静音" : "声音");
+        audioButton.setIconResource(speakerMuted ? android.R.drawable.ic_lock_silent_mode : android.R.drawable.ic_lock_silent_mode_off);
     }
 
     private void openEnglishPractice() {
@@ -4102,7 +4183,7 @@ public class MainActivity extends AppCompatActivity {
             tutoringMinimized = false;
             clearTutoringReturn();
             if (rtcEngine != null && isInRoom) {
-                rtcEngine.setPlaybackVolume(100);
+                rtcEngine.setPlaybackVolume(speakerMuted ? 0 : 100);
                 rtcEngine.startAudioCapture();
                 rtcEngine.muteAudioCapture(tutoringMuted);
             }
@@ -5352,7 +5433,7 @@ public class MainActivity extends AppCompatActivity {
         rtcEngine.startAudioCapture();
         rtcEngine.muteAudioCapture(tutoringCall && tutoringMuted);
         rtcEngine.setCaptureVolume(100);
-        rtcEngine.setPlaybackVolume(100);
+        rtcEngine.setPlaybackVolume(speakerMuted ? 0 : 100);
         rtcEngine.enableAudioEncoding(true);
         rtcEngine.enableAudioDecoding(true);
 

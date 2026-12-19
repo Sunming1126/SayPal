@@ -19,6 +19,7 @@ class ChatComposer extends StatefulWidget {
     this.onInputIntent,
     this.onHint,
     this.voiceHeader,
+    this.messageScroll,
     this.onCall,
     this.inCall = false,
     this.tapToRecord = false,
@@ -38,6 +39,7 @@ class ChatComposer extends StatefulWidget {
   final VoidCallback? onInputIntent;
   final VoidCallback? onHint;
   final Widget? voiceHeader;
+  final ScrollController? messageScroll;
   final VoidCallback? onCall;
   final bool inCall;
   final bool tapToRecord;
@@ -49,23 +51,51 @@ class ChatComposer extends StatefulWidget {
   ChatComposerState createState() => ChatComposerState();
 }
 
-class ChatComposerState extends State<ChatComposer> {
+class ChatComposerState extends State<ChatComposer>
+    with WidgetsBindingObserver {
   _ChatComposerMode _mode = _ChatComposerMode.voice;
   final FocusNode _focusNode = FocusNode();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     widget.input.addListener(_refresh);
   }
 
   @override
   void didUpdateWidget(ChatComposer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_keyboardRequested &&
+        !widget.inCall &&
+        !widget.recording &&
+        widget.canOpenKeyboard) {
+      _keyboardRequested = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => openKeyboard());
+    }
     if (oldWidget.input != widget.input) {
       oldWidget.input.removeListener(_refresh);
       widget.input.addListener(_refresh);
     }
+  }
+
+  bool _keyboardRequested = false;
+  double _keyboardHeight = 0;
+
+  @override
+  void didChangeMetrics() {
+    // Scaffold consumes the keyboard inset before it reaches its body.
+    final height = View.of(context).viewInsets.bottom;
+    if (height > _keyboardHeight && _mode == _ChatComposerMode.text) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final scroll = widget.messageScroll;
+        if (scroll != null && scroll.hasClients) {
+          scroll.jumpTo(scroll.position.maxScrollExtent);
+        }
+      });
+    }
+    _keyboardHeight = height;
   }
 
   void _refresh() {
@@ -89,6 +119,7 @@ class ChatComposerState extends State<ChatComposer> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.input.removeListener(_refresh);
     _focusNode.dispose();
     super.dispose();
@@ -170,20 +201,45 @@ class ChatComposerState extends State<ChatComposer> {
             const SizedBox(height: 4),
           ],
           if (widget.inCall)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Column(
               children: [
-                Flexible(
-                  child: Text(widget.recording ? '正在听 · 停顿后自动发送' : '通话中'),
-                ),
-                const SizedBox(width: 12),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.coral,
+                Text(
+                  widget.recording ? '正在听 · 停顿后自动发送' : '通话中',
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
                   ),
-                  onPressed: widget.onCall,
-                  icon: const Icon(Icons.call_end_rounded),
-                  label: const Text('挂断'),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _ComposerRoundAction(
+                      buttonKey: const ValueKey('call-keyboard'),
+                      icon: Icons.keyboard_alt_outlined,
+                      label: '键盘',
+                      onPressed: () {
+                        _keyboardRequested = true;
+                        widget.onCall?.call();
+                      },
+                    ),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.coral,
+                        minimumSize: const Size(96, 52),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      onPressed: widget.onCall,
+                      icon: const Icon(Icons.call_end_rounded),
+                      label: const Text('挂断'),
+                    ),
+                    _ComposerRoundAction(
+                      buttonKey: const ValueKey('call-manual'),
+                      icon: Icons.mic_none_rounded,
+                      label: '按住说话',
+                      onPressed: widget.onCall,
+                    ),
+                  ],
                 ),
               ],
             )
@@ -336,12 +392,16 @@ class _ComposerRoundAction extends StatelessWidget {
         style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
       ),
       const SizedBox(height: 4),
-      Text(
-        label,
-        style: const TextStyle(
-          color: AppColors.textSecondary,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onPressed,
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
     ],

@@ -1,3 +1,4 @@
+import 'package:saypal/features/realtime/voice/voice_conversation_providers.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -302,6 +303,7 @@ class _ExaminerPage {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          autoCallProvider.overrideWithValue(false),
           localStoreProvider.overrideWithValue(store),
           practiceStorageScopeProvider.overrideWithValue(
             const PracticeStorageScope('examiner-test'),

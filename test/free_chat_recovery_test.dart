@@ -1,3 +1,4 @@
+import 'package:saypal/features/realtime/voice/voice_conversation_providers.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -13,7 +14,6 @@ import 'package:saypal/core/services/practice_storage_scope.dart';
 import 'package:saypal/features/chat/models/chat_session.dart';
 import 'package:saypal/features/chat/pages/voice_chat_page.dart';
 import 'package:saypal/features/chat/providers/chat_session_providers.dart';
-import 'package:saypal/features/chat/voice/voice_chat_providers.dart';
 import 'package:saypal/features/learning_mode/models/learning_mode.dart';
 import 'package:saypal/features/learning_mode/providers/learning_mode_providers.dart';
 import 'package:saypal/features/realtime/voice/conversation_context.dart';
@@ -37,6 +37,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          nativeVoiceRecordingProvider.overrideWithValue(true),
           voiceTransportFactoryProvider.overrideWithValue(() => room),
           learningModeProvider.overrideWith(
             (_) async => LearningMode.intermediate,
@@ -50,7 +51,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('voice-switch-text-button')));
+    expect(find.text('挂断'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('call-keyboard')));
     await tester.pumpAndSettle();
     final field = find.byType(TextField);
     await tester.enterText(field, 'My draft');
@@ -297,6 +299,10 @@ class _ChatRoom implements VoiceTransport {
   bool failConnect = false;
   final played = <Uint8List>[];
 
+  @override
+  Future<void> record({required bool automaticEnd, required void Function() onEnd}) async {}
+  @override
+  Future<void> cancelRecording() async {}
   @override
   Future<void> play(Uint8List bytes) async => played.add(bytes);
 

@@ -1,3 +1,4 @@
+import 'package:saypal/features/realtime/voice/voice_conversation_providers.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -37,8 +38,8 @@ final _dots = find.byKey(const ValueKey('thinking-dots-bubble'));
 void main() {
   testWidgets('call ignores silence, submits speech and resumes until hangup', (tester) async {
     final page = _VoicePage(tester);
-    await page.open();
-    await page.tap(find.byKey(const ValueKey('voice-call-button')));
+    await page.open(autoCall: true);
+    expect(find.text('挂断'), findsOneWidget);
     expect(find.textContaining('Live preview'), findsOneWidget);
     final input = page.recorders.single._frames;
     input.add(Uint8List(32000));
@@ -332,10 +333,11 @@ class _VoicePage {
     }
   }
 
-  Future<void> open() async {
+  Future<void> open({bool autoCall = false}) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          if (!autoCall) autoCallProvider.overrideWithValue(false),
           localStoreProvider.overrideWithValue(store),
           practiceStorageScopeProvider.overrideWithValue(
             const PracticeStorageScope('voice-test'),

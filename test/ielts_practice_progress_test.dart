@@ -1,3 +1,4 @@
+import 'package:saypal/features/realtime/voice/voice_conversation_providers.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -150,6 +151,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+          autoCallProvider.overrideWithValue(false),
               localStoreProvider.overrideWithValue(local),
               practiceStorageScopeProvider.overrideWithValue(
                 const PracticeStorageScope('student'),

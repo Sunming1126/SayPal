@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:saypal/features/realtime/voice/voice_conversation_providers.dart';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
@@ -79,6 +80,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
   final _retryAudio = <String, Uint8List>{};
   Uint8List? get _pendingAudio => _retryAudio[_attempt.questionId];
   VoiceMessage? _pendingVoice;
+  bool _muted = false;
   bool _inCall = false;
   String _caption = '';
   bool _cancelling = false;
@@ -121,6 +123,8 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
     }
     _input.addListener(_draftChanged);
     setState(() {
+      _inCall =
+          !_backgrounded && !_attempt.finished && ref.read(autoCallProvider);
       _loaded = true;
       _rebuildConversation();
     });
@@ -314,6 +318,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
     bool manual = false,
   }) async {
     final version = ++_speechVersion;
+    if (_muted) return;
     bool isCurrent() =>
         mounted && version == _speechVersion && _capture == null;
     try {
@@ -802,6 +807,19 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
         title: const IeltsExaminerTitle(),
         actions: [
           IconButton(
+            tooltip: _muted ? '打开声音' : '关闭声音',
+            icon: Icon(
+              _muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+            ),
+            onPressed: () {
+              setState(() => _muted = !_muted);
+              if (_muted) {
+                unawaited(_stopSpeech());
+                if (_inCall && !_preparing) unawaited(_startRecording());
+              }
+            },
+          ),
+          IconButton(
             tooltip: '练习记录',
             onPressed: _inCall || recording || _busy ? null : _showHistory,
             icon: const Icon(Icons.history_rounded),
@@ -917,6 +935,7 @@ class _PracticeSessionState extends ConsumerState<_PracticeSession>
                     maxTextLength: 1500,
                     placeholder: '输入英文回答',
                     ready: canAnswer,
+                    messageScroll: _scroll,
                     inCall: _inCall,
                     onCall: () {
                       setState(() => _inCall = !_inCall);
